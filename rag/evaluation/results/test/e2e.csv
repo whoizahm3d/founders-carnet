@@ -1,7 +1,7 @@
 id,system,answer_text,cited_chunk_ids,refused,rule_check_result,validator_result,latency_ms,citation_correct,unsupported_claim,date_correct,failure_cause,status
 q002,full_pipeline,"For filing, registering, or recording a document notifying particulars relating to a mortgage or charge, the fee is 11,000 if submitted electronically.","Seventh Schedule, fees from 20 Apr 2026 (SECP).pdf:2:2",false,passed,passed,33321,true,false,,,answered
 q002,no_retrieval_baseline,The provided evidence does not contain information regarding the specific fee for filing a document notifying particulars of a mortgage or charge when submitted electronically.,,true,no_context,no_context,859,,,,model_abstained,abstained
-q003,full_pipeline,"The maximum SECP fee for the incorporation of a company under the Fast Track Registration Services (FTRS) is Rs. 20,000 for electronic filing.","Seventh Schedule, fees from 20 Apr 2026 (SECP).pdf:12:13",false,passed,passed,5546,false,true,,,answered
+q003,full_pipeline,"The maximum SECP fee for the incorporation of a company under the Fast Track Registration Services (FTRS) is Rs. 20,000 for electronic filing.","Seventh Schedule, fees from 20 Apr 2026 (SECP).pdf:12:13",false,passed,passed,5546,true,true,,,answered
 q003,no_retrieval_baseline,The provided evidence does not contain information regarding the maximum SECP fee for incorporation through the Fast Track Registration Service.,,true,no_context,no_context,65273,,,,model_abstained,abstained
 q004,full_pipeline,I do not have a supported answer in the indexed corpus.,,true,refused_at_gate,refused_at_gate,11,,,,low_similarity_gate,abstained
 q004,no_retrieval_baseline,,,true,no_context,no_context,947,,,,model_abstained,abstained
