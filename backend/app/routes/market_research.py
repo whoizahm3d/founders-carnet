@@ -35,7 +35,15 @@ GatewayDep = Annotated[GeminiGateway, Depends(get_gateway)]
 SearchDep = Annotated[FirecrawlSearch, Depends(get_market_search)]
 
 
+<<<<<<< HEAD
 @router.post("/market-research", response_model=MarketResearchRead, status_code=status.HTTP_201_CREATED)
+=======
+@router.post(
+    "/market-research",
+    response_model=MarketResearchRead,
+    status_code=status.HTTP_201_CREATED,
+)
+>>>>>>> 45c27c9 (Add code to batch0)
 @limiter.limit(AI_LIMIT, error_message="Rate limit exceeded")
 def create_market_research(
     request: Request,

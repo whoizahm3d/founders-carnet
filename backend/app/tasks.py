@@ -1,8 +1,14 @@
 """Background work for profile embeddings and scheduled account deletion."""
 
+<<<<<<< HEAD
 import hashlib
 import logging
 from datetime import UTC, datetime
+=======
+from datetime import datetime, timezone
+import hashlib
+import logging
+>>>>>>> 45c27c9 (Add code to batch0)
 
 from celery.utils.log import get_task_logger
 from sqlalchemy import select

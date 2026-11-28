@@ -4,8 +4,13 @@ import sqlalchemy as sa
 
 from alembic import op
 
+<<<<<<< HEAD:backend/alembic/versions/0014_startup_verification_requests.py
 revision = "0014"
 down_revision = "0013"
+=======
+revision = "0013_startup_verification_requests"
+down_revision = "0012"
+>>>>>>> 45c27c9 (Add code to batch0):backend/alembic/versions/0013_startup_verification_requests.py
 branch_labels = None
 depends_on = None
 
