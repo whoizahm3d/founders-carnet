@@ -1,0 +1,13 @@
+{
+  "run_type": "e2e_evaluation",
+  "git_commit": "6efe83dbaed079c36556781dae226c54d89da1d9",
+  "timestamp_utc": "2026-11-28T17:26:29.666786+00:00",
+  "metadata": {
+    "n_questions": 14,
+    "model_id": "gemini-3.1-flash-lite",
+    "provider": "gemini",
+    "answer_prompt_version": "compliance-answer-v2",
+    "validation_prompt_version": "compliance-grounding-v1",
+    "abstention_threshold": 0.8428
+  }
+}
