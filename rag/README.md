@@ -18,4 +18,4 @@ Compliance assistant: corpus, section-aware chunking, embedding, retrieval, answ
 
 ## Evaluation
 
-A hand-verified gold question set (26 questions: 12 dev, 14 test) measures retrieval recall, correct abstention, and baseline comparison. Primary configuration is pre-registered as multilingual-e5-base hybrid with refusal gate at 0.8428. Test split is strictly held out. See `rag/evaluation/README.md` for reproduction commands and guard specifications.
+A hand-verified gold question set (26 questions: 12 dev, 14 test) measures retrieval recall, correct refusal, and baseline comparison. Primary configuration is pre-registered as multilingual-e5-base hybrid with refusal gate at 0.8428. Test split is strictly held out. See `rag/evaluation/README.md` for reproduction commands and guard specifications.
