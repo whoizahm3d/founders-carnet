@@ -208,7 +208,6 @@ def main() -> None:
     e2e_headers, e2e_rows = read_csv("e2e.csv")
     test_headers, test_rows = read_csv("test/e2e.csv")
     _, _test_cases = read_csv("test_cases.csv")
-    _, failure_causes = read_csv("failure_causes.csv")
 
     info = metadata[0] if metadata else {}
 
