@@ -21,7 +21,7 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 | `/founder/matches` | `src/app/(dashboard)/founder/matches/page.tsx` |
 | `/talent/dashboard` | `src/app/(dashboard)/talent/dashboard/page.tsx` |
 | `/talent/profile` | `src/app/(dashboard)/talent/profile/page.tsx` — wired; GETs `/talent/me/profile` + `/matching/me/profile` with `Promise.allSettled`; PUTs matching first, talent second |
-| `/talent/*` | `src/app/(dashboard)/talent/` (jobs, matches — still placeholder; profile and resume wired) |
+| `/talent/*` | `src/app/(dashboard)/talent/` (matches — still placeholder; profile, resume, jobs wired) |
 | `/mentor/dashboard` | `src/app/(dashboard)/mentor/dashboard/page.tsx` |
 | `/mentor/*` | `src/app/(dashboard)/mentor/` (profile, sessions, startups, feedback) |
 | `/investor/dashboard` | `src/app/(dashboard)/investor/dashboard/page.tsx` |

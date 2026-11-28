@@ -100,3 +100,45 @@ export interface ResumeOptimizationRead {
   model_name: string;
   created_at: string;
 }
+
+/** Employment type for startup job listings (FR-6, FR-24). */
+export type EmploymentType = 'job' | 'internship';
+
+/** Status for startup job listings (FR-24). */
+export type JobListingStatus = 'open' | 'closed';
+
+/** Application status for talent job applications (FR-6, FR-25). */
+export type ApplicationStatus =
+  | 'submitted'
+  | 'reviewing'
+  | 'shortlisted'
+  | 'rejected'
+  | 'withdrawn';
+
+/** Open or saved job listing contract (GET /api/v1/jobs, GET /api/v1/jobs/saved). */
+export interface JobListingRead {
+  id: number;
+  startup_id: number;
+  startup_name: string;
+  title: string;
+  description: string;
+  employment_type: EmploymentType;
+  location: string;
+  is_remote: boolean;
+  status: JobListingStatus;
+  created_at: string;
+  updated_at: string | null;
+}
+
+/** Talent job application contract (GET /api/v1/jobs/applications/me, POST /api/v1/jobs/{id}/applications). */
+export interface TalentJobApplicationRead {
+  id: number;
+  job_id: number;
+  job_title: string;
+  startup_id: number;
+  startup_name: string;
+  status: ApplicationStatus;
+  cover_letter: string | null;
+  created_at: string;
+  updated_at: string | null;
+}
