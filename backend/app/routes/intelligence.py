@@ -208,16 +208,27 @@ def save_talent_profile(payload: TalentProfileWrite, user: TalentUser, db: Sessi
             detail="Talent profile data requires explicit processing consent",
         )
     profile = db.scalar(select(TalentProfile).where(TalentProfile.user_id == user.id))
-    values = {"github_url": str(payload.github_url) if payload.github_url else None}
+
+    # Serialise URL fields to plain strings; keep None as None.
+    new_values: dict = {
+        "github_url": str(payload.github_url) if payload.github_url else None,
+        "headline": payload.headline,
+        "linkedin_url": str(payload.linkedin_url) if payload.linkedin_url else None,
+        "portfolio_url": str(payload.portfolio_url) if payload.portfolio_url else None,
+        "experience": [e.model_dump() for e in payload.experience],
+        "education": [e.model_dump() for e in payload.education],
+    }
+
     if profile is None:
         profile = TalentProfile(
             user_id=user.id,
-            **values,
+            **new_values,
             consent_version="talent-profile-v1",
         )
         db.add(profile)
     else:
-        profile.github_url = values["github_url"]
+        for field, value in new_values.items():
+            setattr(profile, field, value)
         profile.consent_version = "talent-profile-v1"
         profile.consented_at = datetime.now(UTC).replace(tzinfo=None)
     db.commit()

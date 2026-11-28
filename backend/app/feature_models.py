@@ -33,6 +33,11 @@ class TalentProfile(Base):
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     github_url: Mapped[str | None] = mapped_column(String(2048))
+    headline: Mapped[str | None] = mapped_column(String(150))
+    linkedin_url: Mapped[str | None] = mapped_column(String(2048))
+    portfolio_url: Mapped[str | None] = mapped_column(String(2048))
+    experience: Mapped[list] = mapped_column(JSON, nullable=False, server_default=text("'[]'"))
+    education: Mapped[list] = mapped_column(JSON, nullable=False, server_default=text("'[]'"))
     consent_version: Mapped[str] = mapped_column(String(80), nullable=False)
     consented_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), nullable=False
