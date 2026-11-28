@@ -21,7 +21,7 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 | `/founder/matches` | `src/app/(dashboard)/founder/matches/page.tsx` |
 | `/talent/dashboard` | `src/app/(dashboard)/talent/dashboard/page.tsx` |
 | `/talent/profile` | `src/app/(dashboard)/talent/profile/page.tsx` — wired; GETs `/talent/me/profile` + `/matching/me/profile` with `Promise.allSettled`; PUTs matching first, talent second |
-| `/talent/*` | `src/app/(dashboard)/talent/` (resume, jobs, matches — still placeholder) |
+| `/talent/*` | `src/app/(dashboard)/talent/` (jobs, matches — still placeholder; profile and resume wired) |
 | `/mentor/dashboard` | `src/app/(dashboard)/mentor/dashboard/page.tsx` |
 | `/mentor/*` | `src/app/(dashboard)/mentor/` (profile, sessions, startups, feedback) |
 | `/investor/dashboard` | `src/app/(dashboard)/investor/dashboard/page.tsx` |
@@ -245,5 +245,5 @@ Backdrop: `backdrop-blur-glass`
 - Real auth endpoints are fully integrated (`/api/v1/auth/*`, `/api/v1/users/me`). E2E suite covers 43 passing tests (including FT-13 through FT-17)
 - Match data is static placeholder; `/*/matches` pages use seeded mock objects
 - Readiness and pitch scoring endpoints not built; `PlaceholderPage` stands in
-- File upload for resume not wired; `talent/resume` page is a shell
+- File upload for resume wired to real API; `talent/resume` supports 5 MB PDF uploads, line-level suggestions, history and deletion
 - Admin analytics endpoint absent; `/admin/analytics` renders empty state

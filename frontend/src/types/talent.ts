@@ -81,3 +81,22 @@ export interface EcosystemProfileRead {
   consent_version: string;
   consented_at: string;
 }
+
+/** A single line edit suggestion from the resume optimizer (FR-5). */
+export interface ResumeSuggestion {
+  line_number: number;
+  before: string;
+  after: string;
+  reasoning: string;
+}
+
+/** Response from POST /resumes/optimize and items in GET /resumes/history (FR-5). */
+export interface ResumeOptimizationRead {
+  id: number;
+  status: 'complete' | 'generation_failed';
+  target_role: string;
+  suggestions: ResumeSuggestion[] | null;
+  prompt_version: string;
+  model_name: string;
+  created_at: string;
+}

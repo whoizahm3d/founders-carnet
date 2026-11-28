@@ -1213,3 +1213,15 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Cut or partial:** None — all five new backend fields are now surfaced in the UI.
 - **Differs from the report?** No new deviations.
 
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 2 — wire /talent/resume to real backend API, FR-5, NFR-7, NFR-19.
+- **Built:**
+  - `frontend/src/lib/api.ts`: extended request body handler to support raw `ArrayBuffer` and typed array views without forcing `JSON.stringify` or overwriting custom `Content-Type` headers.
+  - `frontend/src/types/talent.ts`: added `ResumeSuggestion` (`line_number`, `before`, `after`, `reasoning`) and `ResumeOptimizationRead` (`id`, `status`, `target_role`, `suggestions`, `prompt_version`, `model_name`, `created_at`).
+  - `frontend/src/app/(dashboard)/talent/resume/page.tsx`: replaced placeholder with fully wired resume optimizer page. Handles PDF upload up to 5 MB (`MAX_RESUME_BYTES`), target role input (2..120 chars), explicit `X-Resume-Processing-Consent` consent checkbox, `POST /resumes/optimize`, `GET /resumes/history?limit=20` on load, line-by-line editorial suggestions (before/after/reasoning/line number), retry on `generation_failed`, profile redirect link on 403, formatted messages on 429/502, item deletion via `DELETE /resumes/{id}`, honesty caption and "Written by a language model simulation" notice.
+  - `frontend/tests/ft-talent-resume.spec.ts`: 6 API integration tests with in-memory PDF buffer covering history load & render, PDF upload with consent header and suggestions, retry button on generation_failed, 403 with profile link, 429 rate limit message, and row deletion.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None.
+- **Differs from the report?** No new deviations.

@@ -107,10 +107,18 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
 
   let finalBody: BodyInit | undefined = undefined;
   if (body !== undefined) {
-    if (typeof body === 'string' || body instanceof FormData || body instanceof Blob) {
-      finalBody = body;
+    if (
+      typeof body === 'string' ||
+      body instanceof FormData ||
+      body instanceof Blob ||
+      body instanceof ArrayBuffer ||
+      (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView(body))
+    ) {
+      finalBody = body as BodyInit;
     } else {
-      headers['Content-Type'] = 'application/json';
+      if (!headers['Content-Type'] && !headers['content-type']) {
+        headers['Content-Type'] = 'application/json';
+      }
       finalBody = JSON.stringify(body);
     }
   }
