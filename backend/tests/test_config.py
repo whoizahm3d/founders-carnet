@@ -18,6 +18,17 @@ def test_settings_load_repository_root_env_and_use_documented_embedding_default(
     )
 
 
+def test_compliance_refusal_threshold_matches_embedding_model() -> None:
+    assert Settings(_env_file=None).compliance_refusal_threshold == 0.532562
+    assert (
+        Settings(
+            _env_file=None,
+            EMBEDDING_MODEL_NAME="intfloat/multilingual-e5-base",
+        ).compliance_refusal_threshold
+        == 0.8428
+    )
+
+
 def test_settings_accept_documented_jwt_names_and_psycopg3_url() -> None:
     jwt_stub = "unit-test-secret"
     settings = Settings(
