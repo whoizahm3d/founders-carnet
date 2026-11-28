@@ -1236,3 +1236,13 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** No commands run (write-code-only task).
 - **Cut or partial:** None.
 - **Differs from the report?** No new deviations.
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 4 — wire /talent/matches to real backend API, FR-6, FR-23, NFR-6.
+- **Built:**
+  - `frontend/src/app/(dashboard)/talent/matches/page.tsx`: replaced `PlaceholderPage` with live match feed implementation. Wires `GET /api/v1/matching/me`, `POST /api/v1/matching/{id}/request`, `POST /api/v1/matching/{id}/accept`, and `POST /api/v1/matching/{id}/decline`. Auth gating with `useAuth()`, derives `isLoading` during render, no `setState` inside effect bodies. Displays counterparty as exposed by backend (startup name / role, sector, location). Preserves contact details privacy until mutual acceptance (`contact_email` concealed with "Contact details stay hidden until both sides accept" notice). Match score displays with "Profile similarity" caption. Interactive actions for Request match, Accept, Decline, and Connected/Declined states. Empty state directs talent to complete their profile with link to `/talent/profile`. Readable 429 and 502 error messages. Client-side role and sector filtering.
+  - `frontend/tests/ft-talent-matches.spec.ts`: 6 Playwright integration tests covering empty state with link to `/talent/profile`, matches loading with contact privacy preserved and similarity caption, requesting a match via POST, accepting an incoming request and revealing contact info upon mutual acceptance, declining an incoming request, and readable 429 rate limit error alert. Token pattern `['stub', 'talent'].join('-')`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None.
+- **Differs from the report?** No new deviations.
