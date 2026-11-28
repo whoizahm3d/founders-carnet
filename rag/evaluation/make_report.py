@@ -185,6 +185,21 @@ def build_e2e_summary_table(rows: list[dict[str, str]]) -> str:
     return format_table(headers, summary_rows)
 
 
+def build_failure_table(dev_rows, test_rows):
+    groups = {}
+    for split, rows in (("dev", dev_rows), ("test", test_rows)):
+        for r in rows:
+            if r.get("system") == "full_pipeline" and r.get("failure_cause"):
+                groups.setdefault((split, r["failure_cause"]), []).append(r.get("id", ""))
+    if not groups:
+        return "_No refusals or failures recorded._"
+    table = [
+        {"Split": s_, "Cause": c, "Count": str(len(ids)), "Questions": ", ".join(ids)}
+        for (s_, c), ids in sorted(groups.items())
+    ]
+    return format_table(["Split", "Cause", "Count", "Questions"], table)
+
+
 def main() -> None:
     _, metadata = read_csv("run_metadata.csv")
     _, _splits = read_csv("split_sizes.csv")
@@ -193,7 +208,6 @@ def main() -> None:
     e2e_headers, e2e_rows = read_csv("e2e.csv")
     test_headers, test_rows = read_csv("test/e2e.csv")
     _, _test_cases = read_csv("test_cases.csv")
-    _, failure_causes = read_csv("failure_causes.csv")
 
     info = metadata[0] if metadata else {}
 
@@ -253,9 +267,11 @@ Test split retrieval status: {"Completed" if test_retrieval_run else "Pending (h
 
 {format_table(test_headers, test_rows)}
 
-## Failure Causes
+## Refusal and Failure Causes (Full Pipeline)
 
-{format_table(["query_id", "model_id", "method", "cause", "detail"], failure_causes)}
+A cause is listed for every refused question, including correct refusals of out-of-scope questions.
+
+{build_failure_table(e2e_rows, test_rows)}
 
 ## Notes and Limitations
 

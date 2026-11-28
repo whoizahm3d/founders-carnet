@@ -128,9 +128,19 @@ Test split retrieval status: Completed.
 | q020 | full_pipeline | Whether you should register as a private limited company or an association of persons depends on your specific circumstances, such as the number of members and the nature of your business. Under the Companies Act 2017, any association, partnership, or entity consisting of more than twenty persons formed for the purpose of carrying on a business for gain must be registered as a company, unless it falls under specific exceptions such as certain professional partnerships or joint family businesses. A private company can be formed by two or more persons, or a single person can form a single-member company. The Act provides specific requirements for the memorandum of a company limited by shares, including the requirement to include specific designations like '(Private) Limited' in the name. | Companies Act 2017, updated 18 Aug 2022 (SECP).pdf:43:17;Companies Act 2017, updated 18 Aug 2022 (SECP).pdf:46:22;Companies Act 2017, updated 18 Aug 2022 (SECP).pdf:53:36 | true | missing_effective_date | not_run | 7667 |  |  |  | missing_effective_date | abstained |
 | q020 | no_retrieval_baseline | I cannot provide a recommendation on whether you should register your business as a private limited company or an association of persons, as the provided evidence does not contain information regarding the legal structures of businesses or guidance on choosing between them. |  | true | no_context | no_context | 6644 |  |  |  | model_abstained | abstained |
 
-## Failure Causes
+## Refusal and Failure Causes (Full Pipeline)
 
-_No records recorded._
+A cause is listed for every refused question, including correct refusals of out-of-scope questions.
+
+| Split | Cause | Count | Questions |
+| --- | --- | --- | --- |
+| dev | low_similarity_gate | 4 | q009, q012, q016, q017 |
+| dev | model_abstained | 1 | q005 |
+| dev | unsupported_number_or_date | 1 | q001 |
+| test | low_similarity_gate | 4 | q004, q015, q018, q019 |
+| test | missing_effective_date | 2 | q011, q020 |
+| test | unsupported_number_or_date | 1 | q006 |
+| test | validation_failed | 1 | q007 |
 
 ## Notes and Limitations
 
