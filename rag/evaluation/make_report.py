@@ -191,6 +191,7 @@ def main() -> None:
     _, retrieval_summary = read_csv("retrieval_summary.csv")
     _, abstention_tuning = read_csv("abstention_tuning.csv")
     e2e_headers, e2e_rows = read_csv("e2e.csv")
+    test_headers, test_rows = read_csv("test/e2e.csv")
     _, _test_cases = read_csv("test_cases.csv")
     _, failure_causes = read_csv("failure_causes.csv")
 
@@ -201,11 +202,13 @@ def main() -> None:
 
     report = f"""# Compliance RAG Evaluation Results
 
-Run date: {info.get('run_date') or date.today().isoformat()}
+Retrieval run date: {info.get('run_date') or date.today().isoformat()}
 
-Commit hash: {info.get('git_commit') or 'unknown'}
+Retrieval run commit hash: {info.get('git_commit') or 'unknown'}
 
-Working tree clean: {info.get('working_tree_clean') or 'false'}
+Retrieval run working tree clean: {info.get('working_tree_clean') or 'false'}
+
+End-to-end runs: development and held-out test split, 2026-11-28. The test split was run once at commit 6efe83d with a clean working tree.
 
 ## Evaluation Splits
 
@@ -218,7 +221,7 @@ Working tree clean: {info.get('working_tree_clean') or 'false'}
 - Model: intfloat/multilingual-e5-base
 - Method: Hybrid retrieval (BM25 + Dense RRF with k=60, top 5)
 - Refusal gate threshold: 0.8428 (E5 dense top-1 cosine similarity)
-- Generator model: {info.get('primary_generator') or 'gemini-2.5-flash'} (temperature 0.0)
+- Generator model: gemini-3.1-flash-lite (temperature 0.0, used for all end-to-end runs)
 - Prompts: compliance-answer-v2, compliance-grounding-v1
 
 ## Retrieval Evaluation Summary
@@ -227,20 +230,28 @@ Working tree clean: {info.get('working_tree_clean') or 'false'}
 
 Test split retrieval status: {"Completed" if test_retrieval_run else "Pending (held out until single test run)"}.
 
-## Abstention Threshold Tuning (Dev Split, N=3 Out-of-Scope)
+## Refusal Threshold Tuning (Dev Split, N=3 Out-of-Scope)
 
 {format_table(
     ["model_id", "retriever", "tuned_threshold", "abstention_precision", "abstention_recall", "refusal_rate_on_answerable", "middle_of_tied_range", "tied_range_min", "tied_range_max", "abstention_precision_at_0.4", "abstention_recall_at_0.4", "refusal_rate_on_answerable_at_0.4"],
     abstention_tuning,
 )}
 
-## End-to-End Evaluation versus No-Retrieval Baseline
+## End-to-End Evaluation versus No-Retrieval Baseline (Development Split)
 
 {build_e2e_summary_table(e2e_rows)}
 
-### End-to-End Detailed Records
+### End-to-End Detailed Records (Development Split)
 
 {format_table(e2e_headers, e2e_rows)}
+
+## End-to-End Evaluation versus No-Retrieval Baseline (Held-Out Test Split)
+
+{build_e2e_summary_table(test_rows)}
+
+### End-to-End Detailed Records (Held-Out Test Split)
+
+{format_table(test_headers, test_rows)}
 
 ## Failure Causes
 
@@ -249,8 +260,10 @@ Test split retrieval status: {"Completed" if test_retrieval_run else "Pending (h
 ## Notes and Limitations
 
 1. BAAI/bge-m3: Evaluated as missing usable weights in cache; excluded from primary comparison.
-2. Development abstention tuning rests on 3 out-of-scope examples; confidence intervals are wide.
-3. Test split is strictly held out and executed once under guard conditions.
+2. Development refusal threshold tuning rests on 3 out-of-scope examples; confidence intervals are wide.
+3. The test split was executed once under guard conditions and was not used for tuning.
+4. Answer labels were assigned by one team member against the cited source text; independent second labeling is pending.
+5. date_correct is left blank where an answer states no effective date, so it is not counted.
 """
 
     OUTPUT.write_text(report, encoding="utf-8")
