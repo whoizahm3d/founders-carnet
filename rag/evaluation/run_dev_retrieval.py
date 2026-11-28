@@ -6,7 +6,7 @@ models (MPNet and multilingual-e5-base).
 
 It computes:
   - Top-5 retrieval accuracy, reciprocal rank, and hit rates for answerable questions.
-  - Abstention threshold tuning on the 3 unanswerable development questions.
+  - Refusal threshold tuning on the 3 unanswerable development questions.
   - Metrics at the default 0.4 threshold vs. tuned thresholds.
   - Sequence truncation and chunk splitting statistics per model.
 
@@ -428,7 +428,7 @@ def write_run_metadata(model_stats: dict[str, dict]) -> None:
         "q016 outside corpus (duties of directors), q017 outside corpus (customs duty))"
     )
     notes.append(
-        "Abstention threshold choice rests on 3 negative examples (small sample)"
+        "Refusal threshold choice rests on 3 negative examples (small sample)"
     )
     notes.append(
         "No test split run. No end-to-end or no-retrieval baseline. "
