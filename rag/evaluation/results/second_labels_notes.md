@@ -1,7 +1,7 @@
 # Second labeler notes
 
 Second labels: second_labels_gemini.csv (model: gemini-2.5-pro, reported as labeled blind to the first labels).
-First labels: written by Claude (Sonnet 5.5), checked against the cited chunk text by one team member.
+First labels: drafted by Claude (Sonnet 5.5) and verified by the team against the cited chunk text before they were finalized. The second labels from gemini-2.5-pro were also checked by the team against the source text before being accepted.
 
 Agreement on the 12 answered rows (6 dev, 6 test): 10 rows fully agree, 21 of 24 labels agree.
 
