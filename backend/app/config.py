@@ -71,10 +71,10 @@ class Settings(BaseSettings):
         if raw.startswith("[") and raw.endswith("]"):
             try:
                 parsed = json.loads(raw)
-                if isinstance(parsed, list):
-                    return [str(m).strip() for m in parsed if str(m).strip()]
-            except Exception:
-                pass
+            except (ValueError, TypeError):
+                parsed = None
+            if isinstance(parsed, list):
+                return [str(m).strip() for m in parsed if str(m).strip()]
         return [m.strip() for m in raw.split(",") if m.strip()]
     gemini_request_timeout_ms: int = Field(
         default=60_000,
