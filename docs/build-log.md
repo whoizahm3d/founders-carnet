@@ -2,6 +2,21 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-11-28: Wire /talent/dashboard to real backend API and fix lint warnings (Step 5)
+
+- **Feature and IDs:** Talent Dashboard Real API Integration and section isolation, FR-1, FR-3, FR-7, FR-10, FR-15, NFR-4, NFR-6, FT-01, FT-04, FT-06, FT-09.
+- **Built:**
+  - `frontend/src/app/(dashboard)/talent/dashboard/page.tsx`: Rewired talent dashboard to live backend endpoints (`/talent/me/profile`, `/matching/me/profile`, `/matching/me`, `/jobs/applications/me`, `/jobs/saved`, `/resumes/history?limit=5`, `/jobs?limit=5`) with `Promise.allSettled` section failure isolation.
+  - Added saved jobs metric to the operational summary (4-column grid: applications submitted, introductions accepted, startup matches, saved roles) with dedicated loading and error states (`savedError`).
+  - Resolved `react-hooks/exhaustive-deps` warning in the dashboard loading effect by capturing profile error strings locally during settlement and calling `setProfileError` once, eliminating external state dependency reading in the effect.
+  - Labeled recommended roles list as "Latest open roles" and removed "Profile similarity" caption from `GET /jobs` listings; profile similarity captions are preserved strictly for actual matching scores from `GET /matching/me`.
+  - Maintained client-side next action completion tracking in `localStorage` (`fc_talent_done_actions_${user.id}`) safely wrapped in `try/catch`.
+  - Deleted `frontend/src/fixtures/talent-dashboard.ts` and all imported fixture references.
+  - `frontend/tests/ft-talent-dashboard.spec.ts`: Updated integration test suite with API stubs. Added assertions verifying the operational summary saved roles metric, localized alert on 502 error without breaking other dashboard cards, latest open roles heading, and next action `localStorage` persistence.
+- **Tested:** Code only written per task instructions (no test, lint, tsc, or build commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No. Live endpoints align with backend contracts.
+
 ## 2026-11-28: Wire /founder/dashboard to real backend API (Step 5)
 
 - **Feature and IDs:** Founder Dashboard Real API Integration, FR-1, FR-2, FR-3, FR-7, FR-10, FR-15, NFR-4, NFR-6.
@@ -1243,6 +1258,17 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Built:**
   - `frontend/src/app/(dashboard)/talent/matches/page.tsx`: replaced `PlaceholderPage` with live match feed implementation. Wires `GET /api/v1/matching/me`, `POST /api/v1/matching/{id}/request`, `POST /api/v1/matching/{id}/accept`, and `POST /api/v1/matching/{id}/decline`. Auth gating with `useAuth()`, derives `isLoading` during render, no `setState` inside effect bodies. Displays counterparty as exposed by backend (startup name / role, sector, location). Preserves contact details privacy until mutual acceptance (`contact_email` concealed with "Contact details stay hidden until both sides accept" notice). Match score displays with "Profile similarity" caption. Interactive actions for Request match, Accept, Decline, and Connected/Declined states. Empty state directs talent to complete their profile with link to `/talent/profile`. Readable 429 and 502 error messages. Client-side role and sector filtering.
   - `frontend/tests/ft-talent-matches.spec.ts`: 6 Playwright integration tests covering empty state with link to `/talent/profile`, matches loading with contact privacy preserved and similarity caption, requesting a match via POST, accepting an incoming request and revealing contact info upon mutual acceptance, declining an incoming request, and readable 429 rate limit error alert. Token pattern `['stub', 'talent'].join('-')`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None.
+- **Differs from the report?** No new deviations.
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 5 — wire /talent/dashboard to real backend API, FR-1, FR-6, FR-7, FR-23, NFR-6.
+- **Built:**
+  - `frontend/src/app/(dashboard)/talent/dashboard/page.tsx`: replaced fixture-backed data with live backend endpoints (`/talent/me/profile`, `/matching/me/profile`, `/matching/me`, `/jobs/applications/me`, `/jobs/saved`, `/resumes/history`, `/jobs`). Auth gating with `useAuth()`, derives `isLoading` during render, no `setState` inside effect bodies. Uses `Promise.allSettled` for section-level failure isolation. Computes profile completeness and defaults view mode based on profile existence (onboarding when 404, active when profile exists). Kept the Active/Onboarding demo switcher visible and unchanged in layout. Client-side next actions derived from live data with done IDs persisted in `localStorage` (`fc_talent_done_actions_{user.id}`). Real operational counts for applications submitted, mutual introductions accepted, and startup matches. Real latest resume review replacing old mock block. Real recommended roles and founding team matches with profile similarity captions and contact privacy guard. Section-level error handling with readable 429 and 502 messages.
+  - `frontend/src/fixtures/talent-dashboard.ts`: deleted as requested; all imports removed.
+  - `frontend/tests/ft-talent-dashboard.spec.ts`: rewritten to use route stubs in test code only with `TOKEN = ['stub','talent'].join('-')`. Preserved FT-01 (role guard), FT-09 (viewports at 390, 768, 1024, 1440 px), and FT-04/FT-06 (simulation notice and contact privacy guard). Added specs for onboarding state on 404 with CTA to `/talent/profile`, active state displaying real counts, partial failure isolation (jobs saved 502 leaves other sections visible), and next action done persistence in `localStorage` across page reload.
 - **Tested:** No commands run (write-code-only task).
 - **Cut or partial:** None.
 - **Differs from the report?** No new deviations.
