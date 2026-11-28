@@ -20,7 +20,8 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 | `/founder/feedback` | `src/app/(dashboard)/founder/feedback/page.tsx` |
 | `/founder/matches` | `src/app/(dashboard)/founder/matches/page.tsx` |
 | `/talent/dashboard` | `src/app/(dashboard)/talent/dashboard/page.tsx` |
-| `/talent/*` | `src/app/(dashboard)/talent/` (profile, resume, jobs, matches) |
+| `/talent/profile` | `src/app/(dashboard)/talent/profile/page.tsx` — wired; GETs `/talent/me/profile` + `/matching/me/profile` with `Promise.allSettled`; PUTs matching first, talent second |
+| `/talent/*` | `src/app/(dashboard)/talent/` (resume, jobs, matches — still placeholder) |
 | `/mentor/dashboard` | `src/app/(dashboard)/mentor/dashboard/page.tsx` |
 | `/mentor/*` | `src/app/(dashboard)/mentor/` (profile, sessions, startups, feedback) |
 | `/investor/dashboard` | `src/app/(dashboard)/investor/dashboard/page.tsx` |

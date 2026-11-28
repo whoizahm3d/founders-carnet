@@ -1172,3 +1172,44 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 
 
+
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 1 — wire /talent/profile to real backend API, FR-6, FR-23.
+- **Built:**
+  - Created `frontend/src/types/talent.ts`: `TalentProfileWrite`, `TalentProfileRead`, `EcosystemProfileWrite`, `EcosystemProfileRead`, `TalentAvailability`; re-exports `StartupStage` from `founder.ts`.
+  - Replaced placeholder `frontend/src/app/(dashboard)/talent/profile/page.tsx` with full wired page: `Promise.allSettled` on `GET /talent/me/profile` and `GET /matching/me/profile` (404 → empty form); save calls `PUT /matching/me/profile` then `PUT /talent/me/profile`; 429/502/422 error messages; stage chip checkboxes (idea, mvp, growth, scaling); ConsentBox; availability → is_open auto-enforcement; honesty caption "Contact details are hidden until both sides accept."
+  - Created `frontend/tests/ft-talent-profile.spec.ts`: 5 tests covering empty-form 404, field population, PUT payload assertions, 422 GitHub URL readable error, 429 rate-limit readable error. Token pattern `['stub', 'talent'].join('-')`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** UI fields with no backend storage (full name, role title, years of experience, work history) display the note "Not saved to your profile yet" in the sidebar card.
+- **Differs from the report?** No new deviations.
+
+
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice — extended TalentProfile optional fields (backend only), FR-6, FR-23.
+- **Built:**
+  - `backend/app/feature_schemas.py`: added `ExperienceEntry` (max 10, end_year >= start_year), `EducationEntry` (max 5, end_year >= start_year). Extended `TalentProfileWrite` with `headline`, `linkedin_url` (linkedin.com, HTTPS), `portfolio_url` (HTTPS), `experience`, `education`. Extended `TalentProfileRead` with same five fields. `extra="forbid"` preserved on all models.
+  - `backend/app/feature_models.py`: added `headline String(150)`, `linkedin_url String(2048)`, `portfolio_url String(2048)`, `experience JSON (server_default '[]')`, `education JSON (server_default '[]')` to `TalentProfile`.
+  - `backend/app/routes/intelligence.py`: updated `save_talent_profile` to map all new fields using `setattr` loop; URL fields serialised to plain strings.
+  - `backend/alembic/versions/0017_talent_profile_extended_fields.py`: migration revision `0017` (down: `0016`), SQLite-safe `batch_alter_table`, adds 5 columns with nullable/server_default, full downgrade.
+  - `backend/tests/test_talent_profile_fields.py`: 10 tests covering all new fields, partial update, invalid linkedin URL (http / wrong host), invalid portfolio URL (http), end_year before start_year for both experience and education, >10 experience entries, >5 education entries, legacy minimal payload.
+- **Tested:** `ruff check` passes clean; schema import smoke-check OK; column list verified.
+- **Cut or partial:** New fields not exposed in matching responses (pending policy decision, as instructed).
+- **Differs from the report?** No new deviations.
+
+
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 1b — frontend wired for extended TalentProfile fields, FR-6, FR-23.
+- **Built:**
+  - `frontend/src/types/talent.ts`: added `ExperienceEntry` (`company`, `role`, `start_year`, `end_year|null`, `description?`) and `EducationEntry` (`institution`, `degree`, `field_of_study?`, `start_year`, `end_year|null`) interfaces. Extended `TalentProfileWrite` with `headline?`, `linkedin_url?`, `portfolio_url?`, `experience?`, `education?`. Extended `TalentProfileRead` with the same five fields. `EcosystemProfileWrite/Read` unchanged.
+  - `frontend/src/app/(dashboard)/talent/profile/page.tsx`: fully rewritten — added state for `headline`, `linkedinUrl`, `portfolioUrl`, `experience[]`, `education[]`; `ExperienceRow` and `EducationRow` sub-components with `data-testid`, 44 px Remove buttons; `YEARS` array for year selects (current year+2 → 1950); `emptyExp()` / `emptyEdu()` helpers; `patchExp/removeExp/patchEdu/removeEdu` list updaters; load effect sets all five new fields from GET; save includes all five in talent PUT; Add buttons hidden at capacity (10/5); sidebar checklist updated; all "Not saved to your profile yet" notes removed.
+  - `frontend/tests/ft-talent-profile.spec.ts`: fully rewritten — `TALENT_PROFILE_STUB` updated with new fields; 7 tests: empty-form 404, field population (inc. experience/education rows), PUT payload assertions for new fields, experience add/remove row, 422 invalid LinkedIn URL readable error, 422 invalid GitHub URL readable error, 429 rate-limit readable error. Token pattern `['stub', 'talent'].join('-')`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None — all five new backend fields are now surfaced in the UI.
+- **Differs from the report?** No new deviations.
+
