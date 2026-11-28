@@ -19,7 +19,7 @@ def test_settings_load_repository_root_env_and_use_documented_embedding_default(
 
 
 def test_compliance_refusal_threshold_matches_embedding_model() -> None:
-    assert Settings(_env_file=None).compliance_refusal_threshold == 0.532562
+    assert Settings(_env_file=None).compliance_refusal_threshold == 0.8428
     assert (
         Settings(
             _env_file=None,

@@ -1,27 +1,17 @@
 """Backend APIs for matching, startup readiness, and pitch practice."""
 
-<<<<<<< HEAD
 import hashlib
 import logging
-=======
-import logging
-import hashlib
->>>>>>> 45c27c9 (Add code to batch0)
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-<<<<<<< HEAD
-from rag.compliance.embeddings import SentenceTransformerEncoder
-=======
->>>>>>> 45c27c9 (Add code to batch0)
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session, load_only
 from sqlalchemy.sql import Select
 
 from app.database import get_db
 from app.dependencies import ensure_processing_consent, get_current_user, require_roles
-<<<<<<< HEAD
 from app.feature_models import (
     EcosystemProfile,
     MatchRecord,
@@ -32,9 +22,6 @@ from app.feature_models import (
     TalentProfile,
     VerificationDecision,
 )
-=======
-from app.feature_models import EcosystemProfile, MatchRecord, PitchSession, PitchTurn, ProfileVerification, ReadinessAssessment, TalentProfile, VerificationDecision
->>>>>>> 45c27c9 (Add code to batch0)
 from app.feature_schemas import (
     EcosystemProfileRead,
     EcosystemProfileWrite,
@@ -51,10 +38,6 @@ from app.feature_schemas import (
 )
 from app.models import ConsentRecord, FounderProfile, Startup, User
 from app.rate_limiter import AI_LIMIT, limiter
-<<<<<<< HEAD
-=======
-from app.tasks import regenerate_ecosystem_profile_embedding
->>>>>>> 45c27c9 (Add code to batch0)
 from app.services.compliance_retrieval import cosine_similarity
 from app.services.feature_ai import get_encoder, get_gateway
 from app.services.llm_gateway import GeminiGateway
@@ -125,13 +108,9 @@ TalentUser = Annotated[User, Depends(require_roles("talent"))]
 
 
 @router.put("/matching/me/profile", response_model=EcosystemProfileRead)
-<<<<<<< HEAD
-def save_ecosystem_profile(payload: EcosystemProfileWrite, user: CurrentUser, db: SessionDep) -> EcosystemProfile:
-=======
 def save_ecosystem_profile(
     payload: EcosystemProfileWrite, user: CurrentUser, db: SessionDep
 ) -> EcosystemProfile:
->>>>>>> 45c27c9 (Add code to batch0)
     ensure_processing_consent(db, user.id)
     if user.role not in {"mentor", "investor", "talent"}:
         raise HTTPException(
@@ -223,13 +202,9 @@ def read_ecosystem_profile(user: CurrentUser, db: SessionDep) -> EcosystemProfil
 
 
 @router.put("/talent/me/profile", response_model=TalentProfileRead)
-<<<<<<< HEAD
-def save_talent_profile(payload: TalentProfileWrite, user: TalentUser, db: SessionDep) -> TalentProfile:
-=======
 def save_talent_profile(
     payload: TalentProfileWrite, user: TalentUser, db: SessionDep
 ) -> TalentProfile:
->>>>>>> 45c27c9 (Add code to batch0)
     ensure_processing_consent(db, user.id)
     if not payload.consent_accepted:
         raise HTTPException(
@@ -274,11 +249,6 @@ def read_talent_profile(user: TalentUser, db: SessionDep) -> TalentProfile:
 
 
 @router.get("/matching/startups/{startup_id}", response_model=list[MatchRead])
-<<<<<<< HEAD
-def recommend_profiles(startup_id: int, user: Founder, db: SessionDep,
-                       encoder: EncoderDep,
-                       top_k: int = Query(default=3, ge=1, le=3)) -> list[MatchRead]:
-=======
 def recommend_profiles(
     startup_id: int,
     user: Founder,
@@ -286,7 +256,6 @@ def recommend_profiles(
     encoder: EncoderDep,
     top_k: int = Query(default=3, ge=1, le=3),
 ) -> list[MatchRead]:
->>>>>>> 45c27c9 (Add code to batch0)
     ensure_processing_consent(db, user.id)
     startup = _owned_startup(db, startup_id, user.id)
     readiness_exists = (
@@ -564,11 +533,6 @@ def decline_match(match_id: int, user: CurrentUser, db: SessionDep) -> MatchRead
     )
 
 
-<<<<<<< HEAD
-@router.post("/startups/{startup_id}/readiness", response_model=ReadinessRead, status_code=201)
-@limiter.limit(AI_LIMIT, error_message="Rate limit exceeded")
-def assess_readiness(startup_id: int, request: Request, user: Founder, db: SessionDep, gateway: GatewayDep) -> ReadinessAssessment:
-=======
 @router.post(
     "/startups/{startup_id}/readiness", response_model=ReadinessRead, status_code=201
 )
@@ -576,7 +540,6 @@ def assess_readiness(startup_id: int, request: Request, user: Founder, db: Sessi
 def assess_readiness(
     startup_id: int, request: Request, user: Founder, db: SessionDep, gateway: GatewayDep
 ) -> ReadinessAssessment:
->>>>>>> 45c27c9 (Add code to batch0)
     ensure_processing_consent(db, user.id)
     startup = _owned_startup(db, startup_id, user.id)
     try:
@@ -641,13 +604,9 @@ def readiness_history(
 
 @router.post("/pitch/sessions", response_model=PitchSessionRead, status_code=201)
 @limiter.limit(AI_LIMIT, error_message="Rate limit exceeded")
-<<<<<<< HEAD
-def start_pitch_session(payload: PitchStart, request: Request, user: Founder, db: SessionDep) -> PitchSessionRead:
-=======
 def start_pitch_session(
     payload: PitchStart, request: Request, user: Founder, db: SessionDep
 ) -> PitchSessionRead:
->>>>>>> 45c27c9 (Add code to batch0)
     ensure_processing_consent(db, user.id)
     startup = _owned_startup(db, payload.startup_id, user.id)
     session = PitchSession(
@@ -674,11 +633,6 @@ def start_pitch_session(
 
 @router.post("/pitch/sessions/{session_id}/turns", response_model=PitchSessionRead)
 @limiter.limit(AI_LIMIT, error_message="Rate limit exceeded")
-<<<<<<< HEAD
-def answer_pitch_turn(session_id: int, payload: PitchAnswer, request: Request, user: Founder, db: SessionDep, gateway: GatewayDep) -> PitchSessionRead:
-    ensure_processing_consent(db, user.id)
-    session = db.scalar(select(PitchSession).where(PitchSession.id == session_id, PitchSession.user_id == user.id))
-=======
 def answer_pitch_turn(
     session_id: int,
     payload: PitchAnswer,
@@ -693,7 +647,6 @@ def answer_pitch_turn(
             PitchSession.id == session_id, PitchSession.user_id == user.id
         )
     )
->>>>>>> 45c27c9 (Add code to batch0)
     if session is None:
         raise HTTPException(status_code=404, detail="Pitch session not found")
     if session.status != "active":

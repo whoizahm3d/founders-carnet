@@ -30,13 +30,8 @@ from app.services.portfolio_verification import (
     get_portfolio_fetcher,
 )
 from app.services.profile_verification import score_profile_verification
-<<<<<<< HEAD
 from app.services.secp_check import SecpChecker, SecpCheckResult, get_secp_checker
-=======
-from app.services.secp_check import SecpCheckResult
-from app.services.secp_check import SecpChecker, get_secp_checker
 from app.rate_limiter import AI_LIMIT, limiter
->>>>>>> 45c27c9 (Add code to batch0)
 from app.verification_schemas import (
     PortfolioLinkAssessment,
     ProfileReportRead,
@@ -60,13 +55,9 @@ GatewayDep = Annotated[GeminiGateway, Depends(get_gateway)]
 SecpCheckerDep = Annotated[SecpChecker, Depends(get_secp_checker)]
 
 
-<<<<<<< HEAD
-@router.post("/me", response_model=ProfileVerificationRead, status_code=status.HTTP_201_CREATED)
-=======
 @router.post(
     "/me", response_model=ProfileVerificationRead, status_code=status.HTTP_201_CREATED
 )
->>>>>>> 45c27c9 (Add code to batch0)
 @limiter.limit(AI_LIMIT, error_message="Rate limit exceeded")
 def submit_verification(
     request: Request,
@@ -93,14 +84,10 @@ def submit_verification(
         select(EcosystemProfile).where(EcosystemProfile.user_id == user.id)
     )
     if ecosystem_profile is None:
-<<<<<<< HEAD
-        raise HTTPException(status_code=409, detail="Create a matching profile before requesting verification")
-=======
         raise HTTPException(
             status_code=409,
             detail="Create a matching profile before requesting verification",
         )
->>>>>>> 45c27c9 (Add code to batch0)
     if user.role != "talent" and (
         payload.secp_entity_name is None or payload.secp_registration_number is None
     ):
@@ -172,14 +159,10 @@ def submit_verification(
             reason="Talent profiles do not have a SECP entity signal.",
         )
         if user.role == "talent"
-<<<<<<< HEAD
-        else secp_checker.check(payload.secp_entity_name, payload.secp_registration_number)
-=======
         else secp_checker.check(
             payload.secp_entity_name.strip(),
             payload.secp_registration_number.strip(),
         )
->>>>>>> 45c27c9 (Add code to batch0)
     )
     result = score_profile_verification(
         ecosystem_profile,
