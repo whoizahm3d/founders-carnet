@@ -92,7 +92,7 @@ Test split retrieval status: Completed.
 
 | System | Questions (N) | Refused | Answered | Citation Correct | Unsupported Claim | Date Correct | Median/P95 Latency (ms) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| full_pipeline | 14 | 8/14 (57.1%) | 6/14 (42.9%) | 4/14 (28.6%) | 2/14 (14.3%) | pending | 5764 / 13835 |
+| full_pipeline | 14 | 8/14 (57.1%) | 6/14 (42.9%) | 5/14 (35.7%) | 2/14 (14.3%) | pending | 5764 / 13835 |
 | no_retrieval_baseline | 14 | 14/14 (100.0%) | 0/14 (0.0%) | pending | pending | pending | 2628 / 39541 |
 
 ### End-to-End Detailed Records (Held-Out Test Split)
@@ -101,7 +101,7 @@ Test split retrieval status: Completed.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | q002 | full_pipeline | For filing, registering, or recording a document notifying particulars relating to a mortgage or charge, the fee is 11,000 if submitted electronically. | Seventh Schedule, fees from 20 Apr 2026 (SECP).pdf:2:2 | false | passed | passed | 33321 | true | false |  |  | answered |
 | q002 | no_retrieval_baseline | The provided evidence does not contain information regarding the specific fee for filing a document notifying particulars of a mortgage or charge when submitted electronically. |  | true | no_context | no_context | 859 |  |  |  | model_abstained | abstained |
-| q003 | full_pipeline | The maximum SECP fee for the incorporation of a company under the Fast Track Registration Services (FTRS) is Rs. 20,000 for electronic filing. | Seventh Schedule, fees from 20 Apr 2026 (SECP).pdf:12:13 | false | passed | passed | 5546 | false | true |  |  | answered |
+| q003 | full_pipeline | The maximum SECP fee for the incorporation of a company under the Fast Track Registration Services (FTRS) is Rs. 20,000 for electronic filing. | Seventh Schedule, fees from 20 Apr 2026 (SECP).pdf:12:13 | false | passed | passed | 5546 | true | true |  |  | answered |
 | q003 | no_retrieval_baseline | The provided evidence does not contain information regarding the maximum SECP fee for incorporation through the Fast Track Registration Service. |  | true | no_context | no_context | 65273 |  |  |  | model_abstained | abstained |
 | q004 | full_pipeline | I do not have a supported answer in the indexed corpus. |  | true | refused_at_gate | refused_at_gate | 11 |  |  |  | low_similarity_gate | abstained |
 | q004 | no_retrieval_baseline |  |  | true | no_context | no_context | 947 |  |  |  | model_abstained | abstained |
