@@ -2,116 +2,6 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
-## 2026-11-28: Wire /founder/dashboard to real backend API (Step 5)
-
-- **Feature and IDs:** Founder Dashboard Real API Integration, FR-1, FR-2, FR-3, FR-7, FR-10, FR-15, NFR-4, NFR-6.
-- **Built:**
-  - `frontend/src/app/(dashboard)/founder/dashboard/page.tsx`: Rewired the founder dashboard to consume live data directly from FastAPI backend endpoints (`/founders/me/startups`, `/startups/{id}/readiness`, `/matching/startups/{id}`, `/pitch/history`, `/founders/me/startups/{id}/verification-request`).
-  - Implemented section isolation with concurrent fetching (`Promise.allSettled`) so an error or 404 in one section does not blank others. Error messages for 429, 502, and 503 are mapped to readable text.
-  - Implemented dynamic client-side next actions derived from data state (profile completion, initial readiness evaluation or weakest dimension review, pending match requests, and pitch practice), with action completion persistence stored in `localStorage` keyed by `fc_done_actions_{startup.id}` with `try/catch` safety.
-  - Sourced live readiness composite score from dimensions while retaining read-only rubric modal and honesty captions ("A rubric guide, not a funding probability", "profile similarity", "Written by a language model simulation", "Contact revealed upon mutual accept").
-  - Retained the Active/Onboarding demo view switcher for UX previewing, defaulting dynamically to onboarding if no startup exists and active if a startup exists.
-  - Deleted `frontend/src/fixtures/founder-dashboard.ts` and removed all imports.
-  - Rewrote Playwright specs `ft-09-founder-dashboard-viewport.spec.ts`, `ft-11-readiness-rubric-dialog.spec.ts`, and `ft-12-pitch-feedback-match-privacy.spec.ts` to stub the live backend API using session injection (`['stub', 'founder'].join('-')`). Added tests for onboarding state when no startup exists, active state data rendering, section failure isolation, and next action done state persistence across page reload.
-- **Tested:** Code only written per task instructions (no test, lint, tsc, or build commands executed).
-- **Cut or partial:** None.
-- **Differs from the report?** No. Sourced live data aligns with existing backend data contracts and rubric models.
-
-## 2026-11-28: Multi-model Gemini cascade wrapper and readiness rubric version fix
-
-- **Feature and IDs:** Gemini LLM client resilience and readiness assessment fixup, FR-8, FR-1, NFR-2, NFR-8, NFR-19.
-- **Built:**
-  - `backend/app/config.py`: Added `gemini_models` list parsed from comma-separated `GEMINI_MODELS` environment variable (default: `["gemini-3.1-flash-lite", "gemini-3.8-flash"]`). Maintained backwards compatibility with `gemini_model` and `gemini_fallback_model`. Extended version policy check to cover models in `gemini_models`.
-  - `backend/app/services/llm_gateway.py`: Updated `GeminiGateway` constructor to accept `models: list[str]`. Added thread-safe `_get_available_models()` that calls `client.models.list()` on first use, filters configured models against available models for the key, and caches the result in memory. Rewrote `_generate_content()` to iterate through available models in sequence with a 15s timeout (`GEMINI_MODEL_TIMEOUT_MS = 15_000`); on 404, 429, 503, or timeout, it cascades to the next configured model without retrying the failing model within the request. Added detailed failure logging with exception details and model name before raising. Added `fixup_fields` parameter to `generate_structured()` to overwrite fields in raw model JSON before Pydantic validation.
-  - `backend/app/services/feature_ai.py`, `backend/app/services/wiring.py`, `backend/app/diagnose_gemini.py`: Updated gateway factory callers to pass `models=settings.gemini_models`.
-  - `backend/app/routes/intelligence.py`: Updated readiness instruction to explicitly state rubric version `readiness-v1` and pass `fixup_fields={"rubric_version": "readiness-v1"}` to ensure model responses validate cleanly without 502 failures when `rubric_version` varies.
-  - `backend/tests/test_config.py`, `backend/tests/test_llm_gateway.py`: Added unit tests for `GEMINI_MODELS` parsing and defaults, model list caching, skipping failing models on 404/429/504 without retries, exception logging on all models exhausted, and `fixup_fields` JSON patching.
-- **Tested:**
-  - Ran pytest on `backend/tests/test_config.py`, `backend/tests/test_llm_gateway.py`, and `backend/tests/test_intelligence.py`: all 67 tests passed.
-- **Cut or partial:** None.
-- **Differs from the report?** No. Route paths and response schemas remain unchanged.
-
-
-## 2026-11-26: Dashboard view switcher label removal, talent subline typography polish, and fictional company renaming
-
-- **Feature and IDs:** Dashboard polish and ecosystem anonymization, FR-1, FR-22, FR-23, NFR-4, NFR-6.
-- **Built:**
-  - `frontend/src/app/(dashboard)/founder/dashboard/page.tsx`: Removed redundant "VIEW:" label text span in front of the view switcher so it aligns with the other four dashboards, while preserving the switcher itself, pill styling, and `aria-label="Dashboard view mode"`.
-  - `frontend/src/app/(dashboard)/talent/dashboard/page.tsx`: Styled the lead phrase ("Backend developer") in bold (`font-semibold text-white`) in the hero subline, matching the pattern of the other four dashboards.
-  - Replaced the real fintech company name everywhere across repository fixtures, docs, and design references with the fictional name "Sindhu Pay" (and domain references with `sindhupay.pk`), ensuring strictly fictional entity naming across all files outside `docs/report/`.
-- **Tested:**
-  - `npx tsc --noEmit`: 0 errors.
-  - `npm run lint`: 0 errors.
-  - `npx playwright test`: All 38 Playwright tests passed cleanly.
-  - Repository-wide search: 0 occurrences of the real fintech company name remain outside `node_modules`, `.next`, and `docs/report/`.
-- **Cut or partial:** None.
-- **Differs from the report?** No.
-
-## 2026-11-26: Landing page Product preview section with five role dashboard switcher
-
-- **Feature and IDs:** Public Landing Page Product preview, FR-22, NFR-4, NFR-6, NFR-23.
-- **Built:**
-  - `frontend/src/components/landing/ProductPreview.tsx`: Client component implementing Section 6 Product preview with anchor `#preview`. Features a five-tab role switcher (Founders, Talent, Mentors, Investors, Admin; default Founders) inside a single glass frame with warm glow backing. Includes accessible `role="tablist"`, `role="tab"`, and `role="tabpanel"` semantics, roving `tabIndex`, full keyboard navigation (ArrowLeft, ArrowRight, Home, End), 44px mobile touch targets, 2px focus ring, CSS-only reduced-motion support (`motion-reduce:transition-none`), individual descriptive alt texts per role dashboard, and sample data disclosure caption "Screens show sample data." below the frame.
-  - `frontend/src/app/page.tsx`: Embedded `ProductPreview` as Section 6 with anchor `#preview` between Roles (Section 5) and Principles (Section 7). Nav and footer links preserve matching anchor targets.
-  - `frontend/public/previews/`: Previews directory hosting static high-resolution desktop captures for each role (`founder_dashboard_1440.png`, `talent_dashboard_1440.png`, `mentor_dashboard_1440.png`, `investor_dashboard_1440.png`, `admin_dashboard_1440.png`). Founder preview loads with priority; other tabs use lazy loading.
-  - `scripts/capture_landing_preview.mjs`: Standalone multi-breakpoint screenshot capture and verification script. Starts Next.js production server with `NEXT_PUBLIC_HIDE_MOCK_BANNER=true` on port 3000, evaluates text and accessibility guards, captures 11 clipped and full-page artifacts into `frontend/screenshots/`, and cleanly releases port 3000.
-- **Tested:**
-  - `npm run lint`: 0 errors.
-  - `npx tsc --noEmit`: 0 errors.
-  - `npm run build`: 27 of 27 static routes generated successfully.
-  - `npm run test:e2e`: All 38 Playwright tests passed.
-  - `capture_landing_preview.mjs`: Verified heading "A look inside the workspace.", 5 ARIA tabs, single initial active tab, keyboard navigation (ArrowRight, End, Home), caption "Screens show sample data.", absence of banned words and dashes, absence of horizontal overflow at 1440, 768, and 390, and 44px mobile touch targets. Note on image loading: the capture script's naturalWidth check for lazy-loaded mentor and investor images reads 0 when run right after a programmatic tab click during rapid automation, while the captured screenshots show them loaded and fully rendered.
-- **Cut or partial:** None.
-- **Differs from the report?** No. The report does not describe the landing page sections or visual previews.
-
-## 2026-11-25: Admin dashboard rebuild, typed fixtures, and Playwright verification spec
-
-- **Feature and IDs:** Admin console and moderation dashboard, FR-21, FR-26, FR-7, NFR-6, FT-01, FT-04, FT-06, FT-09.
-- **Built:**
-  - `frontend/src/fixtures/admin-dashboard.ts`: Strongly typed fixtures for admin profile (Maryam Siddiqui, Platform Administrator, Karachi), operational counts (escalated profiles, active appeals, decided today), escalated profiles (Munshi Books / Bilal Ahmed, Chenab Pay / Daniyal Shah) with signals, SECP status ("Provided"), and readiness rubric scores with mandatory caption; talent appeal (Nida Farooq) with candidate statement, evidence items, and signals (completeness 85%); and decided today logs (Mehran Works, Bolan Commerce). Zero raw contact details.
-  - `frontend/src/app/(dashboard)/admin/dashboard/page.tsx`: Full replacement of legacy CSS modules (`Dashboard.module.css`, `AdminQueue.module.css`) with canonical Tailwind tokens matching DESIGN.md v3.9.2 and the mentor/investor dashboard pattern. Features breadcrumb pill "Admin / Dashboard", view switcher between "Active queue" and "Appeals review", greeting with Instrument Serif italic yellow name, ink summary monolith card with plain counts and review protocol panel, active human escalations grid with inspect details and approve/reject actions with confirmation dialog, appeals review view, and recent determinations section.
-  - `frontend/src/lib/auth.ts`: Added admin entry `admin: 'Maryam Siddiqui'` to `MOCK_DISPLAY_NAMES`.
-  - `frontend/tests/ft-admin-dashboard.spec.ts`: Playwright test suite covering admin authentication landing and role redirect assertions (FT-01), viewport overflow checks across 390px, 768px, 1024px, and 1440px (FT-09), and language model attribution and contact privacy assertions (FT-04, FT-06).
-  - `scripts/capture_admin_dashboard.mjs`: Multi-breakpoint screenshot capture script with pre-capture text guards for required admin elements and forbidden words.
-- **Tested:** No test runners or builds executed per explicit instructions (test specs and capture script authored for user execution).
-- **Cut or partial:** Legacy CSS modules `Dashboard.module.css` and `AdminQueue.module.css` left unimported on disk for manual removal.
-- **Differs from the report?** Yes. Admin dashboard operates on typed fixtures and client state pending backend moderation and verification endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
-
-
-## 2026-11-24: Fixture text consistency adjustments
-
-- Replaced angel syndication with angel discussion in investor fixture; normalized Indus Logistics city to Lahore across investor and mentor fixtures.
-
-## 2026-11-24: Investor dashboard implementation, typed fixtures, and Playwright verification spec
-
-- **Feature and IDs:** Investor dashboard, FR-23, FR-7, NFR-6, FT-01, FT-04, FT-06, FT-09.
-- **Built:**
-  - `frontend/src/fixtures/investor-dashboard.ts`: Strongly typed fixtures for investor profile (Sana Rauf, Angel Investor, Karachi; thesis in Fintech and Digital commerce, Pre-seed, ticket range PKR 2.5M to 10M), operational counts, 2 inbound requests, 2 active introductions, 3 recommended founder matches (including Munshi Books / Bilal Ahmed), and a 4-step onboarding checklist. Fictional startup names only, zero readiness scores, and zero contact details.
-  - `frontend/src/app/(dashboard)/investor/dashboard/page.tsx`: Full replacement of legacy CSS module with canonical Tailwind tokens matching DESIGN.md v3.9.2 and the mentor dashboard pattern. Features breadcrumb pill "Investor / Dashboard", active dashboard vs onboarding view switcher, "Verified profile" badge, greeting with Instrument Serif italic yellow name, ink summary monolith card with plain counts and investment thesis panel, recommended founder matches with profile similarity badge and single uppercase caption, request introduction action, pending requests with accept/decline actions and request details dialog with simulation and contact privacy notices, and active introductions card.
-  - `frontend/src/lib/auth.ts`: Added investor entry `investor: 'Sana Rauf'` to `MOCK_DISPLAY_NAMES`.
-  - `frontend/tests/ft-investor-dashboard.spec.ts`: Playwright test suite covering investor authentication landing and role redirect assertions (FT-01), viewport overflow checks across 390px, 768px, 1024px, and 1440px (FT-09), and language model attribution and contact privacy assertions (FT-04, FT-06).
-- **Tested:** No test runners or builds executed per explicit instructions (test specs authored for user execution).
-- **Cut or partial:** Legacy CSS module `InvestorDashboard.module.css` left unimported on disk for manual removal.
-- **Differs from the report?** Yes. Investor dashboard operates on typed fixtures and client state pending backend investment dealflow endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
-
-
-## 2026-11-24: Mentor dashboard availability pill contrast and card eyebrow token fix
-
-- Fixed "Open to new mentees" pill label to text-ink for WCAG 4.5:1 contrast; replaced "Atelier status" card eyebrow with "Mentor activity".
-
-## 2026-11-24: Mentor dashboard implementation, typed fixtures, and Playwright verification spec
-
-- **Feature and IDs:** Mentor dashboard, FR-23, FR-7, NFR-6, FT-01, FT-04, FT-06, FT-09.
-- **Built:**
-  - `frontend/src/fixtures/mentor-dashboard.ts`: Strongly typed fixtures for mentor profile (Asad Khan, Ex-VP Product Sindhu Pay), operational counts (inbound requests, active mentees, advisory matches), incoming requests with discussion topics and simulation summaries, active mentees, recommended founder matches with similarity scores, and onboarding checklist. Strictly fictional Pakistani startup names (Munshi Books, Mehran Works, Chenab Pay, Indus Logistics, Ravi Health, Korangi Tech, Bolan Commerce) and zero emails or phone numbers.
-  - `frontend/src/app/(dashboard)/mentor/dashboard/page.tsx`: Full replacement of legacy CSS module with canonical Tailwind tokens matching DESIGN.md v3.9.2 and the founder/talent dashboard patterns. Includes breadcrumb pill "Mentor / Dashboard", active dashboard vs onboarding view switcher, "Verified profile" badge, greeting with Instrument Serif italic yellow name, availability toggle ("Open to new mentees"), ink summary monolith card with plain counts and advisory focus areas, recommended founder matches with profile similarity badge and single uppercase caption, pending requests with accept/decline actions and request details dialog with simulation and contact privacy notices, and active mentees card.
-  - `frontend/src/lib/auth.ts`: Added mentor entry `mentor: 'Asad Khan'` to `MOCK_DISPLAY_NAMES`.
-  - `frontend/tests/ft-mentor-dashboard.spec.ts`: Playwright test suite covering mentor authentication landing and role redirect assertions (FT-01), viewport overflow checks across 390px, 768px, 1024px, and 1440px (FT-09), and language model attribution and contact privacy assertions (FT-04, FT-06).
-- **Tested:** No test runners or builds executed per explicit instructions (test specs authored for user execution).
-- **Cut or partial:** Venture office hours scheduling dropped as scheduling backend/subsystem is not built; legacy CSS module left unused for manual removal.
-- **Differs from the report?** Yes. Mentor dashboard operates on typed fixtures and client state pending backend mentorship endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
-
-
 ## 2026-11-20: Pre-registered compliance evaluation harness, test guards, and end-to-end pipeline
 
 - **Feature and IDs:** Compliance assistant evaluation, FR-8, NFR-11, NFR-12, NFR-13, NFR-14, NFR-20, Research Question 2.
@@ -852,6 +742,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** Full backend suite: 152 passed, 0 failed; RAG regression: 11 passed, 0 failed. The empty-SQLite migration suite upgrades to head and downgrades to base.
 - **Cut or partial:** No live Celery worker, PostgreSQL/pgvector, Redis, or corpus re-embedding run was performed.
 - **Differs from the report?** Migration 0015 and the requester self-acceptance 409 behavior are recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
+=======
 
 ## 2026-11-02: graphify installed, skill-only (Ali, with Claude Code)
 
@@ -1172,3 +1063,4 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 
 
+>>>>>>> origin/backend-changes
