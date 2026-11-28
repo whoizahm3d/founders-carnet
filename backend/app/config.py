@@ -8,15 +8,11 @@ from pydantic import AliasChoices, Field, SecretStr, field_validator, model_vali
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-<<<<<<< HEAD
 _DEFAULT_EMBEDDING_MODEL = "intfloat/multilingual-e5-base"
-=======
-_DEFAULT_EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-mpnet-base-v2"
 _DEFAULT_COMPLIANCE_REFUSAL_THRESHOLDS = {
     "intfloat/multilingual-e5-base": 0.8428,
     "sentence-transformers/paraphrase-multilingual-mpnet-base-v2": 0.532562,
 }
->>>>>>> 45c27c9 (Add code to batch0)
 _VERIFICATION_CONFIG = json.loads(Path(__file__).with_name("verification_config.json").read_text(encoding="utf-8"))
 logger = logging.getLogger(__name__)
 
@@ -96,19 +92,11 @@ class Settings(BaseSettings):
     )
     compliance_top_k: int = 5
     compliance_minimum_similarity: float = 0.4
-<<<<<<< HEAD
-    compliance_refusal_threshold: float = Field(
-        default=0.8428,
-        ge=0.0,
-        le=1.0,
-        description="Dense top-1 cosine refusal threshold, tuned on 3 negative dev examples",
-=======
     compliance_refusal_threshold: float | None = Field(
         default=None,
         ge=0.0,
         le=1.0,
         description="Dense top-1 cosine refusal threshold, tuned for the configured embedding model",
->>>>>>> 45c27c9 (Add code to batch0)
     )
     verification_low_threshold: float = Field(default=_VERIFICATION_CONFIG["thresholds"]["low"], ge=0.0, le=1.0)
     verification_high_threshold: float = Field(default=_VERIFICATION_CONFIG["thresholds"]["high"], ge=0.0, le=1.0)

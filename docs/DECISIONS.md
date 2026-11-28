@@ -1,5 +1,119 @@
 # Decisions log
 
+## 2026-11-28: Add full required startup fields to Founder Profile form
+
+**Context:** The initial prototype of `/founder/profile` only exposed 5 input fields (startup name, description, sector, team, product link). However, the backend schema `StartupCreate` and database model require `stage`, `location`, `business_model`, `traction_summary`, `customer_count`, and `skills`.
+
+**Decision:**
+1. Added real form inputs for `stage` (select: idea, mvp, growth, scaling), `location` (text input), `business_model` (textarea), `traction_summary` (textarea), `customer_count` (numeric input), and `skills` (comma-separated text input) to `/founder/profile`.
+2. Rejected the use of hardcoded fake defaults on creation (such as defaulting location to Karachi or copying team text into business model) to ensure the database contains authentic founder-provided information.
+3. If a founder has no startup registered yet, downstream screens (readiness, matches, pitch) show an honest empty state directing the founder to complete their startup profile first.
+4. Mapped form submissions to `PUT /api/v1/founders/me/profile`, `POST` or `PATCH /api/v1/founders/me/startups`, and `POST /api/v1/founders/me/startups/{id}/verification-request`.
+
+**Why:** Grounding the profile form in the actual backend contract eliminates schema validation errors (422 Unprocessable Entity) and ensures readiness assessments and ecosystem matching receive authentic data.
+
+## 2026-11-27: Built schema follows backend code as tested source of truth
+
+**Context:** The report data dictionary and ERD in `docs/report/main.tex` and the deployed FastAPI backend models/schemas in `backend/app/` have differences in table structures, naming conventions, primary key types, and specific columns (such as unified `ecosystem_profiles` vs separate mentor/investor profile tables, integer IDs vs UUIDs, `ticket_size_min_pkr` Float vs `ticket_min` numeric, and compliance outcome statuses `answered`/`abstained`/`failed` vs `answer`/`refuse`/`fail`).
+
+**Decision:**
+1. The built frontend and API client treat the backend implementation (`backend/app`) as the executable source of truth for all API shapes, request payloads, response bodies, and primary key types (`id: number`).
+2. Mappings and adapters are used where frontend view models benefit from specific structures, without mutating backend request or response contracts.
+3. Every difference between `docs/report/main.tex` and the code is documented with an explicit reason in `docs/pending-report-changes.md`.
+4. The report design baseline tables that are not yet built in code (`match_request`, `reranking_score`, `rank_position`, `model_version`, separate `compliance_answer`) are recorded as design baselines rather than runtime discrepancies.
+
+**Why:** Prevents breaking running, tested backend routes and maintains full synchronization between running client code and server schemas, while creating an audit trail for future report revisions.
+
+## 2026-11-27: Register form includes Full Name input field
+
+**Context:** DESIGN.md originally specified registration fields as "email, password with a strength bar, role select". The backend registration schema (`UserRegisterRequest`) requires `full_name` (1 to 255 characters). Deriving full name from email creates noisy, incorrect persona names.
+
+**Decision:**
+1. Added a required "Full name" text input (`autocomplete="name"`, minLength 1, maxLength 255) to the register form (`frontend/src/app/(auth)/register/page.tsx`).
+2. Updated DESIGN.md and frontend test contracts to reflect the required `Full name` field.
+3. Passed `fullName` directly to `registerApi` which delivers `full_name` in the POST `/api/v1/auth/register/{role}` payload.
+
+**Why:** Eliminates client-side heuristics, provides clean user profile names matching backend validation rules, and ensures first-class compatibility with the backend auth contract.
+
+## 2026-11-26: Landing page Product preview role switcher architecture
+
+**Context:** The landing page Section 6 (#preview) required a product preview demonstrating the workspace. DESIGN.md originally envisioned a single glass-framed image of the Founder dashboard screen.
+
+**Decision:**
+Implemented a role switcher presenting five distinct dashboard tabs (Founders, Talent, Mentors, Investors, Admin; default Founders) within one single glass frame:
+1. Five real dashboards: The platform serves five distinct user roles with dedicated interfaces. Showing only the founder dashboard obscured the talent job board, mentor advisory queue, investor dealflow, and admin review console.
+2. Single glass frame: Rather than a grid of five separate cards, only one dashboard image is visible at a time inside the glass frame, preserving the intentional visual focus, soft glow composition, and clean whitespace mandated by DESIGN.md.
+3. Accessible tablist pattern: Accessible keyboard navigation (ArrowLeft and ArrowRight, Home, End), roving tabIndex, 44px touch targets on mobile, 2px focus ring, and motion-reduce:transition-none styling.
+4. Transparency notice: Added "Screens show sample data." below the frame to state clearly that the names and metrics are fictional sample data.
+
+**Why:** Gives prospective users an honest, representative view of all five workspaces while maintaining a single focal point and zero visual clutter.
+
+## 2026-11-25: Admin dashboard architecture, typed fixtures, and finality rule consistency
+
+**Context:** The admin console (/admin/dashboard) needed implementation to match DESIGN.md v3.9.2, the design reference `admin_console`, and consistency with the mentor and investor dashboards.
+
+**Decision:**
+1. Built `/admin/dashboard` using canonical Tailwind tokens and shared UI components (`Button`, `Badge`, `Dialog`), completely eliminating legacy CSS modules (`Dashboard.module.css`, `AdminQueue.module.css`).
+2. Created `src/fixtures/admin-dashboard.ts` using Maryam Siddiqui's persona: Platform Administrator, Karachi.
+3. Used purely fictional cast members: Munshi Books (Bilal Ahmed, Karachi, Seed), Chenab Pay (Daniyal Shah, Lahore, Seed), Nida Farooq (Senior Flutter Developer, Karachi), Mehran Works (Tariq Mehmood, Karachi, Pre-seed), and Bolan Commerce (Haris Khan, Karachi).
+4. Reconciled finality wording to strictly match what was in the existing page: "Review escalated profiles and appeals. Rejection is final." and "Rejection is final. The user cannot appeal."
+5. SECP status displayed strictly as a plain field label with "Provided" or "Not provided" with zero verification claims.
+6. Readiness scores carry the mandatory caption "A rubric guide, not a funding probability"; made-up profile strength percentages dropped; completeness retained only as from existing page.
+7. Verification policy panel text replaced with plain note on existing review rules.
+8. Added `admin: 'Maryam Siddiqui'` to `MOCK_DISPLAY_NAMES` in `src/lib/auth.ts`.
+
+
+## 2026-11-24: Investor dashboard architecture, typed fixtures, and persona consistency
+
+**Context:** The investor dashboard (/investor/dashboard) needed implementation to match DESIGN.md v3.9.2, the design reference `investor_dashboard_sana_rauf`, and persona consistency with the founder dashboard.
+
+**Decision:**
+1. Built `/investor/dashboard` with shared UI components (`Button`, `Badge`, `Dialog`, `EmptyState`) and canonical Tailwind tokens, replacing the legacy CSS module implementation.
+2. Created `src/fixtures/investor-dashboard.ts` using Sana Rauf's persona: Angel Investor, Karachi; Fintech and Digital commerce; Pre-seed; ticket range PKR 2.5M to 10M.
+3. Included Munshi Books (Bilal Ahmed, Karachi, Seed fintech) among the recommended founders alongside other fictional entities (Chenab Pay, Mehran Works, Indus Logistics, Ravi Health, Korangi Tech, Bolan Commerce). Zero real company names.
+4. Omitted readiness scores from investor match cards and dialogs to maintain strict consistency with the no-invented-numbers rule.
+5. Counts on the operational summary monolith derive strictly from fixture arrays with no invented deal metrics or returns.
+6. Added `investor: 'Sana Rauf'` to `MOCK_DISPLAY_NAMES` in `src/lib/auth.ts`.
+
+
+## 2026-11-24: Mentor dashboard architecture, typed fixtures, and role consistency
+
+**Context:** The mentor dashboard (/mentor/dashboard) needed implementation to match DESIGN.md v3.9.2, the design reference `mentor_dashboard_asad_khan`, and cross-screen consistency with the founder and talent dashboards.
+
+**Decision:**
+1. Built `/mentor/dashboard` with shared UI components (`Button`, `Card`, `Badge`, `Dialog`, `EmptyState`) and canonical Tailwind tokens, replacing the legacy CSS module implementation.
+2. Created `src/fixtures/mentor-dashboard.ts` using Asad Khan's profile ("Mentor, Ex-VP Product Sindhu Pay", B2B SaaS and Product ops tags) matching his mentor card on the founder dashboard.
+3. Used purely fictional startup names (Munshi Books, Mehran Works, Chenab Pay, Indus Logistics, Ravi Health, Korangi Tech, Bolan Commerce) with zero real company names, and zero raw contact details (emails or phone numbers).
+4. Counts on the operational summary monolith derive strictly from fixture arrays with no invented statistics, cohort labels, or growth deltas.
+5. Added `mentor: 'Asad Khan'` to `MOCK_DISPLAY_NAMES` in `src/lib/auth.ts`.
+6. Office hours scheduling was omitted because scheduling is not part of the active feature scope.
+
+
+## 2026-11-22: Change backend default embedding model to intfloat/multilingual-e5-base
+
+**Context:** Backend default embedding model (compliance_chunks, ecosystem_profiles) must match the evaluated primary config (FR-8, NFR-11 to NFR-14).
+
+**What we tried:** Pre-registered evaluation used intfloat/multilingual-e5-base with hybrid retrieval and a dense top-1 cosine refusal threshold of 0.8428. The backend defaulted to sentence-transformers/paraphrase-multilingual-mpnet-base-v2 (provisional since 2026-10-17), causing a mismatch between the served and evaluated configurations.
+
+**Decision:** Change `_DEFAULT_EMBEDDING_MODEL` in `backend/app/config.py` to `intfloat/multilingual-e5-base`. The encoder (`rag.compliance.embeddings.SentenceTransformerEncoder`) already applies `query: ` and `passage: ` prefixes correctly for E5 models in both the compliance query path and the ecosystem profile matching path. No schema migration is needed because both MPNet and E5-base produce 768-dimensional vectors and the pgvector column has no fixed dimension constraint.
+
+Re-embedding is required on any existing database. Two separate steps:
+
+1. **Compliance chunks:** Re-run the corpus indexer (`cd backend; python -m app.services.corpus_indexer`). The indexer calls `encoder.prepare_chunks()`, which correctly splits the 53 of 240 chunks that exceed E5's 512-token limit into continuation passages (producing 301 passages total, matching the evaluated config). The indexer is idempotent for text that has not changed: it re-embeds only rows whose `embedding_model` differs from the configured model. `backend/scripts/reembed_all.py` handles `ecosystem_profiles` only and explicitly refuses `compliance_chunks` with an error directing operators to the indexer instead.
+
+2. **Ecosystem profiles:** Run `python backend/scripts/reembed_all.py`. Profile texts are symmetric (both sides use `encoder.encode()` with the `passage: ` prefix). The matching query in `backend/app/routes/intelligence.py` filters candidates by `EcosystemProfile.embedding_model == embedding_model`, so existing MPNet-encoded profiles are invisible to E5 queries and must be re-embedded. The script is **untested on a live pgvector database** and must be verified on a database snapshot or staging environment first.
+
+**Parity verification and passage splitting:**
+- Fast parity test: `test_e5_query_parity_with_evaluation_path` imports and calls the real `rag.evaluation.run_e2e.encode_query` alongside `SentenceTransformerEncoder.encode_query` on a recording fake model, asserting exact element-by-element equality.
+- Slow parity test: `test_e5_query_parity_with_real_weights` (marked slow) loads real cached weights of `intfloat/multilingual-e5-base` and asserts exact numerical parity (within 1e-6) between the backend encoder and the evaluation encoder; it skips cleanly if the model is not in the local cache.
+- Passage splitting (301 passages from 240 chunks) is handled exclusively by the corpus indexer via `prepare_chunks()`. `reembed_all.py` refuses `compliance_chunks` to eliminate the risk of silent chunk truncation.
+
+**ruff format status:** `ruff check .` passes on the backend. `ruff format --check .` reports 30 pre-existing files that would be reformatted; none were introduced by this branch. Whether CI enforces format checking should be confirmed before merging.
+
+**Why:** Aligns the production serving path with the evaluated design. The refusal gate threshold 0.8428 was tuned specifically on E5 cosine scores. Using MPNet at serving time while the threshold was tuned on E5 would invalidate the abstention calibration.
+
+**Follow-ups:** Run `backend/scripts/reembed_all.py` on any existing database before deploying. Update `docs/ai_rag_and_model_training_playbook.md` Section 4.1. Profile embeddings in `ecosystem_profiles` must also be regenerated since the matching query in `backend/app/routes/intelligence.py` filters candidates by `EcosystemProfile.embedding_model == embedding_model`; existing MPNet-encoded profiles will not be returned.
+
 ## 2026-11-21: Shared dense top-1 cosine refusal gate and hybrid ranking alignment
 
 **Context:** Compliance RAG system retrieval pipeline and abstention gating (FR-8, NFR-11 to NFR-14, Section 4.4 and Section 4.5 of the report). Synchronizing the deployed service refusal logic with the pre-registered evaluation design.
@@ -714,11 +828,21 @@ Dated entries, newest first. Each entry has the context, what was tried, what wa
 
 **Context:** Background profile embeddings could not distinguish unchanged source text from a profile requiring regeneration.
 
-**Decision:** Add nullable `ecosystem_profiles.source_hash` in migration 0015. Embedding tasks compare SHA-256 source text and encoder model before writing, and a batch task repairs missing, stale, or model-mismatched vectors.
+**Decision:** Add nullable `ecosystem_profiles.source_hash` in migration 0017. Embedding tasks compare SHA-256 source text and encoder model before writing, and a batch task repairs missing, stale, or model-mismatched vectors.
 
 **Why:** A nullable migration keeps existing databases upgrade-safe; the batch task fills legacy hashes and is safe to rerun.
 
 **Follow-ups:** Track task outcomes without logging profile content or identifiers.
+
+## 2026-11-29: Linearize Alembic history after conflict recovery
+
+**Context:** The startup verification migration and profile verification migration reused revision identifiers, and both compliance metadata repair and profile embedding freshness declared revision `0016`. The conflict markers also prevented Alembic from loading the startup migration.
+
+**Decision:** Keep compliance metadata at `0013`, startup verification at `0014`, verification blocks and talent SECP support at `0015`, compliance metadata repair at `0016`, and profile `source_hash` at `0017`. Rebuild disposable databases from `base`; no shared database has been migrated with this repaired sequence.
+
+**Why:** A single linear revision chain gives fresh databases one unambiguous upgrade and downgrade path without changing the migration operations.
+
+**Follow-ups:** Rebuild local disposable databases from base before using the repaired schema.
 ## 2026-11-17: Remove cohort metrics, stage label, and vetted-investor claim from Founder Dashboard
 
 **Context:** The Founder Dashboard prototype displayed a "Cohort target" stat, an "SME bookings" stat, a "Series Seed" stage label in the breadcrumb, and a "Visible to vetted investors" badge subline. None of these appears in DESIGN.md as a required element, and they all constitute either invented statistics or premature claims about investor access.
@@ -734,4 +858,15 @@ Dated entries, newest first. Each entry has the context, what was tried, what wa
 - Decision: the manifest stores the SHA-256 of the LF-normalized content. verify_corpus_file normalizes CRLF to LF before hashing, so Windows and Linux agree.
 - Scope: only rag/corpus_manifest.md changed (one hash). The text, chunks, question set and dev results are unchanged.
 - Note: run_metadata.csv and the constant in run_dev_retrieval.py keep the old CRLF hash as a historical record of the dev run.
->>>>>>> origin/backend-changes
+
+## 2026-11-22: Taha's migrations renumbered to 0014-0016
+- Context: Taha's backend branch and main both defined revision 0013 (compliance_chunk_metadata on main, startup_verification_requests on his branch), which gave Alembic two heads and failed 3 migration tests.
+- Decision: kept main's 0013 unchanged (it may already be applied) and renumbered Taha's unmerged migrations to 0014, 0015 and 0016. The history is now one line.
+- Also: his branch had committed merge-conflict markers in 14 files. They were resolved keeping his consent, rate-limit and verification code (HEAD side), the compliance_refusal_threshold setting, and both sides of the docs and .env.example.
+- Note: anyone who applied his old 0013 to a local database must reset it.
+
+## 2026-11-22: Answer output limit raised to 4096 tokens
+- Context: the first real dev e2e call on gemini-3.6-flash returned truncated JSON (EOF while parsing a string). It is a thinking model, and its hidden reasoning tokens count against max_output_tokens, so the 1200-token limit cut the answer off.
+- Decision: raised max_output_tokens from 1200 to 4096 on the shared JSON generation call (_generate_json), the path used for compliance answers. Nothing else changed: temperature stays 0, prompts and prompt versions are unchanged, and retrieval is untouched.
+- Scope: this only gives the model room to finish. It does not change what the evaluation measures. It is committed before the test split so that dev and test use the same gateway.
+- Open: the final model id is pinned after the dev e2e completes. The free tier allows 20 requests per day per model, so runs resume from the disk cache.

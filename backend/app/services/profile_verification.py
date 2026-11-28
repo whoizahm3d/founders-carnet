@@ -65,13 +65,8 @@ def score_profile_verification(
             score=secp_result.score,
             outcome=secp_result.outcome,
             input_snapshot={
-<<<<<<< HEAD
-                "entity_name": secp_entity_name or "not_provided",
-                "registration_number": secp_registration_number or "not_provided",
-=======
                 "entity_name": "submitted",
                 "registration_number": "submitted",
->>>>>>> origin/backend-changes
             },
             reason=secp_result.reason,
         ),
@@ -136,13 +131,9 @@ def score_profile_verification(
         )
     elif band == "high":
         reason = "The signals score highly. " + (
-<<<<<<< HEAD
-            "The SECP signal remains recorded for reviewer follow-up." if status == "auto_verified" else "A manual SECP cross-check is still required."
-=======
-            "The SECP check is recorded as verified."
+            "The SECP signal remains recorded for reviewer follow-up."
             if status == "auto_verified"
             else "A manual SECP cross-check is still required."
->>>>>>> origin/backend-changes
         )
     else:
         reason = "The collected signals need human review. " + "; ".join(
