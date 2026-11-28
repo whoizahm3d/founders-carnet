@@ -221,7 +221,6 @@ def test_gateway_cascades_504_to_next_model_without_retrying_failed_model(
                 text=json.dumps({"answer": "Supported.", "citation_chunk_ids": ["c1"]})
             )
 
-    monkeypatch.setattr(gateway_module, "sleep", lambda seconds: None)
     client = SimpleNamespace(models=RetryModels())
     gateway = GeminiGateway(
         api_key="test-key",
@@ -290,7 +289,6 @@ def test_gateway_uses_only_an_explicit_configured_fallback(monkeypatch, caplog):
                 text=json.dumps({"answer": "", "citation_chunk_ids": []})
             )
 
-    monkeypatch.setattr(gateway_module, "sleep", lambda seconds: None)
     client = SimpleNamespace(models=FallbackModels())
     gateway = GeminiGateway(
         api_key="test-key",
@@ -329,7 +327,6 @@ def test_gateway_does_not_retry_failing_model_within_request(monkeypatch, caplog
                 text=json.dumps({"answer": "", "citation_chunk_ids": []})
             )
 
-    monkeypatch.setattr(gateway_module, "sleep", lambda seconds: None)
     client = SimpleNamespace(models=RepeatedTimeoutModels())
     gateway = GeminiGateway(
         api_key="test-key",
@@ -363,7 +360,6 @@ def test_gateway_does_not_retry_quota_errors(monkeypatch):
             self.calls += 1
             raise quota_error
 
-    monkeypatch.setattr(gateway_module, "sleep", lambda seconds: None)
     client = SimpleNamespace(models=QuotaModels())
     gateway = GeminiGateway(
         api_key="test-key", model_name="configured-model", client=client
@@ -774,7 +770,6 @@ def test_gateway_skips_unavailable_model_on_404_and_tries_next(monkeypatch, capl
                 raise not_found
             return SimpleNamespace(text=json.dumps({"value": "from-b"}))
 
-    monkeypatch.setattr(gateway_module, "sleep", lambda s: None)
     fake_client = SimpleNamespace(models=CascadeModels())
     gateway = GeminiGateway(
         api_key="test-key",
@@ -821,7 +816,6 @@ def test_gateway_skips_on_429_and_tries_next(monkeypatch):
                 raise quota_error
             return SimpleNamespace(text=json.dumps({"value": "ok"}))
 
-    monkeypatch.setattr(gateway_module, "sleep", lambda s: None)
     fake_client = SimpleNamespace(models=Models429())
     gateway = GeminiGateway(
         api_key="test-key",
@@ -857,7 +851,6 @@ def test_gateway_raises_when_all_models_exhausted(monkeypatch, caplog):
         def generate_content(self, **kwargs):
             raise error
 
-    monkeypatch.setattr(gateway_module, "sleep", lambda s: None)
     fake_client = SimpleNamespace(models=AllFailModels())
     gateway = GeminiGateway(
         api_key="test-key",
@@ -865,14 +858,13 @@ def test_gateway_raises_when_all_models_exhausted(monkeypatch, caplog):
         client=fake_client,
     )
 
-    with caplog.at_level(logging.ERROR, logger="app.services.llm_gateway"):
-        with pytest.raises(ServerError):
-            gateway.generate_structured(
-                system_instruction="sys",
-                payload={},
-                response_schema=StructuredResult,
-                output_instruction="Return a value.",
-            )
+    with caplog.at_level(logging.ERROR, logger="app.services.llm_gateway"), pytest.raises(ServerError):
+        gateway.generate_structured(
+            system_instruction="sys",
+            payload={},
+            response_schema=StructuredResult,
+            output_instruction="Return a value.",
+        )
 
     assert any("Gemini all models exhausted" in r.message for r in caplog.records)
 

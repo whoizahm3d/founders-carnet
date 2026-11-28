@@ -8,7 +8,7 @@ import re
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from threading import Condition, Lock
-from time import perf_counter, sleep
+from time import perf_counter
 from typing import Any, TypeVar
 from uuid import uuid4
 
