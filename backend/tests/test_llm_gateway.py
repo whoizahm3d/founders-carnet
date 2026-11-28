@@ -858,7 +858,7 @@ def test_gateway_raises_when_all_models_exhausted(monkeypatch, caplog):
         client=fake_client,
     )
 
-    with caplog.at_level(logging.ERROR, logger="app.services.llm_gateway"), pytest.raises(ServerError):
+    with caplog.at_level(logging.WARNING, logger="app.services.llm_gateway"), pytest.raises(ServerError):
         gateway.generate_structured(
             system_instruction="sys",
             payload={},
@@ -867,6 +867,9 @@ def test_gateway_raises_when_all_models_exhausted(monkeypatch, caplog):
         )
 
     assert any("Gemini all models exhausted" in r.message for r in caplog.records)
+    assert any("model=model-a" in r.message for r in caplog.records)
+    assert any("model=model-b" in r.message for r in caplog.records)
+    assert any(r.exc_info is not None for r in caplog.records)
 
 
 def test_gateway_models_list_fallback_on_list_api_failure(caplog):

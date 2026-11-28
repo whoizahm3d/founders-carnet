@@ -601,7 +601,7 @@ class GeminiGateway:
                         continue
                     else:
                         elapsed_ms = int((perf_counter() - operation_started) * 1000)
-                        logger.exception(
+                        logger.warning(
                             "Gemini all models exhausted after %d attempts operation=%s elapsed_ms=%d",
                             len(failed_models),
                             operation,
