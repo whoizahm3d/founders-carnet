@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
-from rag.compliance.chunking import CitationChunk, chunk_pages
+from rag.compliance.chunking import CitationChunk, chunk_pages, split_chunks_for_model
 from rag.compliance.documents import (
     ExtractedPage,
     NoExtractableTextError,
@@ -39,6 +39,24 @@ class IndexSummary:
     indexed_files: tuple[str, ...]
     skipped_files: dict[str, str]
     chunk_count: int
+
+
+class _IndexingSentenceTransformerEncoder(SentenceTransformerEncoder):
+    def prepare_chunks(
+        self, chunks: tuple[CitationChunk, ...]
+    ) -> tuple[CitationChunk, ...]:
+        if not self.model_name.startswith("intfloat/multilingual-e5"):
+            return super().prepare_chunks(chunks)
+
+        model = self._model or self._load_model()
+        prefix_tokens = len(
+            model.tokenizer(
+                "passage: ", add_special_tokens=False, truncation=False
+            )["input_ids"]
+        )
+        return split_chunks_for_model(
+            chunks, model.tokenizer, model.max_seq_length - prefix_tokens
+        )
 
 
 def index_corpus(
@@ -125,13 +143,29 @@ def index_corpus(
                     )
                 ).all()
                 existing_chunks = {chunk.chunk_id: chunk for chunk in stored_chunks}
-                expected_by_id = {chunk.chunk_id: chunk for chunk in chunks}
-                if set(existing_chunks) - set(expected_by_id):
-                    raise IndexConflictError(
-                        f"{document.file} has stored chunks absent from the verified source"
-                    )
-                for chunk_id, stored in existing_chunks.items():
-                    expected = expected_by_id[chunk_id]
+                expected_by_id: dict[str, CitationChunk] = {}
+                model_suffix = hashlib.sha256(embedding_model.encode()).hexdigest()[:12]
+                for chunk in chunks:
+                    stored = existing_chunks.get(chunk.chunk_id)
+                    if stored is not None and stored.text != chunk.text:
+                        # Keep rows referenced by older query citations unchanged.
+                        # A new chunk layout can reuse an ID for different text.
+                        versioned_id = f"{chunk.chunk_id}:embedding-{model_suffix}"
+                        stored_versioned = existing_chunks.get(versioned_id)
+                        if (
+                            stored_versioned is not None
+                            and stored_versioned.text != chunk.text
+                        ):
+                            raise IndexConflictError(
+                                f"{document.file} has conflicting versioned chunk content"
+                            )
+                        chunk = replace(chunk, chunk_id=versioned_id)
+                    expected_by_id[chunk.chunk_id] = chunk
+
+                for chunk_id, expected in expected_by_id.items():
+                    stored = existing_chunks.get(chunk_id)
+                    if stored is None:
+                        continue
                     if (
                         stored.page_number != expected.page_number
                         or stored.section != expected.section
@@ -145,7 +179,7 @@ def index_corpus(
                     stored.corpus_version = corpus_version
                 chunks_to_encode = [
                     chunk
-                    for chunk in chunks
+                    for chunk in expected_by_id.values()
                     if chunk.chunk_id not in existing_chunks
                     or existing_chunks[chunk.chunk_id].embedding is None
                     or existing_chunks[chunk.chunk_id].embedding_model
@@ -290,7 +324,9 @@ def main() -> None:
             session,
             manifest_path=repository_root / "rag" / "corpus_manifest.md",
             corpus_dir=repository_root / "rag" / "data",
-            encoder=SentenceTransformerEncoder(settings.embedding_model_name),
+            encoder=_IndexingSentenceTransformerEncoder(
+                settings.embedding_model_name
+            ),
             embedding_model=settings.embedding_model_name,
         )
 

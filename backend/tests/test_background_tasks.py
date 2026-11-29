@@ -7,12 +7,13 @@ from sqlalchemy.pool import StaticPool
 from app.celery_app import celery_app
 from app.config import Settings
 from app.feature_models import EcosystemProfile, ResumeOptimization
-from app.models import Base, ComplianceQuery, ConsentRecord, User
+from app.models import Base, ComplianceQuery, ConsentRecord, ContactMessage, User
 from app.services import llm_cache, resume_optimizer
 from app.services.matching import profile_match_text
 from app.tasks import (
     index_compliance_corpus,
     purge_due_accounts,
+    purge_expired_contact_messages,
     regenerate_ecosystem_profile_embedding,
     regenerate_stale_embeddings,
 )
@@ -232,8 +233,36 @@ def test_account_purge_removes_due_user_data_and_private_resume_and_cache(
 def test_celery_tasks_are_registered_without_running_a_worker():
     assert "app.tasks.regenerate_ecosystem_profile_embedding" in celery_app.tasks
     assert "app.tasks.purge_due_accounts" in celery_app.tasks
+    assert "app.tasks.purge_expired_contact_messages" in celery_app.tasks
     assert regenerate_ecosystem_profile_embedding.ignore_result is True
     assert purge_due_accounts.ignore_result is True
+
+
+def test_contact_message_purge_uses_ninety_day_retention(monkeypatch, tmp_path):
+    engine, session_factory, _settings = _task_database(monkeypatch, tmp_path)
+    cutoff = datetime(2026, 11, 29)
+    try:
+        with session_factory() as session:
+            session.add_all(
+                [
+                    ContactMessage(
+                        name="Old", email="old@example.com", message="expired",
+                        created_at=cutoff - timedelta(days=91),
+                    ),
+                    ContactMessage(
+                        name="Recent", email="recent@example.com", message="keep",
+                        created_at=cutoff - timedelta(days=89),
+                    ),
+                ]
+            )
+            session.commit()
+        assert purge_expired_contact_messages.run(cutoff.isoformat()) == 1
+        with session_factory() as session:
+            remaining = session.scalars(select(ContactMessage)).all()
+            assert [(row.name, row.message) for row in remaining] == [("Recent", "keep")]
+    finally:
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
 
 
 def test_embedding_regeneration_is_idempotent_and_batches_stale_profiles(monkeypatch, tmp_path):

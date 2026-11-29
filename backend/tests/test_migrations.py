@@ -42,6 +42,7 @@ def test_migrations_build_user_schema_from_empty_database():
             "profile_reports",
             "verification_decisions",
             "consent_records",
+            "contact_messages",
             "oauth_identities",
             "talent_profiles",
             "verification_signals",
@@ -49,6 +50,9 @@ def test_migrations_build_user_schema_from_empty_database():
             "startup_verification_requests",
         }.issubset(tables)
         assert "alembic_version" in tables
+        assert {"id", "name", "email", "message", "created_at"}.issubset(
+            {column["name"] for column in inspect(connection).get_columns("contact_messages")}
+        )
         assert len(set(tables) - {"alembic_version"}) == _documented_table_count()
         assert {"consent_version", "consented_at", "embedding"}.issubset(
             {
@@ -195,6 +199,15 @@ def test_migrations_build_user_schema_from_empty_database():
                 for column in inspect(connection).get_columns("job_applications")
             }
         )
+        application_constraints = inspect(connection).get_check_constraints(
+            "job_applications"
+        )
+        status_check = next(
+            item["sqltext"]
+            for item in application_constraints
+            if item["name"] == "ck_job_applications_status"
+        )
+        assert "accepted" in status_check
         assert {"user_id", "score", "band", "signals", "status"}.issubset(
             {
                 column["name"]

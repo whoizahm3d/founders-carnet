@@ -4,7 +4,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
+from pydantic import AliasChoices, EmailStr, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
@@ -45,6 +45,41 @@ class Settings(BaseSettings):
     )
     gemini_api_key: SecretStr | None = None
     firecrawl_api_key: SecretStr | None = None
+    admin_contact_email: EmailStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("ADMIN_CONTACT_EMAIL", "admin_contact_email"),
+    )
+    smtp_host: str | None = Field(
+        default=None, validation_alias=AliasChoices("SMTP_HOST", "smtp_host")
+    )
+    smtp_port: int = Field(
+        default=587,
+        ge=1,
+        le=65535,
+        validation_alias=AliasChoices("SMTP_PORT", "smtp_port"),
+    )
+    smtp_from_email: EmailStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("SMTP_FROM_EMAIL", "smtp_from_email"),
+    )
+    smtp_username: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("SMTP_USERNAME", "smtp_username"),
+    )
+    smtp_password: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("SMTP_PASSWORD", "smtp_password"),
+    )
+    smtp_starttls: bool = Field(
+        default=True,
+        validation_alias=AliasChoices("SMTP_STARTTLS", "smtp_starttls"),
+    )
+    smtp_timeout_seconds: int = Field(
+        default=10,
+        ge=1,
+        le=60,
+        validation_alias=AliasChoices("SMTP_TIMEOUT_SECONDS", "smtp_timeout_seconds"),
+    )
     firecrawl_request_timeout_ms: int = Field(
         default=25_000,
         ge=5_000,
@@ -154,6 +189,32 @@ class Settings(BaseSettings):
         if "*" in origins:
             raise ValueError("CORS_ALLOWED_ORIGINS cannot contain '*' when credentials are enabled")
         return value
+
+    @field_validator(
+        "admin_contact_email", "smtp_host", "smtp_from_email", "smtp_username", mode="before"
+    )
+    @classmethod
+    def normalize_optional_contact_settings(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+    @field_validator("smtp_password", mode="before")
+    @classmethod
+    def normalize_optional_smtp_password(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+    @model_validator(mode="after")
+    def validate_contact_mail_configuration(self) -> "Settings":
+        if self.admin_contact_email and not all((self.smtp_host, self.smtp_from_email)):
+            raise ValueError(
+                "SMTP_HOST and SMTP_FROM_EMAIL are required when ADMIN_CONTACT_EMAIL is set"
+            )
+        if bool(self.smtp_username) != bool(self.smtp_password):
+            raise ValueError("SMTP_USERNAME and SMTP_PASSWORD must be configured together")
+        return self
 
     @field_validator("gemini_model", mode="before")
     @classmethod

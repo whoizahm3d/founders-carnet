@@ -49,6 +49,25 @@ def test_settings_provide_bounded_gemini_request_timeout() -> None:
     )
 
 
+def test_optional_smtp_settings_allow_blanks_and_validate_enabled_configuration():
+    settings = Settings(
+        _env_file=None,
+        admin_contact_email="",
+        smtp_host="",
+        smtp_from_email="",
+        smtp_username="",
+        smtp_password="",
+    )
+    assert settings.admin_contact_email is None
+    assert settings.smtp_password is None
+
+    with pytest.raises(ValueError, match="SMTP_HOST and SMTP_FROM_EMAIL are required"):
+        Settings(_env_file=None, admin_contact_email="admin@example.com")
+
+    with pytest.raises(ValueError, match="must be configured together"):
+        Settings(_env_file=None, smtp_username="mailer")
+
+
 def test_settings_read_optional_gemini_fallback_model() -> None:
     assert Settings(
         GEMINI_FALLBACK_MODEL="configured-fallback"

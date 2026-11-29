@@ -281,7 +281,7 @@ class JobApplication(Base):
             "job_id", "candidate_user_id", name="uq_job_applications_job_candidate"
         ),
         CheckConstraint(
-            "status IN ('submitted', 'reviewing', 'shortlisted', 'rejected', 'withdrawn')",
+            "status IN ('submitted', 'reviewing', 'shortlisted', 'accepted', 'rejected', 'withdrawn')",
             name="ck_job_applications_status",
         ),
         Index("ix_job_applications_job_created", "job_id", "created_at"),

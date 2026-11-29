@@ -31,7 +31,6 @@ from app.services.portfolio_verification import (
 )
 from app.services.profile_verification import score_profile_verification
 from app.services.secp_check import SecpChecker, SecpCheckResult, get_secp_checker
-from app.rate_limiter import AI_LIMIT, limiter
 from app.verification_schemas import (
     PortfolioLinkAssessment,
     ProfileReportRead,
