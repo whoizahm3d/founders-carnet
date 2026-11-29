@@ -1,7 +1,11 @@
 import httpx
 import pytest
 
-from app.services.oauth import GitHubOAuthProvider, GoogleOAuthProvider, LinkedInOAuthProvider
+from app.services.oauth import (
+    GitHubOAuthProvider,
+    GoogleOAuthProvider,
+    LinkedInOAuthProvider,
+)
 
 
 def _provider(provider_type, handler):

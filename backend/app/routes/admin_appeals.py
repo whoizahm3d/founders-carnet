@@ -27,9 +27,9 @@ AppealStatus = Literal["pending", "approved", "rejected"]
 def list_appeals(
     _: AdminUser,
     session: SessionDep,
-    status_filter: AppealStatus = Query(default="pending", alias="status"),
-    limit: int = Query(default=20, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
+    status_filter: Annotated[AppealStatus, Query(alias="status")] = "pending",
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[AdminAppealListItem]:
     rows = session.execute(
         select(VerificationAppeal, ProfileVerification, User.role)

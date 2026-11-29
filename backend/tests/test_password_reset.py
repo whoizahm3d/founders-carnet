@@ -1,11 +1,11 @@
 import hashlib
-from datetime import datetime, timedelta
+from datetime import timedelta
 from types import SimpleNamespace
 
+from conftest import TestSessionLocal
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from conftest import TestSessionLocal
 from app.main import app
 from app.models import PasswordResetToken
 

@@ -21,8 +21,8 @@ from app.services.matching import profile_match_text
 from app.tasks import (
     index_compliance_corpus,
     purge_due_accounts,
-    purge_expired_contact_messages,
     purge_expired_auth_tokens,
+    purge_expired_contact_messages,
     regenerate_ecosystem_profile_embedding,
     regenerate_stale_embeddings,
 )

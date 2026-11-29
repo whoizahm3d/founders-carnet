@@ -21,9 +21,9 @@ from app.feature_models import (
 )
 from app.models import ConsentRecord, User
 from app.rate_limiter import AUTH_LIMIT, limiter
-from app.routes.admin_verification import router as admin_verification_router
-from app.routes.admin_appeals import router as admin_appeals_router
 from app.routes.accounts import router as accounts_router
+from app.routes.admin_appeals import router as admin_appeals_router
+from app.routes.admin_verification import router as admin_verification_router
 from app.routes.compliance import router as compliance_router
 from app.routes.contact import router as contact_router
 from app.routes.dashboard import router as dashboard_router
@@ -42,8 +42,8 @@ from app.schemas import (
     DeletionRequestRead,
     TokenResponse,
     UserLoginRequest,
-    UserRegisterRequest,
     UserRead,
+    UserRegisterRequest,
     UserRole,
 )
 from app.security import create_access_token, hash_password, verify_password

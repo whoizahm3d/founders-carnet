@@ -15,6 +15,7 @@ from app.dashboard_schemas import (
     TalentMatchesRead,
     TalentOpenRole,
 )
+from app.database import get_db
 from app.dependencies import ensure_processing_consent, require_roles
 from app.feature_models import (
     JobListing,
@@ -23,7 +24,6 @@ from app.feature_models import (
     ReadinessAssessment,
 )
 from app.models import ConsentRecord, FounderProfile, Startup, User
-from app.database import get_db
 
 router = APIRouter(prefix="/api/v1", tags=["dashboard reads"])
 SessionDep = Annotated[Session, Depends(get_db)]
