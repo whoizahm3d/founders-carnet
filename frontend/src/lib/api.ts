@@ -27,7 +27,7 @@ export interface RequestOptions extends RequestInit {
   skipAuthRedirect?: boolean;
 }
 
-function formatValidationMessage(msg: string, field: string): string {
+export function formatValidationMessage(msg: string, field: string): string {
   // If the message starts with "Value error, ", strip it
   let cleanMsg = msg.replace(/^Value error,\s*/i, '');
   // If cleanMsg already describes the field nicely or is a full sentence, format to sentence case

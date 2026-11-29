@@ -2,99 +2,271 @@
 
 /**
  * Admin Dashboard (/admin/dashboard)
- * Rebuilt from design reference: admin_console
- * Conforms to DESIGN.md v3.9.2 and project rules:
- * - Sentence case headings and labels
- * - No em or en dashes (hyphens or commas only)
- * - Fictional cast only (Munshi Books / Bilal Ahmed, Chenab Pay / Daniyal Shah, Nida Farooq)
+ * Wires live data from:
+ * - GET /api/v1/admin/startups/verification-queue
+ * - POST /api/v1/admin/startups/{id}/decision
+ * - GET /api/v1/admin/verification/review-queue
+ * - POST /api/v1/admin/verification/{id}/decision
+ * - GET /api/v1/admin/verification/decisions
+ *
+ * Conforms to DESIGN.md v3.9.2:
+ * - Promise.allSettled: one failing section never blanks the others
+ * - Auth gating: const { isLoading: authLoading } = useAuth()
+ * - Derived loading: no synchronous setState in effect bodies
+ * - Operational summary counts derived only from real queue lengths
+ * - Reject requires a reason client-side
+ * - Readable 409 / 429 / 502 / 503 error messages
+ * - No raw contact details displayed; privacy disclosure retained
+ * - Attribution: "Written by a language model simulation"
  * - Exact finality wording: "Rejection is final." and "Rejection is final. The user cannot appeal."
- * - Language model simulation attribution: "Written by a language model simulation"
- * - Mutual consent contact privacy: "Contact details stay hidden until both sides accept."
- * - Counts in summary card derive directly from fixture arrays
- * - Tailwind tokens only (no raw hex, no arbitrary values, no CSS modules)
+ * FR-16, FR-21, FR-23, FR-26, NFR-6.
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import {
-  INITIAL_ADMIN_DASHBOARD_DATA,
-  AdminReviewItem,
-  AdminAppealItem,
-} from '@/fixtures/admin-dashboard';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Dialog } from '@/components/ui/Dialog';
-import { DocumentIcon } from '@/components/ui/icons';
+import { Spinner } from '@/components/ui/Spinner';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { api, ApiError } from '@/lib/api';
+import { authStorage } from '@/lib/auth';
+import type {
+  StartupVerificationRead,
+  StartupVerificationDecisionWrite,
+  AdminVerificationQueueItem,
+  AdminVerificationDecisionWrite,
+  VerificationDecisionRead,
+} from '@/types/admin';
+
+function formatDate(iso: string): string {
+  try {
+    const d = new Date(iso);
+    return isNaN(d.getTime())
+      ? iso
+      : d.toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+  } catch {
+    return iso;
+  }
+}
+
+function formatApiError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) {
+    if (err.status === 409) return err.detail || 'This verification request is already decided.';
+    if (err.status === 422) return err.detail || 'Validation error.';
+    if (err.status === 429) return 'Too many requests. Please wait a moment before trying again.';
+    if (err.status === 502) return 'Service unavailable. Please try again later.';
+    if (err.status === 503) return 'Service temporarily offline. Please try again later.';
+    return err.detail || fallback;
+  }
+  return err instanceof Error ? err.message : fallback;
+}
 
 export default function AdminDashboardPage() {
-  const { user } = useAuth();
-  const [data] = useState(INITIAL_ADMIN_DASHBOARD_DATA);
+  const { user, isLoading: authLoading } = useAuth();
 
   // View state switcher: active queue vs appeals review
   const [viewMode, setViewMode] = useState<'active' | 'appeals'>('active');
 
-  // Decision & Reason tracking state
-  const [reasons, setReasons] = useState<Record<string, string>>({
-    'munshi-books': '',
-    'chenab-pay': '',
-    'nida-farooq': '',
-  });
+  // Queues & decisions state
+  const [startupQueue, setStartupQueue] = useState<StartupVerificationRead[] | null>(null);
+  const [profileQueue, setProfileQueue] = useState<AdminVerificationQueueItem[] | null>(null);
+  const [decisions, setDecisions] = useState<VerificationDecisionRead[] | null>(null);
 
-  const [decisions, setDecisions] = useState<Record<string, 'approved' | 'rejected' | null>>({
-    'munshi-books': null,
-    'chenab-pay': null,
-    'nida-farooq': null,
-  });
+  // Section error state (one failing section never blanks the others)
+  const [startupError, setStartupError] = useState<string>('');
+  const [profileError, setProfileError] = useState<string>('');
+  const [decisionsError, setDecisionsError] = useState<string>('');
 
-  const [sessionDecidedCount, setSessionDecidedCount] = useState(0);
-
-  // Confirm dialog state
-  const [pendingAction, setPendingAction] = useState<{
-    id: string;
-    name: string;
-    decision: 'approved' | 'rejected';
-    isAppeal: boolean;
-  } | null>(null);
+  // Per-item action state
+  const [inFlightId, setInFlightId] = useState<string | null>(null);
+  const [startupItemErrors, setStartupItemErrors] = useState<Record<number, string>>({});
+  const [profileItemErrors, setProfileItemErrors] = useState<Record<number, string>>({});
+  const [reasons, setReasons] = useState<Record<string, string>>({});
 
   // Inspection modal state
-  const [inspectItem, setInspectItem] = useState<AdminReviewItem | AdminAppealItem | null>(null);
+  const [inspectItem, setInspectItem] = useState<AdminVerificationQueueItem | null>(null);
 
-  const displayName = user?.fullName || data.profile.fullName;
+  useEffect(() => {
+    if (authLoading) return;
+
+    let cancelled = false;
+    const token = authStorage.getToken();
+
+    Promise.allSettled([
+      api.get<StartupVerificationRead[]>('/admin/startups/verification-queue', { token }),
+      api.get<AdminVerificationQueueItem[]>('/admin/verification/review-queue', { token }),
+      api.get<VerificationDecisionRead[]>('/admin/verification/decisions', { token }),
+    ]).then(([startupsRes, profileRes, decisionsRes]) => {
+      if (cancelled) return;
+
+      if (startupsRes.status === 'fulfilled') {
+        setStartupQueue(startupsRes.value || []);
+        setStartupError('');
+      } else {
+        setStartupError(formatApiError(startupsRes.reason, 'Failed to load startup verification queue.'));
+        setStartupQueue([]);
+      }
+
+      if (profileRes.status === 'fulfilled') {
+        setProfileQueue(profileRes.value || []);
+        setProfileError('');
+      } else {
+        setProfileError(formatApiError(profileRes.reason, 'Failed to load profile review queue.'));
+        setProfileQueue([]);
+      }
+
+      if (decisionsRes.status === 'fulfilled') {
+        setDecisions(decisionsRes.value || []);
+        setDecisionsError('');
+      } else {
+        setDecisionsError(formatApiError(decisionsRes.reason, 'Failed to load decisions log.'));
+        setDecisions([]);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading]);
+
+  // Derived counts strictly from real queue responses
+  const startupCount = startupQueue?.length ?? 0;
+  const profileCount = profileQueue?.length ?? 0;
+  const decisionsCount = decisions?.length ?? 0;
+
+  const displayName = user?.fullName || 'Maryam Siddiqui';
   const firstName = displayName.split(' ')[0] || 'Maryam';
 
-  const pendingEscalated = data.escalatedProfiles.filter((item) => !decisions[item.id]);
-  const pendingAppeals = data.appeals.filter((item) => !decisions[item.id]);
+  // ---------------------------------------------------------------------------
+  // Action Handlers
+  // ---------------------------------------------------------------------------
+  const handleStartupDecision = async (requestId: number, decision: 'approve' | 'reject') => {
+    const reasonText = (reasons[`startup-${requestId}`] || '').trim();
 
-  const escalatedCount = pendingEscalated.length;
-  const appealsCount = pendingAppeals.length;
-  const decidedCount = data.decidedToday.length + sessionDecidedCount;
+    if (decision === 'reject' && !reasonText) {
+      setStartupItemErrors((prev) => ({
+        ...prev,
+        [requestId]: 'A reason is required to reject a verification request.',
+      }));
+      return;
+    }
 
-  const handleReasonChange = (id: string, text: string) => {
-    setReasons((prev) => ({ ...prev, [id]: text }));
+    setStartupItemErrors((prev) => {
+      const next = { ...prev };
+      delete next[requestId];
+      return next;
+    });
+    setInFlightId(`startup-${requestId}`);
+
+    const payload: StartupVerificationDecisionWrite = {
+      decision,
+      reason: reasonText || 'Approved by administrator',
+    };
+
+    try {
+      const token = authStorage.getToken();
+      const updated = await api.post<StartupVerificationRead>(
+        `/admin/startups/${requestId}/decision`,
+        payload,
+        { token }
+      );
+
+      // Optimistic update: remove decided item from pending queue
+      setStartupQueue((prev) => (prev ? prev.filter((r) => r.id !== requestId) : null));
+
+      // Append determination to recent decisions log
+      setDecisions((prev) => [
+        {
+          id: updated.id,
+          verification_id: updated.id,
+          reviewer_user_id: user?.id ?? null,
+          decision: updated.status,
+          reason: updated.reason || reasonText || 'Approved by administrator',
+          score: 1.0,
+          band: 'high',
+          signals: {},
+          threshold_version: 'v1',
+          created_at: new Date().toISOString(),
+        },
+        ...(prev || []),
+      ]);
+    } catch (err) {
+      const msg = formatApiError(err, 'Failed to record decision.');
+      setStartupItemErrors((prev) => ({ ...prev, [requestId]: msg }));
+    } finally {
+      setInFlightId(null);
+    }
   };
 
-  const initiateDecision = (
-    id: string,
-    name: string,
-    decision: 'approved' | 'rejected',
-    isAppeal: boolean
-  ) => {
-    setPendingAction({ id, name, decision, isAppeal });
-  };
+  const handleProfileDecision = async (verificationId: number, decision: 'approve' | 'reject') => {
+    const reasonText = (reasons[`profile-${verificationId}`] || '').trim();
 
-  const confirmDecision = () => {
-    if (!pendingAction) return;
-    const { id, decision } = pendingAction;
-    setDecisions((prev) => ({ ...prev, [id]: decision }));
-    setSessionDecidedCount((prev) => prev + 1);
-    setPendingAction(null);
+    if (decision === 'reject' && !reasonText) {
+      setProfileItemErrors((prev) => ({
+        ...prev,
+        [verificationId]: 'A reason is required to reject a verification request.',
+      }));
+      return;
+    }
+
+    setProfileItemErrors((prev) => {
+      const next = { ...prev };
+      delete next[verificationId];
+      return next;
+    });
+    setInFlightId(`profile-${verificationId}`);
+
+    const payload: AdminVerificationDecisionWrite = {
+      decision,
+      reason: reasonText || 'Approved by administrator',
+    };
+
+    try {
+      const token = authStorage.getToken();
+      await api.post(
+        `/admin/verification/${verificationId}/decision`,
+        payload,
+        { token }
+      );
+
+      // Optimistic update: remove decided item from pending review queue
+      setProfileQueue((prev) =>
+        prev ? prev.filter((item) => item.verification_id !== verificationId) : null
+      );
+
+      // Append determination to recent decisions log
+      setDecisions((prev) => [
+        {
+          id: verificationId,
+          verification_id: verificationId,
+          reviewer_user_id: user?.id ?? null,
+          decision: decision === 'approve' ? 'verified' : 'rejected',
+          reason: reasonText || 'Approved by administrator',
+          score: 1.0,
+          band: 'high',
+          signals: {},
+          threshold_version: 'v1',
+          created_at: new Date().toISOString(),
+        },
+        ...(prev || []),
+      ]);
+    } catch (err) {
+      const msg = formatApiError(err, 'Failed to record decision.');
+      setProfileItemErrors((prev) => ({ ...prev, [verificationId]: msg }));
+    } finally {
+      setInFlightId(null);
+    }
   };
 
   return (
     <div className="flex flex-col w-full max-w-[1200px] mx-auto space-y-8 pb-12 antialiased">
       {/* 1. Sub-Header Bar: View Mode Switcher */}
       <div className="flex justify-end pt-2">
-        {/* View Mode Switcher */}
         <div
           role="group"
           aria-label="Admin console view mode"
@@ -109,7 +281,7 @@ export default function AdminDashboardPage() {
                 : 'text-text-secondary hover:text-ink'
             }`}
           >
-            Active queue ({escalatedCount})
+            Active queue ({startupCount + profileCount})
           </button>
           <button
             type="button"
@@ -120,7 +292,7 @@ export default function AdminDashboardPage() {
                 : 'text-text-secondary hover:text-ink'
             }`}
           >
-            Appeals review ({appealsCount})
+            Appeals review
           </button>
         </div>
       </div>
@@ -142,9 +314,9 @@ export default function AdminDashboardPage() {
           </h1>
           <p className="font-sans text-base sm:text-lg text-white/90 leading-relaxed">
             <strong className="font-semibold text-white">
-              {data.profile.roleTitle}
+              Platform Administrator
             </strong>{' '}
-            · {data.profile.location} · Review escalated profiles and appeals. Rejection is final.
+            · Karachi · Review escalated profiles and appeals. Rejection is final.
           </p>
         </div>
       </section>
@@ -173,44 +345,53 @@ export default function AdminDashboardPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2">
               <div className="space-y-1">
-                <div className="text-3xl sm:text-4xl font-bold text-white font-mono tracking-tight">
-                  {escalatedCount}
+                <div
+                  data-testid="startup-queue-count"
+                  className="text-3xl sm:text-4xl font-bold text-white font-mono tracking-tight"
+                >
+                  {startupCount}
                 </div>
                 <div className="text-sm font-sans font-medium text-white/90">
-                  Escalated profiles
+                  Pending startup verifications
                 </div>
                 <div className="text-xs text-white/60 font-sans">
-                  Awaiting manual review
+                  Awaiting document review
                 </div>
               </div>
 
               <div className="space-y-1">
-                <div className="text-3xl sm:text-4xl font-bold text-white font-mono tracking-tight">
-                  {appealsCount}
+                <div
+                  data-testid="profile-queue-count"
+                  className="text-3xl sm:text-4xl font-bold text-white font-mono tracking-tight"
+                >
+                  {profileCount}
                 </div>
                 <div className="text-sm font-sans font-medium text-white/90">
-                  Appeals
+                  Pending profile reviews
                 </div>
                 <div className="text-xs text-white/60 font-sans">
-                  Submitted with evidence
+                  Flagged profiles & escalations
                 </div>
               </div>
 
               <div className="space-y-1">
-                <div className="text-3xl sm:text-4xl font-bold text-white font-mono tracking-tight">
-                  {decidedCount}
+                <div
+                  data-testid="decisions-count"
+                  className="text-3xl sm:text-4xl font-bold text-white font-mono tracking-tight"
+                >
+                  {decisionsCount}
                 </div>
                 <div className="text-sm font-sans font-medium text-white/90">
-                  Decided today
+                  Recent determinations
                 </div>
                 <div className="text-xs text-white/60 font-sans">
-                  Final determinations logged
+                  Decisions logged across queues
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Right Column: Review Protocol Note (wording strictly from existing page) */}
+          {/* Right Column: Review Protocol Note */}
           <div className="lg:w-[380px] bg-ink-raised rounded-2xl p-6 border border-ink-border flex flex-col justify-between space-y-4">
             <div className="space-y-3">
               <div className="flex items-center gap-2">
@@ -227,166 +408,341 @@ export default function AdminDashboardPage() {
         </div>
       </section>
 
-      {/* VIEW A: ACTIVE HUMAN ESCALATIONS */}
+      {/* VIEW A: ACTIVE QUEUE (STARTUP QUEUE + PROFILE QUEUE) */}
       {viewMode === 'active' && (
-        <section
-          aria-labelledby="escalations-heading"
-          className="flex flex-col space-y-6 w-full"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <h2
-                id="escalations-heading"
-                className="text-2xl sm:text-3xl font-bold text-white tracking-tight font-sans"
-              >
-                Active human{' '}
-                <span className="font-serif italic font-normal text-carnet-yellow">
-                  escalations
-                </span>
-              </h2>
-              <span className="px-2.5 py-1 rounded-pill bg-white/95 border border-hairline-subtle text-xs font-mono uppercase tracking-[0.05em] text-ink font-semibold">
-                {escalatedCount} pending
-              </span>
-            </div>
-            <p className="text-xs font-mono uppercase tracking-[0.05em] text-white/90">
-              Contact details stay hidden until both sides accept.
-            </p>
-          </div>
-
-          {/* Review Cards Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {data.escalatedProfiles.map((item) => {
-              const isDecided = decisions[item.id];
-              const hasReason = Boolean(reasons[item.id]?.trim());
-              return (
-                <article
-                  key={item.id}
-                  className="rounded-card bg-card border border-hairline p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-sm hover:shadow-md transition-shadow duration-200"
+        <div className="space-y-10">
+          {/* Section 1: Startup verification queue */}
+          <section
+            aria-labelledby="startups-queue-heading"
+            className="flex flex-col space-y-6 w-full"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <h2
+                  id="startups-queue-heading"
+                  className="text-2xl sm:text-3xl font-bold text-white tracking-tight font-sans"
                 >
-                  <div className="space-y-4">
-                    {/* Header */}
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-start gap-3">
-                        <div className="w-12 h-12 rounded-full bg-fill flex items-center justify-center font-mono font-bold text-ink text-sm border border-hairline shrink-0">
-                          {item.name.slice(0, 2).toUpperCase()}
-                        </div>
-                        <div>
-                          <h3 className="text-xl font-bold text-ink font-sans leading-snug">
-                            {item.name}
-                          </h3>
-                          <p className="text-sm text-text-secondary font-sans">
-                            {item.applicantName} · {item.roleTypeLabel} · {item.city}
-                          </p>
-                          <p className="text-xs text-text-muted font-sans mt-0.5">
-                            {item.sectorOrSpecialty}
-                          </p>
-                        </div>
-                      </div>
+                  Startup verification{' '}
+                  <span className="font-serif italic font-normal text-carnet-yellow">
+                    queue
+                  </span>
+                </h2>
+                <span className="px-2.5 py-1 rounded-pill bg-white/95 border border-hairline-subtle text-xs font-mono uppercase tracking-[0.05em] text-ink font-semibold">
+                  {startupCount} pending
+                </span>
+              </div>
+              <p className="text-xs font-mono uppercase tracking-[0.05em] text-white/90">
+                Contact details stay hidden until both sides accept.
+              </p>
+            </div>
 
-                      <Badge variant="default">{item.badgeLabel}</Badge>
-                    </div>
+            {startupError && (
+              <div
+                role="alert"
+                className="p-4 rounded-xl bg-error-wash border border-error/30 text-sm font-sans text-error"
+              >
+                {startupError}
+              </div>
+            )}
 
-                    {/* Status Row */}
-                    <div className="p-3 rounded-xl bg-fill border border-hairline-subtle flex items-center gap-2">
-                      <span className="font-mono text-xs uppercase tracking-[0.05em] text-accent-deep font-semibold">
-                        {item.statusTag}:
-                      </span>
-                      <span className="text-sm font-sans text-text-secondary">
-                        {item.statusDesc}
-                      </span>
-                    </div>
+            {startupQueue === null && !startupError ? (
+              <div className="p-8 rounded-card bg-card border border-hairline flex items-center justify-center">
+                <Spinner size="normal" label="Loading startup verification queue..." />
+              </div>
+            ) : startupQueue && startupQueue.length === 0 && !startupError ? (
+              <EmptyState
+                title="No pending startup verifications"
+                description="There are currently no startup verification requests awaiting review."
+              />
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {startupQueue?.map((item) => {
+                  const itemInFlight = inFlightId === `startup-${item.id}`;
+                  const itemError = startupItemErrors[item.id];
+                  const reasonValue = reasons[`startup-${item.id}`] || '';
 
-                    {/* Signals Grid */}
-                    <div className="space-y-2">
-                      <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
-                        Signals
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-2 border-y border-hairline-subtle">
-                        {item.signals.map((sig) => (
-                          <div key={sig.label} className="space-y-0.5">
-                            <div className="text-xs font-sans text-text-muted">
-                              {sig.label}
+                  return (
+                    <article
+                      key={item.id}
+                      data-testid={`startup-card-${item.id}`}
+                      className="rounded-card bg-card border border-hairline p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-sm hover:shadow-md transition-shadow duration-200"
+                    >
+                      <div className="space-y-4">
+                        {/* Header */}
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex items-start gap-3">
+                            <div className="w-12 h-12 rounded-full bg-fill flex items-center justify-center font-mono font-bold text-ink text-sm border border-hairline shrink-0">
+                              S#{item.startup_id}
                             </div>
-                            <div
-                              className={`text-sm font-sans font-semibold ${
-                                sig.isFailed ? 'text-error' : 'text-ink'
-                              }`}
-                            >
-                              {sig.value}
+                            <div>
+                              <h3 className="text-xl font-bold text-ink font-sans leading-snug">
+                                Startup verification #{item.id}
+                              </h3>
+                              <p className="text-sm text-text-secondary font-sans">
+                                Startup ID: {item.startup_id} · Submitted: {formatDate(item.created_at)}
+                              </p>
                             </div>
                           </div>
-                        ))}
-                      </div>
-                    </div>
 
-                    {/* Score Block (Readiness rubric with mandatory caption) */}
-                    {item.scoreValue && (
-                      <div className="space-y-1 bg-white p-3 rounded-xl border border-hairline-subtle">
-                        <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
-                          {item.scoreLabel || 'Score'}
+                          <Badge variant={item.status === 'pending' ? 'warning' : 'default'}>
+                            {item.status}
+                          </Badge>
                         </div>
-                        <div className="text-base font-bold text-ink font-mono">
-                          {item.scoreValue}
-                        </div>
-                        {item.scoreCaption && (
-                          <div className="text-xs text-text-secondary font-sans italic">
-                            {item.scoreCaption}
+
+                        {/* Note block */}
+                        <div className="p-3.5 rounded-xl bg-fill border border-hairline-subtle space-y-1">
+                          <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
+                            Founder submission note
                           </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Simulation Context & Attributions */}
-                    <div className="space-y-1.5 pt-1">
-                      <p className="text-xs text-text-secondary font-sans leading-relaxed">
-                        {item.simulationSummary}
-                      </p>
-                      <p className="text-xs font-sans italic text-text-muted">
-                        Written by a language model simulation
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Decision Controls or Post-decision state */}
-                  <div className="pt-4 border-t border-hairline-subtle space-y-4">
-                    {isDecided ? (
-                      <div className="p-4 rounded-xl bg-fill border border-hairline flex items-center justify-between gap-4">
-                        <div className="text-sm font-sans text-text">
-                          Decided as{' '}
-                          <strong className="font-semibold capitalize text-ink">
-                            {isDecided}
-                          </strong>
-                          . Rejection is final.
+                          <p className="text-sm font-sans text-text leading-relaxed">
+                            {item.note}
+                          </p>
                         </div>
-                        <Badge variant={isDecided === 'approved' ? 'success' : 'error'}>
-                          {isDecided}
-                        </Badge>
+
+                        {/* Attribution */}
+                        <div className="space-y-1 pt-1">
+                          <p className="text-xs font-sans italic text-text-muted">
+                            Written by a language model simulation
+                          </p>
+                        </div>
                       </div>
-                    ) : (
-                      <>
+
+                      {/* Item-level error */}
+                      {itemError && (
+                        <div
+                          role="alert"
+                          className="p-3 rounded-xl bg-error-wash border border-error/30 text-xs font-sans text-error"
+                        >
+                          {itemError}
+                        </div>
+                      )}
+
+                      {/* Decision Controls */}
+                      <div className="pt-4 border-t border-hairline-subtle space-y-4">
                         <div className="space-y-1.5">
                           <label
-                            htmlFor={`reason-${item.id}`}
+                            htmlFor={`reason-startup-${item.id}`}
                             className="block text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold"
                           >
-                            Reason (required for audit log)
+                            Reason (required to reject)
                           </label>
                           <textarea
-                            id={`reason-${item.id}`}
+                            id={`reason-startup-${item.id}`}
                             rows={2}
-                            value={reasons[item.id] || ''}
-                            onChange={(e) => handleReasonChange(item.id, e.target.value)}
+                            disabled={itemInFlight}
+                            value={reasonValue}
+                            onChange={(e) =>
+                              setReasons((prev) => ({
+                                ...prev,
+                                [`startup-${item.id}`]: e.target.value,
+                              }))
+                            }
                             placeholder="Enter reason for decision..."
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-input-border text-sm font-sans text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent bg-white transition"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-input-border text-sm font-sans text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent bg-white transition disabled:opacity-50"
                           />
-                          {!hasReason && (
-                            <p className="text-xs text-text-muted font-sans italic">
-                              Add a reason to continue.
-                            </p>
-                          )}
                         </div>
 
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+                        <div className="flex items-center justify-end gap-3 pt-1">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={itemInFlight}
+                            onClick={() => handleStartupDecision(item.id, 'reject')}
+                            className="border-error text-error hover:bg-error-wash active:bg-error-wash focus:ring-error"
+                          >
+                            {itemInFlight ? <Spinner size="sm" variant="ink" /> : 'Reject'}
+                          </Button>
+
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            hasBadge
+                            disabled={itemInFlight}
+                            onClick={() => handleStartupDecision(item.id, 'approve')}
+                          >
+                            {itemInFlight ? <Spinner size="sm" variant="white" /> : 'Approve'}
+                          </Button>
+                        </div>
+                        <div className="text-xs text-text-muted font-sans">
+                          Rejection is final. The user cannot appeal.
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Section 2: Profile verification review queue */}
+          <section
+            aria-labelledby="profile-queue-heading"
+            className="flex flex-col space-y-6 w-full"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <h2
+                  id="profile-queue-heading"
+                  className="text-2xl sm:text-3xl font-bold text-white tracking-tight font-sans"
+                >
+                  Profile verification{' '}
+                  <span className="font-serif italic font-normal text-carnet-yellow">
+                    queue
+                  </span>
+                </h2>
+                <span className="px-2.5 py-1 rounded-pill bg-white/95 border border-hairline-subtle text-xs font-mono uppercase tracking-[0.05em] text-ink font-semibold">
+                  {profileCount} pending
+                </span>
+              </div>
+              <p className="text-xs font-mono uppercase tracking-[0.05em] text-white/90">
+                Contact details stay hidden until both sides accept.
+              </p>
+            </div>
+
+            {profileError && (
+              <div
+                role="alert"
+                className="p-4 rounded-xl bg-error-wash border border-error/30 text-sm font-sans text-error"
+              >
+                {profileError}
+              </div>
+            )}
+
+            {profileQueue === null && !profileError ? (
+              <div className="p-8 rounded-card bg-card border border-hairline flex items-center justify-center">
+                <Spinner size="normal" label="Loading profile review queue..." />
+              </div>
+            ) : profileQueue && profileQueue.length === 0 && !profileError ? (
+              <EmptyState
+                title="No pending profile reviews"
+                description="There are currently no profile verifications awaiting review."
+              />
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {profileQueue?.map((item) => {
+                  const itemInFlight = inFlightId === `profile-${item.verification_id}`;
+                  const itemError = profileItemErrors[item.verification_id];
+                  const reasonValue = reasons[`profile-${item.verification_id}`] || '';
+
+                  return (
+                    <article
+                      key={item.verification_id}
+                      data-testid={`profile-card-${item.verification_id}`}
+                      className="rounded-card bg-card border border-hairline p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-sm hover:shadow-md transition-shadow duration-200"
+                    >
+                      <div className="space-y-4">
+                        {/* Header */}
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex items-start gap-3">
+                            <div className="w-12 h-12 rounded-full bg-fill flex items-center justify-center font-mono font-bold text-ink text-sm border border-hairline shrink-0">
+                              U#{item.user_id}
+                            </div>
+                            <div>
+                              <h3 className="text-xl font-bold text-ink font-sans leading-snug capitalize">
+                                {item.user_role} profile
+                              </h3>
+                              <p className="text-sm text-text-secondary font-sans">
+                                User ID: {item.user_id} · Case #{item.verification_id} · {formatDate(item.created_at)}
+                              </p>
+                            </div>
+                          </div>
+
+                          <Badge
+                            variant={
+                              item.band === 'high'
+                                ? 'success'
+                                : item.band === 'review'
+                                ? 'warning'
+                                : 'default'
+                            }
+                          >
+                            {item.status}
+                          </Badge>
+                        </div>
+
+                        {/* Signals */}
+                        {item.signal_details && item.signal_details.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
+                              Signals
+                            </div>
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 py-2 border-y border-hairline-subtle">
+                              {item.signal_details.map((sig) => (
+                                <div key={sig.signal_name} className="space-y-0.5">
+                                  <div className="text-xs font-sans text-text-muted capitalize">
+                                    {sig.signal_name.replace(/_/g, ' ')}
+                                  </div>
+                                  <div className="text-sm font-sans font-semibold text-ink">
+                                    {sig.outcome}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Score Block */}
+                        <div className="space-y-1 bg-white p-3 rounded-xl border border-hairline-subtle">
+                          <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
+                            Readiness score
+                          </div>
+                          <div className="text-base font-bold text-ink font-mono">
+                            Readiness {(item.score * 5).toFixed(1)} / 5
+                          </div>
+                          <div className="text-xs text-text-secondary font-sans italic">
+                            A rubric guide, not a funding probability
+                          </div>
+                        </div>
+
+                        {/* Simulation note */}
+                        <div className="space-y-1 pt-1">
+                          <p className="text-xs text-text-secondary font-sans leading-relaxed">
+                            {item.reason}
+                          </p>
+                          <p className="text-xs font-sans italic text-text-muted">
+                            Written by a language model simulation
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Item-level error */}
+                      {itemError && (
+                        <div
+                          role="alert"
+                          className="p-3 rounded-xl bg-error-wash border border-error/30 text-xs font-sans text-error"
+                        >
+                          {itemError}
+                        </div>
+                      )}
+
+                      {/* Decision Controls */}
+                      <div className="pt-4 border-t border-hairline-subtle space-y-4">
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor={`reason-profile-${item.verification_id}`}
+                            className="block text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold"
+                          >
+                            Reason (required to reject)
+                          </label>
+                          <textarea
+                            id={`reason-profile-${item.verification_id}`}
+                            rows={2}
+                            disabled={itemInFlight}
+                            value={reasonValue}
+                            onChange={(e) =>
+                              setReasons((prev) => ({
+                                ...prev,
+                                [`profile-${item.verification_id}`]: e.target.value,
+                              }))
+                            }
+                            placeholder="Enter reason for decision..."
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-input-border text-sm font-sans text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent bg-white transition disabled:opacity-50"
+                          />
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3 pt-1">
                           <Button
                             type="button"
                             variant="secondary"
@@ -401,13 +757,11 @@ export default function AdminDashboardPage() {
                               type="button"
                               variant="secondary"
                               size="sm"
-                              disabled={!hasReason}
-                              onClick={() =>
-                                initiateDecision(item.id, item.name, 'rejected', false)
-                              }
+                              disabled={itemInFlight}
+                              onClick={() => handleProfileDecision(item.verification_id, 'reject')}
                               className="border-error text-error hover:bg-error-wash active:bg-error-wash focus:ring-error"
                             >
-                              Reject
+                              {itemInFlight ? <Spinner size="sm" variant="ink" /> : 'Reject'}
                             </Button>
 
                             <Button
@@ -415,29 +769,27 @@ export default function AdminDashboardPage() {
                               variant="primary"
                               size="sm"
                               hasBadge
-                              disabled={!hasReason}
-                              onClick={() =>
-                                initiateDecision(item.id, item.name, 'approved', false)
-                              }
+                              disabled={itemInFlight}
+                              onClick={() => handleProfileDecision(item.verification_id, 'approve')}
                             >
-                              Approve
+                              {itemInFlight ? <Spinner size="sm" variant="white" /> : 'Approve'}
                             </Button>
                           </div>
                         </div>
                         <div className="text-xs text-text-muted font-sans">
                           Rejection is final. The user cannot appeal.
                         </div>
-                      </>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </section>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
       )}
 
-      {/* VIEW B: APPEALS ADJUDICATION */}
+      {/* VIEW B: APPEALS ADJUDICATION (No backend route available) */}
       {viewMode === 'appeals' && (
         <section
           aria-labelledby="appeals-heading"
@@ -454,206 +806,20 @@ export default function AdminDashboardPage() {
                   adjudication
                 </span>
               </h2>
-              <span className="px-2.5 py-1 rounded-pill bg-white/95 border border-hairline-subtle text-xs font-mono uppercase tracking-[0.05em] text-ink font-semibold">
-                {appealsCount} active
-              </span>
             </div>
             <p className="text-xs font-mono uppercase tracking-[0.05em] text-white/90">
               Contact details stay hidden until both sides accept.
             </p>
           </div>
 
-          {/* Appeals List */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {data.appeals.map((appeal) => {
-              const isDecided = decisions[appeal.id];
-              const hasAppealReason = Boolean(reasons[appeal.id]?.trim());
-              return (
-                <article
-                  key={appeal.id}
-                  className="rounded-card bg-card border border-hairline p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-sm hover:shadow-md transition-shadow duration-200"
-                >
-                  <div className="space-y-4">
-                    {/* Header */}
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-start gap-3">
-                        <div className="w-12 h-12 rounded-full bg-accent-wash flex items-center justify-center font-mono font-bold text-accent-deep text-sm border border-hairline shrink-0">
-                          {appeal.name.slice(0, 2).toUpperCase()}
-                        </div>
-                        <div>
-                          <h3 className="text-xl font-bold text-ink font-sans leading-snug">
-                            {appeal.name}
-                          </h3>
-                          <p className="text-sm text-text-secondary font-sans">
-                            {appeal.roleTypeLabel} · {appeal.sectorOrSpecialty} · {appeal.city}
-                          </p>
-                          <p className="text-xs text-text-muted font-sans mt-0.5">
-                            Appeal lodged: {appeal.lodgedAt}
-                          </p>
-                        </div>
-                      </div>
-
-                      <Badge variant="accent">{appeal.badgeLabel}</Badge>
-                    </div>
-
-                    {/* Status & Original Reason */}
-                    <div className="p-3.5 rounded-xl bg-fill border border-hairline-subtle space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs uppercase tracking-[0.05em] text-accent-deep font-semibold">
-                          {appeal.statusTag}:
-                        </span>
-                        <span className="text-sm font-sans text-text font-medium">
-                          {appeal.statusDesc}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Candidate Appeal Statement */}
-                    <div className="space-y-1.5 p-3.5 rounded-xl bg-white border border-hairline-subtle">
-                      <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
-                        Candidate appeal note
-                      </div>
-                      <p className="text-sm font-sans text-text italic leading-relaxed">
-                        &quot;{appeal.appealNote}&quot;
-                      </p>
-                      <div className="flex flex-wrap gap-2 pt-2">
-                        {appeal.evidenceItems.map((item) => (
-                          <span
-                            key={item}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-fill text-xs font-mono text-text border border-hairline-subtle"
-                          >
-                            <DocumentIcon className="w-3.5 h-3.5 text-accent" />
-                            {item}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Signals Grid */}
-                    <div className="space-y-2">
-                      <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
-                        Signals
-                      </div>
-                      <div className="grid grid-cols-3 gap-3 py-2 border-y border-hairline-subtle">
-                        {appeal.signals.map((sig) => (
-                          <div key={sig.label} className="space-y-0.5">
-                            <div className="text-xs font-sans text-text-muted">
-                              {sig.label}
-                            </div>
-                            <div
-                              className={`text-sm font-sans font-semibold ${
-                                sig.isFailed ? 'text-error' : 'text-ink'
-                              }`}
-                            >
-                              {sig.value}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Simulation Note */}
-                    <div className="space-y-1 pt-1">
-                      <p className="text-xs text-text-secondary font-sans leading-relaxed">
-                        {appeal.simulationSummary}
-                      </p>
-                      <p className="text-xs font-sans italic text-text-muted">
-                        Written by a language model simulation
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Decision Controls or Post-decision state */}
-                  <div className="pt-4 border-t border-hairline-subtle space-y-4">
-                    {isDecided ? (
-                      <div className="p-4 rounded-xl bg-fill border border-hairline flex items-center justify-between gap-4">
-                        <div className="text-sm font-sans text-text">
-                          Decided as{' '}
-                          <strong className="font-semibold capitalize text-ink">
-                            {isDecided}
-                          </strong>
-                          . Rejection is final.
-                        </div>
-                        <Badge variant={isDecided === 'approved' ? 'success' : 'error'}>
-                          {isDecided}
-                        </Badge>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="space-y-1.5">
-                          <label
-                            htmlFor={`reason-appeal-${appeal.id}`}
-                            className="block text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold"
-                          >
-                            Reason (required for audit log)
-                          </label>
-                          <textarea
-                            id={`reason-appeal-${appeal.id}`}
-                            rows={2}
-                            value={reasons[appeal.id] || ''}
-                            onChange={(e) => handleReasonChange(appeal.id, e.target.value)}
-                            placeholder="Enter reason for appeal determination..."
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-input-border text-sm font-sans text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent bg-white transition"
-                          />
-                          {!hasAppealReason && (
-                            <p className="text-xs text-text-muted font-sans italic">
-                              Add a reason to continue.
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => setInspectItem(appeal)}
-                          >
-                            Inspect details
-                          </Button>
-
-                          <div className="flex items-center gap-3">
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              disabled={!hasAppealReason}
-                              onClick={() =>
-                                initiateDecision(appeal.id, appeal.name, 'rejected', true)
-                              }
-                              className="border-error text-error hover:bg-error-wash active:bg-error-wash focus:ring-error"
-                            >
-                              Reject
-                            </Button>
-
-                            <Button
-                              type="button"
-                              variant="primary"
-                              size="sm"
-                              hasBadge
-                              disabled={!hasAppealReason}
-                              onClick={() =>
-                                initiateDecision(appeal.id, appeal.name, 'approved', true)
-                              }
-                            >
-                              Approve
-                            </Button>
-                          </div>
-                        </div>
-                        <div className="text-xs text-text-muted font-sans">
-                          Rejection is final. The user cannot appeal.
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+          <EmptyState
+            title="Not available yet"
+            description="The appeals review queue endpoint is not available yet."
+          />
         </section>
       )}
 
-      {/* 4. Decided Today Section */}
+      {/* 4. Recent Decisions Section */}
       <section
         aria-labelledby="decided-heading"
         className="rounded-card bg-card border border-hairline p-6 sm:p-8 space-y-6 shadow-sm"
@@ -667,101 +833,88 @@ export default function AdminDashboardPage() {
               Recent determinations
             </h2>
             <p className="text-sm text-text-secondary font-sans mt-0.5">
-              Determinations logged today across review queues. Rejection is final.
+              Determinations logged across review queues. Rejection is final.
             </p>
           </div>
           <span className="font-mono text-xs uppercase tracking-[0.05em] text-text-muted">
-            {decidedCount} logged
+            {decisionsCount} logged
           </span>
         </div>
 
-        <div className="divide-y divide-hairline">
-          {data.decidedToday.map((record) => (
-            <div
-              key={record.id}
-              className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 first:pt-0 last:pb-0"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-ink font-sans">
-                    {record.name}
-                  </span>
-                  <span className="text-xs text-text-muted font-mono">
-                    ({record.roleTypeLabel})
-                  </span>
-                  <Badge
-                    variant={record.decision === 'approved' ? 'success' : 'error'}
-                  >
-                    {record.decision}
-                  </Badge>
+        {decisionsError && (
+          <div
+            role="alert"
+            className="p-4 rounded-xl bg-error-wash border border-error/30 text-sm font-sans text-error"
+          >
+            {decisionsError}
+          </div>
+        )}
+
+        {decisions === null && !decisionsError ? (
+          <div className="py-6 flex items-center justify-center">
+            <Spinner size="normal" label="Loading decisions log..." />
+          </div>
+        ) : decisions && decisions.length === 0 && !decisionsError ? (
+          <EmptyState
+            title="No recent determinations"
+            description="No determinations have been logged yet."
+          />
+        ) : (
+          <div className="divide-y divide-hairline">
+            {decisions?.map((record) => (
+              <div
+                key={`${record.id}-${record.verification_id}`}
+                className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 first:pt-0 last:pb-0"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-ink font-sans">
+                      Case #{record.verification_id}
+                    </span>
+                    <Badge
+                      variant={
+                        record.decision === 'approved' || record.decision === 'verified'
+                          ? 'success'
+                          : 'error'
+                      }
+                    >
+                      {record.decision}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-text-secondary font-sans">
+                    {record.reason}
+                  </p>
                 </div>
-                <p className="text-xs text-text-secondary font-sans">
-                  {record.reason}
-                </p>
+                <div className="text-xs font-mono text-text-muted shrink-0">
+                  {formatDate(record.created_at)}
+                </div>
               </div>
-              <div className="text-xs font-mono text-text-muted shrink-0">
-                {record.decidedAt}
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
 
-      {/* Decision Confirmation Dialog */}
-      <Dialog
-        open={!!pendingAction}
-        onOpenChange={(open) => {
-          if (!open) setPendingAction(null);
-        }}
-        title={`Confirm ${pendingAction?.decision || ''} decision`}
-        description={`Record final determination for ${pendingAction?.name || ''}.`}
+      {/* 5. Platform Statistics (No backend route available) */}
+      <section
+        aria-labelledby="stats-heading"
+        className="rounded-card bg-card border border-hairline p-6 sm:p-8 space-y-6 shadow-sm"
       >
-        <div className="space-y-4 pt-2">
-          <div className="p-4 rounded-xl bg-fill border border-hairline-subtle space-y-2">
-            <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
-              Action confirmation
-            </div>
-            <p className="text-sm font-sans text-text leading-relaxed">
-              You are recording this determination as{' '}
-              <strong className="font-bold capitalize text-ink">
-                {pendingAction?.decision}
-              </strong>
-              .
-            </p>
-            <p className="text-xs text-error font-sans font-medium">
-              Rejection is final. The user cannot appeal.
-            </p>
-          </div>
-
-          <div className="space-y-1">
-            <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
-              Recorded reason
-            </div>
-            <p className="text-sm font-sans text-text-secondary italic">
-              {pendingAction && (reasons[pendingAction.id] || 'No extra note provided.')}
-            </p>
-          </div>
-
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-hairline-subtle">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setPendingAction(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={confirmDecision}
-            >
-              Confirm determination
-            </Button>
-          </div>
+        <div>
+          <h2
+            id="stats-heading"
+            className="text-xl sm:text-2xl font-bold text-ink tracking-tight font-sans"
+          >
+            Platform statistics
+          </h2>
+          <p className="text-sm text-text-secondary font-sans mt-0.5">
+            System-wide platform and user statistics.
+          </p>
         </div>
-      </Dialog>
+        <EmptyState
+          title="Not available yet"
+          description="Platform statistics endpoint is not available yet."
+        />
+      </section>
 
       {/* Inspect Item Dialog */}
       <Dialog
@@ -769,8 +922,8 @@ export default function AdminDashboardPage() {
         onOpenChange={(open) => {
           if (!open) setInspectItem(null);
         }}
-        title={inspectItem?.name || 'Inspection'}
-        description={`${inspectItem?.roleTypeLabel || ''} · ${inspectItem?.city || ''}`}
+        title={`Inspection: ${inspectItem?.user_role || ''} profile`}
+        description={`User #${inspectItem?.user_id || ''} · Case #${inspectItem?.verification_id || ''}`}
       >
         {inspectItem && (
           <div className="space-y-5 pt-2">
@@ -779,54 +932,48 @@ export default function AdminDashboardPage() {
                 Status note
               </div>
               <p className="text-sm font-sans text-text">
-                {inspectItem.statusDesc}
+                {inspectItem.reason}
               </p>
             </div>
 
-            <div className="space-y-2">
-              <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
-                Verification signals
-              </div>
-              <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-white border border-hairline-subtle">
-                {inspectItem.signals.map((sig) => (
-                  <div key={sig.label} className="space-y-0.5">
-                    <div className="text-xs font-sans text-text-muted">
-                      {sig.label}
-                    </div>
-                    <div
-                      className={`text-sm font-sans font-semibold ${
-                        sig.isFailed ? 'text-error' : 'text-ink'
-                      }`}
-                    >
-                      {sig.value}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {'scoreValue' in inspectItem && inspectItem.scoreValue && (
-              <div className="space-y-1 p-3 rounded-xl bg-white border border-hairline-subtle">
+            {inspectItem.signal_details && inspectItem.signal_details.length > 0 && (
+              <div className="space-y-2">
                 <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
-                  Score
+                  Verification signals
                 </div>
-                <div className="text-base font-bold text-ink font-mono">
-                  {inspectItem.scoreValue}
+                <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-white border border-hairline-subtle">
+                  {inspectItem.signal_details.map((sig) => (
+                    <div key={sig.signal_name} className="space-y-0.5">
+                      <div className="text-xs font-sans text-text-muted capitalize">
+                        {sig.signal_name.replace(/_/g, ' ')}
+                      </div>
+                      <div className="text-sm font-sans font-semibold text-ink">
+                        {sig.outcome}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                {'scoreCaption' in inspectItem && inspectItem.scoreCaption && (
-                  <div className="text-xs text-text-secondary font-sans italic">
-                    {inspectItem.scoreCaption}
-                  </div>
-                )}
               </div>
             )}
+
+            <div className="space-y-1 p-3 rounded-xl bg-white border border-hairline-subtle">
+              <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
+                Score
+              </div>
+              <div className="text-base font-bold text-ink font-mono">
+                Readiness {(inspectItem.score * 5).toFixed(1)} / 5
+              </div>
+              <div className="text-xs text-text-secondary font-sans italic">
+                A rubric guide, not a funding probability
+              </div>
+            </div>
 
             <div className="space-y-1 p-3 rounded-xl bg-white border border-hairline-subtle">
               <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
                 Simulation analysis
               </div>
               <p className="text-xs text-text-secondary font-sans leading-relaxed">
-                {inspectItem.simulationSummary}
+                {inspectItem.reason}
               </p>
               <p className="text-xs font-sans italic text-text-muted mt-1">
                 Written by a language model simulation

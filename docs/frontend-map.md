@@ -291,20 +291,34 @@ Desktop dashboard captures (1440px wide) used by `ProductPreview.tsx`:
 ## Admin Dashboard (`/admin/dashboard`)
 
 **File:** `frontend/src/app/(dashboard)/admin/dashboard/page.tsx`
-**Reference:** `frontend/design_reference/admin_console/`
+**API:** `GET /api/v1/admin/startups/verification-queue`, `POST /api/v1/admin/startups/{id}/decision`, `GET /api/v1/admin/verification/review-queue`, `POST /api/v1/admin/verification/{id}/decision`, `GET /api/v1/admin/verification/decisions`
+**Fixture deleted:** `frontend/src/fixtures/admin-dashboard.ts`
 **Legacy CSS Modules:** `frontend/src/app/(dashboard)/admin/dashboard/AdminQueue.module.css`, `frontend/src/components/layout/Dashboard.module.css` (retained on disk, unimported)
 
-**Key architecture and features (2026-11-25):**
-- Breadcrumb: single white/95 glass pill "Admin / Dashboard" with `text-text` and `text-ink` labels.
-- View mode switcher: `Active queue` vs `Appeals review` (persists state locally without backend dependency).
-- Hero section: "Admin console" badge, "Welcome back, *Maryam*" with Instrument Serif italic on `Maryam` in `text-carnet-yellow` (`#F5C842`). Subtitle: "Platform Administrator · Karachi · Review escalated profiles and appeals. Rejection is final."
-- Ink Monolith Card: "Operational summary", plain counts derived strictly from fixture arrays (Escalated profiles, Appeals, Decided today), with a review protocol panel stating review rules strictly from existing page.
-- Escalation cards: "Active human *escalations*", cards for Munshi Books (Bilal Ahmed) and Chenab Pay (Daniyal Shah) with signals (LinkedIn, Link check, Completeness, SECP registration with plain Provided label), readiness score with caption "A rubric guide, not a funding probability", simulation notice *"Written by a language model simulation"*, reason input, inspect details dialog, and reject/approve actions with confirmation dialog.
-- Appeals adjudication: "Appeals *adjudication*", single appeal review for Nida Farooq (Talent profile, Karachi) with appeal statement, evidence files, signals, reason input, and uphold/approve actions.
-- Recent determinations: "Recent determinations", audit log of decisions made today.
-- Finality wording: strictly consistent ("Rejection is final." and "Rejection is final. The user cannot appeal.").
-- Privacy disclosure: "Contact details stay hidden until both sides accept." on all review cards, dialogs, and sections. Zero contact details exposed.
-- State handling: Local confirmation dialog for determinations, inspect details modal.
+**Key architecture and features (2026-11-29 — wired to live API):**
+- Auth gating: `const { isLoading: authLoading } = useAuth()`. `Promise.allSettled` over the 3 endpoints; one failure never blanks other sections.
+- Derived loading: no synchronous `setState` in effect bodies.
+- **Operational summary (ink card):** plain counts derived strictly from live response lengths:
+  - Pending startup verifications (`[data-testid="startup-queue-count"]`)
+  - Pending profile reviews (`[data-testid="profile-queue-count"]`)
+  - Recent determinations (`[data-testid="decisions-count"]`)
+- **Startup verification queue:**
+  - Lists pending startup verification requests from `GET /admin/startups/verification-queue`.
+  - Displays Startup ID, submission note, submission date, status badge.
+  - Reason textarea with client-side validation: reject requires a non-blank reason.
+  - Approve triggers `POST /admin/startups/{id}/decision` with `{ decision: "approve", reason }` (defaults non-blank reason if omitted on approve).
+  - Optimistic update: decided item removed from pending queue.
+  - Buttons disabled while in flight. Readable 409, 429, 502, 503 error alerts in `role="alert"`.
+- **Profile verification review queue:**
+  - Lists flagged profiles from `GET /admin/verification/review-queue`.
+  - Displays user ID, role, band, signals (`signal_details`), readiness score (`Readiness ${(score * 5).toFixed(1)} / 5`) with caption *"A rubric guide, not a funding probability"*.
+  - Reason textarea and inspect details dialog modal.
+  - Approve / Reject triggers `POST /admin/verification/{id}/decision`.
+- **Appeals adjudication view:** View mode switcher (`Active queue` vs `Appeals review`). When `viewMode === 'appeals'`, displays heading and `EmptyState` *"Not available yet"* (no backend appeals list endpoint exists).
+- **Recent determinations:** audit log of decisions from `GET /admin/verification/decisions`.
+- **Platform statistics:** displays heading and `EmptyState` *"Not available yet"* (no stats endpoint exists).
+- Attributions & disclosures: *"Written by a language model simulation"*, *"Contact details stay hidden until both sides accept."*, *"Rejection is final. The user cannot appeal."* Zero raw contact details exposed.
+- **Tests:** `frontend/tests/ft-admin-dashboard.spec.ts` (updated to wait on `h1` and stubs admin endpoints), `frontend/tests/ft-admin-dashboard-live.spec.ts` (5 integration test cases).
 
 ---
 
