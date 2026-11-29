@@ -1,5 +1,15 @@
 # Decisions log
 
+## 2026-11-29: Correct Batch 1 migration chain after CI test run
+
+**Context:** The Batch 1 CI run first stopped at Ruff. Once lint passed, three migration tests failed because the source-hash migration and talent-profile migration both declared revision `0017`. The prior migration recovery note incorrectly described the duplicate as `0016`.
+
+**Decision:** Keep the source-hash revision at `0017`, move talent profile fields to `0018`, accepted job applications to `0019`, and contact messages to `0020`. The migration operations are unchanged. The contact notification handler catches SMTP and OS transport failures only; its regression test now raises an SMTP exception.
+
+**Why:** The duplicate revision caused Alembic to see multiple heads and prevented clean-database upgrades. The more specific notification exceptions preserve the saved contact submission when email delivery fails while allowing unrelated programming errors to surface.
+
+**Follow-ups:** Rebuild disposable local databases from Alembic base. No shared database migration was run.
+
 ## 2026-11-29: Explain the implemented schema count against the report
 
 **Context:** The report's database design specifies 41 planned tables across

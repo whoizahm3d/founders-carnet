@@ -1,7 +1,7 @@
+from conftest import TestSessionLocal
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from conftest import TestSessionLocal
 from app.feature_models import (
     ProfileVerification,
     VerificationAppeal,

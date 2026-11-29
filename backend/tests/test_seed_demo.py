@@ -1,4 +1,5 @@
 import pytest
+from conftest import TestSessionLocal
 from sqlalchemy import func, select
 
 from app.demo_seed import seed_demo
@@ -11,7 +12,6 @@ from app.feature_models import (
     VerificationAppeal,
 )
 from app.models import FounderProfile, Startup, User
-from conftest import TestSessionLocal
 
 
 def test_demo_seed_is_repeatable_and_has_dashboard_states():

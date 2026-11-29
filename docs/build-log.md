@@ -2,6 +2,14 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-11-29: Fix Batch 1 backend CI lint and migration chain (Codex)
+
+- **Feature and IDs:** Batch 1 backend endpoints, migrations, and contact intake; FR-7, FR-18, FR-21, FR-22, FR-25, FR-26; NFR-4, NFR-6, NFR-9, NFR-22.
+- **Built:** Fixed Ruff import sorting, removed one unused migration import, converted appeal query defaults to `Annotated` without changing query parameters, narrowed contact notification handling to SMTP and OS transport failures, and corrected the migration revision sequence through `0020` without changing migration operations.
+- **Tested:** `ruff check .` with Ruff 0.17.1 passed. Full backend pytest passed with 213 passed and 1 skipped. Focused migration and contact tests passed with 10 passed.
+- **Cut or partial:** None for the reported lint and backend test failures. Existing disposable databases made against the duplicate migration chain must be rebuilt from Alembic base.
+- **Differs from the report?** No. Migration correction rationale is in `docs/DECISIONS.md`.
+
 ## 2026-11-29: Preserve legacy compliance chunks during E5 re-indexing
 
 - **Feature and IDs:** Compliance corpus indexing, FR-8, NFR-12, NFR-13, NFR-20.
