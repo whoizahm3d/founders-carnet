@@ -1,5 +1,6 @@
 import hashlib
 import re
+from dataclasses import replace
 from pathlib import Path
 
 from rag.compliance.chunking import CitationChunk
@@ -13,6 +14,9 @@ from sqlalchemy.pool import StaticPool
 from app.models import Base, ComplianceChunk, ComplianceDocument
 from app.services.corpus_indexer import (
     _IndexingSentenceTransformerEncoder,
+    SourceNotWhitelistedError,
+    _load_source_whitelist,
+    _validate_active_sources,
     index_corpus,
 )
 
@@ -20,6 +24,12 @@ from app.services.corpus_indexer import (
 class FakeEncoder:
     def encode(self, texts):
         return tuple((1.0, 0.0) for _ in texts)
+
+
+def _test_whitelist(tmp_path: Path) -> Path:
+    path = tmp_path / "scrape_whitelist.json"
+    path.write_text('{"FBR": ["example.test"]}', encoding="utf-8")
+    return path
 
 
 def test_e5_indexer_reserves_tokens_for_passage_prefix() -> None:
@@ -178,6 +188,7 @@ def test_indexer_verifies_and_persists_text_source_chunks(tmp_path: Path):
             corpus_dir=corpus_dir,
             encoder=FakeEncoder(),
             embedding_model="candidate-v1",
+            whitelist_path=_test_whitelist(tmp_path),
         )
         document = session.scalar(select(ComplianceDocument))
         chunks = session.scalars(select(ComplianceChunk)).all()
@@ -223,6 +234,7 @@ def test_hash_mismatch_prevents_indexing(tmp_path: Path):
                 corpus_dir=corpus_dir,
                 encoder=FakeEncoder(),
                 embedding_model="candidate-v1",
+                whitelist_path=_test_whitelist(tmp_path),
             )
         except CorpusIntegrityError:
             pass
@@ -264,6 +276,7 @@ def test_indexer_repairs_missing_chunks_and_null_embeddings_without_duplicates(
             corpus_dir=corpus_dir,
             encoder=FakeEncoder(),
             embedding_model="candidate-v1",
+            whitelist_path=_test_whitelist(tmp_path),
         )
         document = session.scalar(select(ComplianceDocument))
         chunks = session.scalars(select(ComplianceChunk)).all()
@@ -282,6 +295,7 @@ def test_indexer_repairs_missing_chunks_and_null_embeddings_without_duplicates(
             corpus_dir=corpus_dir,
             encoder=FakeEncoder(),
             embedding_model="candidate-v1",
+            whitelist_path=_test_whitelist(tmp_path),
         )
         repaired_chunks = session.scalars(
             select(ComplianceChunk).where(ComplianceChunk.document_id == document.id)
@@ -297,8 +311,27 @@ def test_indexer_repairs_missing_chunks_and_null_embeddings_without_duplicates(
             corpus_dir=corpus_dir,
             encoder=FakeEncoder(),
             embedding_model="candidate-v1",
+            whitelist_path=_test_whitelist(tmp_path),
         )
         assert repeated.indexed_files == ()
         assert len(session.scalars(select(ComplianceChunk)).all()) == len(chunks)
 
     engine.dispose()
+
+
+def test_active_source_outside_issuer_whitelist_fails_closed():
+    source = replace(
+        _corpus_document("sample.txt"),
+        issuing_body="FBR",
+        source_url="https://unlisted.test/source",
+    )
+    allowed_hosts = _load_source_whitelist(
+        Path(__file__).resolve().parents[1] / "app" / "config" / "scrape_whitelist.json"
+    )
+
+    try:
+        _validate_active_sources((source,), allowed_hosts)
+    except SourceNotWhitelistedError as exc:
+        assert "not allowed" in str(exc)
+    else:
+        raise AssertionError("An unlisted active source must be rejected")

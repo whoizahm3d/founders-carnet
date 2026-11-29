@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from rag.compliance.chunking import CitationChunk, chunk_pages, split_chunks_for_model
 from rag.compliance.documents import (
@@ -32,6 +34,10 @@ _SCOPE_EXCLUSIONS = {
 
 class IndexConflictError(RuntimeError):
     """Raised rather than silently replacing an already-indexed source."""
+
+
+class SourceNotWhitelistedError(ValueError):
+    """Raised when an active manifest source is outside its issuer's allowlist."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +73,7 @@ def index_corpus(
     encoder: SentenceTransformerEncoder,
     embedding_model: str,
     batch_size: int = 32,
+    whitelist_path: Path | None = None,
 ) -> IndexSummary:
     """Index only verified, text-extractable sources whose scope is enforced."""
     if batch_size < 1:
@@ -75,6 +82,11 @@ def index_corpus(
         raise ValueError("embedding_model must not be empty")
 
     documents = parse_manifest(manifest_path.read_text(encoding="utf-8"))
+    allowed_hosts = _load_source_whitelist(
+        whitelist_path
+        or Path(__file__).resolve().parents[1] / "config" / "scrape_whitelist.json"
+    )
+    _validate_active_sources(documents, allowed_hosts)
     paths = {document.file: corpus_dir / document.file for document in documents}
     corpus_version = hashlib.sha256(
         "\n".join(
@@ -224,6 +236,58 @@ def index_corpus(
         skipped_files=skipped_files,
         chunk_count=total_chunks,
     )
+
+
+def _load_source_whitelist(path: Path) -> dict[str, set[str]]:
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SourceNotWhitelistedError("Cannot load the source whitelist") from exc
+    if not isinstance(raw, dict) or not raw:
+        raise SourceNotWhitelistedError("Source whitelist must be a non-empty object")
+    result: dict[str, set[str]] = {}
+    for issuer, hosts in raw.items():
+        if (
+            not isinstance(issuer, str)
+            or not issuer.strip()
+            or not isinstance(hosts, list)
+            or not hosts
+            or any(not isinstance(host, str) or not host.strip() for host in hosts)
+        ):
+            raise SourceNotWhitelistedError("Source whitelist has an invalid entry")
+        result[issuer.strip().casefold()] = {host.strip().casefold() for host in hosts}
+    return result
+
+
+def _validate_active_sources(
+    documents: Sequence[CorpusDocument], allowed_hosts: dict[str, set[str]]
+) -> None:
+    for document in documents:
+        if not document.is_active:
+            continue
+        parsed = urlsplit(document.source_url)
+        hostname = parsed.hostname.casefold() if parsed.hostname else ""
+        if (
+            parsed.scheme.casefold() != "https"
+            or not hostname
+            or parsed.username is not None
+            or parsed.password is not None
+        ):
+            raise SourceNotWhitelistedError(
+                f"Active source {document.file!r} must have an HTTPS source URL"
+            )
+        issuer_key = next(
+            (
+                key
+                for key in allowed_hosts
+                if document.issuing_body.strip().casefold().startswith(key)
+            ),
+            None,
+        )
+        if issuer_key is None or hostname not in allowed_hosts[issuer_key]:
+            raise SourceNotWhitelistedError(
+                f"Active source {document.file!r} is not allowed for its issuing body"
+            )
 
 
 def _read_pages(path: Path) -> tuple[ExtractedPage, ...]:
