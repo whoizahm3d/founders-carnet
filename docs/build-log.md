@@ -2,6 +2,14 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-11-29: Batch 3 consistency and evidence (Codex)
+
+- **Feature and IDs:** Readiness scoring, corpus ingestion, and performance checks; FR-2, FR-8, NFR-1, NFR-2, NFR-3, NFR-12, NFR-13, NFR-14, NFR-15.
+- **Built:** The backend now loads the canonical v1 readiness prompt and rubric from the existing ML source at runtime, translates its business-model dimension to the unchanged backend response field, and includes the source files in the API image. Corpus indexing now rejects active sources whose HTTPS hostname is absent from the issuer allowlist. Added an authenticated concurrent route load harness and a 50-call test for the five-slot generation queue. Added run instructions and documented evidence limits.
+- **Tested:** Focused pytest passed (68 passed). Final full backend pytest passed (238 passed, 1 skipped). The queue stress test completed 50 synthetic calls with peak active calls capped at 5. Ruff was unavailable in the existing environment.
+- **Cut or partial:** No live Gemini calls. Provider latency, actual 50-user API load, seeded PostgreSQL match latency, and Spearman agreement remain unmeasured. The load harness is ready to run on a disposable seeded database.
+- **Differs from the report?** Yes. See the 2026-11-29 decision and pending report entry.
+
 ## 2026-11-29: Batch 2 password reset, OAuth providers, and SECP review gate
 
 - **Feature and IDs:** Account recovery and provider sign-in, FR-17, FR-22, NFR-4, NFR-5, NFR-8, NFR-15, NFR-22.

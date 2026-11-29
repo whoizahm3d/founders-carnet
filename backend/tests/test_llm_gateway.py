@@ -3,7 +3,7 @@ import logging
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from threading import Event
+from threading import Event, Lock
 from types import ModuleType, SimpleNamespace
 
 import pytest
@@ -663,6 +663,31 @@ def test_generation_queue_records_waiting_position(monkeypatch):
     second_event = next(event for event in events if event["operation"] == "second")
     assert second_event["queue_position"] == 1
     assert second_event["outcome"] == "success"
+
+
+def test_generation_queue_caps_fifty_concurrent_calls_at_five_slots():
+    queue = gateway_module.GenerationQueue(capacity=5)
+    lock = Lock()
+    active = 0
+    peak_active = 0
+
+    def work():
+        nonlocal active, peak_active
+        with queue.slot():
+            with lock:
+                active += 1
+                peak_active = max(peak_active, active)
+            time.sleep(0.002)
+            with lock:
+                active -= 1
+
+    with ThreadPoolExecutor(max_workers=50) as executor:
+        futures = [executor.submit(work) for _ in range(50)]
+        for future in futures:
+            future.result(timeout=10)
+
+    assert peak_active == 5
+    assert queue.waiting_count == 0
 
 
 def test_gateway_call_metadata_is_persisted_without_prompt_content(monkeypatch):

@@ -70,6 +70,16 @@ For the Next.js client, configure `CORS_ALLOWED_ORIGINS` as a comma-separated li
 
 Matching, readiness, and pitch use the configured embedding model or Gemini key when the relevant feature needs them. These providers are not called in the test suite. Use PostgreSQL with pgvector for the production retrieval path; SQLite is only used for local unit tests. Investors only receive verified startups with a saved readiness assessment. Startup verification is provided by the later verification feature, so unverified startups return no investor matches.
 
+## Batch 3 readiness, corpus allowlist, and load checks
+
+Startup readiness uses the canonical `ml/readiness/prompt_v1.py` and `rubric_v1.json`; the image copies these files from the repository root into `/app/ml/readiness`. The backend translates rubric dimension `business_model` to the existing response field `business_model_coherence` and continues storing `rubric_version` as `readiness-v1`. The API request and response shape is unchanged. The evaluation CSV currently has no labeled ideas, so no Spearman statistic is claimed.
+
+Corpus indexing now validates each active manifest source as HTTPS and checks its hostname against the issuer entry in `backend/app/config/scrape_whitelist.json`. It reads only committed corpus files and does not fetch URLs. To add a source, update the allowlist and manifest together and review the source before indexing.
+
+For a local load run, start the API against a disposable database, apply migrations, and seed it with the documented demo script. Create a private JSON file outside the repository containing an array of `{ "token": "...", "path": "/api/v1/matching/me" }` objects. Each object represents one authenticated virtual client. Then run `python scripts/load_test.py --base-url http://127.0.0.1:8000 --cases C:/private/load-cases.json --concurrency 50 --iterations 5`. Use the seeded match route path for a founder match query only on a disposable database, because recommendation reads can persist match records. The script prints request count, status counts, throughput, median, p95, p99, and maximum latency; `--output` may write results outside the repository. It does not print bearer tokens.
+
+NFR-2's local queue cap is verified with 50 concurrent synthetic calls against the five-slot queue in pytest. This does not measure Gemini's provider latency. Current measured and pending results are recorded in `docs/batch3-load-test.md`. Do not send load to a live Gemini account as part of this procedure.
+
 ## Batch 2 password reset and OAuth
 
 After migrations, password reset email requires `PASSWORD_RESET_URL`, `SMTP_HOST`, `SMTP_PORT`, and `SMTP_FROM_EMAIL`. `SMTP_USERNAME` and `SMTP_PASSWORD` must be configured together; `SMTP_STARTTLS` and `SMTP_TIMEOUT_SECONDS` are optional. The public forgot-password endpoint returns the same `202` message for known and unknown accounts when configured. `POST /api/v1/auth/reset-password` consumes a 30-minute single-use token and increments `token_version`.
