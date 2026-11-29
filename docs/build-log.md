@@ -2,6 +2,7 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+<<<<<<< HEAD
 ## 2026-11-29: Wire mentor/dashboard and investor/dashboard to real backend API (Step 3 of mentor/investor slice)
 
 - **Feature and IDs:** Mentor and investor dashboards replaced fixture-driven pages with live API data, FR-6, FR-23, NFR-6.
@@ -50,6 +51,9 @@ One entry per finished piece of work, newest first. This is what we use to write
   - No shared form component extracted: the two pages share identical structure but extracting a shared component would change layout risk; kept separate per task constraints.
 - **Differs from the report?** No. Route paths and schema fields align with backend contracts.
 
+=======
+<<<<<<< HEAD
+>>>>>>> 2745213 (Add remaining batch1 changes)
 ## 2026-11-28: Wire /talent/dashboard to real backend API and fix lint warnings (Step 5)
 
 - **Feature and IDs:** Talent Dashboard Real API Integration and section isolation, FR-1, FR-3, FR-7, FR-10, FR-15, NFR-4, NFR-6, FT-01, FT-04, FT-06, FT-09.
@@ -175,6 +179,8 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Differs from the report?** Yes. Mentor dashboard operates on typed fixtures and client state pending backend mentorship endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
 
 
+=======
+>>>>>>> 97d7527 (fix: repair batch 0 backend verification and migration fixes)
 ## 2026-11-20: Pre-registered compliance evaluation harness, test guards, and end-to-end pipeline
 
 - **Feature and IDs:** Compliance assistant evaluation, FR-8, NFR-11, NFR-12, NFR-13, NFR-14, NFR-20, Research Question 2.
@@ -915,6 +921,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** Full backend suite: 152 passed, 0 failed; RAG regression: 11 passed, 0 failed. The empty-SQLite migration suite upgrades to head and downgrades to base.
 - **Cut or partial:** No live Celery worker, PostgreSQL/pgvector, Redis, or corpus re-embedding run was performed.
 - **Differs from the report?** Migration 0015 and the requester self-acceptance 409 behavior are recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
+=======
 
 ## 2026-11-02: graphify installed, skill-only (Ali, with Claude Code)
 
@@ -1235,6 +1242,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 
 
+<<<<<<< HEAD
 
 
 - **Date:** 2026-11-29
@@ -1320,3 +1328,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** No commands run (write-code-only task).
 - **Cut or partial:** None.
 - **Differs from the report?** No new deviations.
+=======
+>>>>>>> origin/backend-changes
+>>>>>>> 97d7527 (fix: repair batch 0 backend verification and migration fixes)
