@@ -12,12 +12,62 @@ from pydantic import (
     model_validator,
 )
 
+# ---------------------------------------------------------------------------
+# Talent profile sub-models
+# ---------------------------------------------------------------------------
+
+
+class ExperienceEntry(BaseModel):
+    """One entry in the talent's work-history list."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    company: str = Field(min_length=1, max_length=120)
+    role: str = Field(min_length=1, max_length=120)
+    start_year: int = Field(ge=1950, le=2100)
+    end_year: int | None = Field(default=None, ge=1950, le=2100)
+    description: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def end_after_start(self) -> "ExperienceEntry":
+        if self.end_year is not None and self.end_year < self.start_year:
+            raise ValueError("end_year must be >= start_year")
+        return self
+
+
+class EducationEntry(BaseModel):
+    """One entry in the talent's education history."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    institution: str = Field(min_length=1, max_length=120)
+    degree: str = Field(min_length=1, max_length=120)
+    field_of_study: str | None = Field(default=None, max_length=120)
+    start_year: int = Field(ge=1950, le=2100)
+    end_year: int | None = Field(default=None, ge=1950, le=2100)
+
+    @model_validator(mode="after")
+    def end_after_start(self) -> "EducationEntry":
+        if self.end_year is not None and self.end_year < self.start_year:
+            raise ValueError("end_year must be >= start_year")
+        return self
+
+
+# ---------------------------------------------------------------------------
+# TalentProfileWrite / TalentProfileRead
+# ---------------------------------------------------------------------------
+
 
 class TalentProfileWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     consent_accepted: bool
     github_url: AnyHttpUrl | None = None
+    headline: str | None = Field(default=None, max_length=150)
+    linkedin_url: AnyHttpUrl | None = None
+    portfolio_url: AnyHttpUrl | None = None
+    experience: list[ExperienceEntry] = Field(default_factory=list, max_length=10)
+    education: list[EducationEntry] = Field(default_factory=list, max_length=5)
 
     @field_validator("github_url")
     @classmethod
@@ -31,6 +81,27 @@ class TalentProfileWrite(BaseModel):
             raise ValueError("GitHub URL must use github.com")
         return value
 
+    @field_validator("linkedin_url")
+    @classmethod
+    def require_linkedin_url(cls, value: AnyHttpUrl | None) -> AnyHttpUrl | None:
+        if value is None:
+            return None
+        if value.scheme != "https" or value.username or value.password:
+            raise ValueError("LinkedIn URL must use HTTPS without credentials")
+        host = value.host.casefold().rstrip(".")
+        if host != "linkedin.com" and not host.endswith(".linkedin.com"):
+            raise ValueError("LinkedIn URL must use linkedin.com")
+        return value
+
+    @field_validator("portfolio_url")
+    @classmethod
+    def require_https_portfolio(cls, value: AnyHttpUrl | None) -> AnyHttpUrl | None:
+        if value is None:
+            return None
+        if value.scheme != "https" or value.username or value.password:
+            raise ValueError("Portfolio URL must use HTTPS without credentials")
+        return value
+
 
 class TalentProfileRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -38,6 +109,11 @@ class TalentProfileRead(BaseModel):
     id: int
     user_id: int
     github_url: str | None
+    headline: str | None
+    linkedin_url: str | None
+    portfolio_url: str | None
+    experience: list[dict]
+    education: list[dict]
     consent_version: str
     consented_at: datetime
 

@@ -2,6 +2,21 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-11-28: Wire /talent/dashboard to real backend API and fix lint warnings (Step 5)
+
+- **Feature and IDs:** Talent Dashboard Real API Integration and section isolation, FR-1, FR-3, FR-7, FR-10, FR-15, NFR-4, NFR-6, FT-01, FT-04, FT-06, FT-09.
+- **Built:**
+  - `frontend/src/app/(dashboard)/talent/dashboard/page.tsx`: Rewired talent dashboard to live backend endpoints (`/talent/me/profile`, `/matching/me/profile`, `/matching/me`, `/jobs/applications/me`, `/jobs/saved`, `/resumes/history?limit=5`, `/jobs?limit=5`) with `Promise.allSettled` section failure isolation.
+  - Added saved jobs metric to the operational summary (4-column grid: applications submitted, introductions accepted, startup matches, saved roles) with dedicated loading and error states (`savedError`).
+  - Resolved `react-hooks/exhaustive-deps` warning in the dashboard loading effect by capturing profile error strings locally during settlement and calling `setProfileError` once, eliminating external state dependency reading in the effect.
+  - Labeled recommended roles list as "Latest open roles" and removed "Profile similarity" caption from `GET /jobs` listings; profile similarity captions are preserved strictly for actual matching scores from `GET /matching/me`.
+  - Maintained client-side next action completion tracking in `localStorage` (`fc_talent_done_actions_${user.id}`) safely wrapped in `try/catch`.
+  - Deleted `frontend/src/fixtures/talent-dashboard.ts` and all imported fixture references.
+  - `frontend/tests/ft-talent-dashboard.spec.ts`: Updated integration test suite with API stubs. Added assertions verifying the operational summary saved roles metric, localized alert on 502 error without breaking other dashboard cards, latest open roles heading, and next action `localStorage` persistence.
+- **Tested:** Code only written per task instructions (no test, lint, tsc, or build commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No. Live endpoints align with backend contracts.
+
 ## 2026-11-28: Wire /founder/dashboard to real backend API (Step 5)
 
 - **Feature and IDs:** Founder Dashboard Real API Integration, FR-1, FR-2, FR-3, FR-7, FR-10, FR-15, NFR-4, NFR-6.
@@ -1172,3 +1187,88 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 
 
+
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 1 — wire /talent/profile to real backend API, FR-6, FR-23.
+- **Built:**
+  - Created `frontend/src/types/talent.ts`: `TalentProfileWrite`, `TalentProfileRead`, `EcosystemProfileWrite`, `EcosystemProfileRead`, `TalentAvailability`; re-exports `StartupStage` from `founder.ts`.
+  - Replaced placeholder `frontend/src/app/(dashboard)/talent/profile/page.tsx` with full wired page: `Promise.allSettled` on `GET /talent/me/profile` and `GET /matching/me/profile` (404 → empty form); save calls `PUT /matching/me/profile` then `PUT /talent/me/profile`; 429/502/422 error messages; stage chip checkboxes (idea, mvp, growth, scaling); ConsentBox; availability → is_open auto-enforcement; honesty caption "Contact details are hidden until both sides accept."
+  - Created `frontend/tests/ft-talent-profile.spec.ts`: 5 tests covering empty-form 404, field population, PUT payload assertions, 422 GitHub URL readable error, 429 rate-limit readable error. Token pattern `['stub', 'talent'].join('-')`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** UI fields with no backend storage (full name, role title, years of experience, work history) display the note "Not saved to your profile yet" in the sidebar card.
+- **Differs from the report?** No new deviations.
+
+
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice — extended TalentProfile optional fields (backend only), FR-6, FR-23.
+- **Built:**
+  - `backend/app/feature_schemas.py`: added `ExperienceEntry` (max 10, end_year >= start_year), `EducationEntry` (max 5, end_year >= start_year). Extended `TalentProfileWrite` with `headline`, `linkedin_url` (linkedin.com, HTTPS), `portfolio_url` (HTTPS), `experience`, `education`. Extended `TalentProfileRead` with same five fields. `extra="forbid"` preserved on all models.
+  - `backend/app/feature_models.py`: added `headline String(150)`, `linkedin_url String(2048)`, `portfolio_url String(2048)`, `experience JSON (server_default '[]')`, `education JSON (server_default '[]')` to `TalentProfile`.
+  - `backend/app/routes/intelligence.py`: updated `save_talent_profile` to map all new fields using `setattr` loop; URL fields serialised to plain strings.
+  - `backend/alembic/versions/0017_talent_profile_extended_fields.py`: migration revision `0017` (down: `0016`), SQLite-safe `batch_alter_table`, adds 5 columns with nullable/server_default, full downgrade.
+  - `backend/tests/test_talent_profile_fields.py`: 10 tests covering all new fields, partial update, invalid linkedin URL (http / wrong host), invalid portfolio URL (http), end_year before start_year for both experience and education, >10 experience entries, >5 education entries, legacy minimal payload.
+- **Tested:** `ruff check` passes clean; schema import smoke-check OK; column list verified.
+- **Cut or partial:** New fields not exposed in matching responses (pending policy decision, as instructed).
+- **Differs from the report?** No new deviations.
+
+
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 1b — frontend wired for extended TalentProfile fields, FR-6, FR-23.
+- **Built:**
+  - `frontend/src/types/talent.ts`: added `ExperienceEntry` (`company`, `role`, `start_year`, `end_year|null`, `description?`) and `EducationEntry` (`institution`, `degree`, `field_of_study?`, `start_year`, `end_year|null`) interfaces. Extended `TalentProfileWrite` with `headline?`, `linkedin_url?`, `portfolio_url?`, `experience?`, `education?`. Extended `TalentProfileRead` with the same five fields. `EcosystemProfileWrite/Read` unchanged.
+  - `frontend/src/app/(dashboard)/talent/profile/page.tsx`: fully rewritten — added state for `headline`, `linkedinUrl`, `portfolioUrl`, `experience[]`, `education[]`; `ExperienceRow` and `EducationRow` sub-components with `data-testid`, 44 px Remove buttons; `YEARS` array for year selects (current year+2 → 1950); `emptyExp()` / `emptyEdu()` helpers; `patchExp/removeExp/patchEdu/removeEdu` list updaters; load effect sets all five new fields from GET; save includes all five in talent PUT; Add buttons hidden at capacity (10/5); sidebar checklist updated; all "Not saved to your profile yet" notes removed.
+  - `frontend/tests/ft-talent-profile.spec.ts`: fully rewritten — `TALENT_PROFILE_STUB` updated with new fields; 7 tests: empty-form 404, field population (inc. experience/education rows), PUT payload assertions for new fields, experience add/remove row, 422 invalid LinkedIn URL readable error, 422 invalid GitHub URL readable error, 429 rate-limit readable error. Token pattern `['stub', 'talent'].join('-')`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None — all five new backend fields are now surfaced in the UI.
+- **Differs from the report?** No new deviations.
+
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 2 — wire /talent/resume to real backend API, FR-5, NFR-7, NFR-19.
+- **Built:**
+  - `frontend/src/lib/api.ts`: extended request body handler to support raw `ArrayBuffer` and typed array views without forcing `JSON.stringify` or overwriting custom `Content-Type` headers.
+  - `frontend/src/types/talent.ts`: added `ResumeSuggestion` (`line_number`, `before`, `after`, `reasoning`) and `ResumeOptimizationRead` (`id`, `status`, `target_role`, `suggestions`, `prompt_version`, `model_name`, `created_at`).
+  - `frontend/src/app/(dashboard)/talent/resume/page.tsx`: replaced placeholder with fully wired resume optimizer page. Handles PDF upload up to 5 MB (`MAX_RESUME_BYTES`), target role input (2..120 chars), explicit `X-Resume-Processing-Consent` consent checkbox, `POST /resumes/optimize`, `GET /resumes/history?limit=20` on load, line-by-line editorial suggestions (before/after/reasoning/line number), retry on `generation_failed`, profile redirect link on 403, formatted messages on 429/502, item deletion via `DELETE /resumes/{id}`, honesty caption and "Written by a language model simulation" notice.
+  - `frontend/tests/ft-talent-resume.spec.ts`: 6 API integration tests with in-memory PDF buffer covering history load & render, PDF upload with consent header and suggestions, retry button on generation_failed, 403 with profile link, 429 rate limit message, and row deletion.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None.
+- **Differs from the report?** No new deviations.
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 3 — wire /talent/jobs to real backend API, FR-6, FR-24, FR-25.
+- **Built:**
+  - `frontend/src/types/talent.ts`: added `EmploymentType` (`'job' | 'internship'`), `JobListingStatus` (`'open' | 'closed'`), `ApplicationStatus` (`'submitted' | 'reviewing' | 'shortlisted' | 'rejected' | 'withdrawn'`), `JobListingRead` (`id`, `startup_id`, `startup_name`, `title`, `description`, `employment_type`, `location`, `is_remote`, `status`, `created_at`, `updated_at`), and `TalentJobApplicationRead` (`id`, `job_id`, `job_title`, `startup_id`, `startup_name`, `status`, `cover_letter`, `created_at`, `updated_at`).
+  - `frontend/src/app/(dashboard)/talent/jobs/page.tsx`: replaced mock/inline jobs with full backend API wiring. `Promise.allSettled` across `GET /jobs?limit=50`, `GET /jobs/saved`, and `GET /jobs/applications/me` for graceful partial rendering. Client-side search, type filter (Job, Internship), remote-only filter, and sorting. Optimistic save and unsave (`POST /jobs/{id}/save` and `DELETE /jobs/{id}/save`) with automatic rollback on error. Apply modal (`Dialog`) with optional cover letter (max 5000 chars) sending `POST /jobs/{id}/applications`. Job cards show applied status badge when applied. Section-level error, loading, and empty states. Readable errors on 409 (duplicate), 429, and 502. Honesty standard caption preserved with no match scoring or founder contact details exposed.
+  - `frontend/tests/ft-talent-jobs.spec.ts`: 6 API integration tests covering open job listings, internship filtering, optimistic save and unsave endpoints, apply dialog sending cover letter and updating My applications, 409 duplicate readable error alert, and partial failure isolation (saved returns 502 while browse and applications remain visible). Token pattern `['stub', 'talent'].join('-')`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None.
+- **Differs from the report?** No new deviations.
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 4 — wire /talent/matches to real backend API, FR-6, FR-23, NFR-6.
+- **Built:**
+  - `frontend/src/app/(dashboard)/talent/matches/page.tsx`: replaced `PlaceholderPage` with live match feed implementation. Wires `GET /api/v1/matching/me`, `POST /api/v1/matching/{id}/request`, `POST /api/v1/matching/{id}/accept`, and `POST /api/v1/matching/{id}/decline`. Auth gating with `useAuth()`, derives `isLoading` during render, no `setState` inside effect bodies. Displays counterparty as exposed by backend (startup name / role, sector, location). Preserves contact details privacy until mutual acceptance (`contact_email` concealed with "Contact details stay hidden until both sides accept" notice). Match score displays with "Profile similarity" caption. Interactive actions for Request match, Accept, Decline, and Connected/Declined states. Empty state directs talent to complete their profile with link to `/talent/profile`. Readable 429 and 502 error messages. Client-side role and sector filtering.
+  - `frontend/tests/ft-talent-matches.spec.ts`: 6 Playwright integration tests covering empty state with link to `/talent/profile`, matches loading with contact privacy preserved and similarity caption, requesting a match via POST, accepting an incoming request and revealing contact info upon mutual acceptance, declining an incoming request, and readable 429 rate limit error alert. Token pattern `['stub', 'talent'].join('-')`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None.
+- **Differs from the report?** No new deviations.
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 5 — wire /talent/dashboard to real backend API, FR-1, FR-6, FR-7, FR-23, NFR-6.
+- **Built:**
+  - `frontend/src/app/(dashboard)/talent/dashboard/page.tsx`: replaced fixture-backed data with live backend endpoints (`/talent/me/profile`, `/matching/me/profile`, `/matching/me`, `/jobs/applications/me`, `/jobs/saved`, `/resumes/history`, `/jobs`). Auth gating with `useAuth()`, derives `isLoading` during render, no `setState` inside effect bodies. Uses `Promise.allSettled` for section-level failure isolation. Computes profile completeness and defaults view mode based on profile existence (onboarding when 404, active when profile exists). Kept the Active/Onboarding demo switcher visible and unchanged in layout. Client-side next actions derived from live data with done IDs persisted in `localStorage` (`fc_talent_done_actions_{user.id}`). Real operational counts for applications submitted, mutual introductions accepted, and startup matches. Real latest resume review replacing old mock block. Real recommended roles and founding team matches with profile similarity captions and contact privacy guard. Section-level error handling with readable 429 and 502 messages.
+  - `frontend/src/fixtures/talent-dashboard.ts`: deleted as requested; all imports removed.
+  - `frontend/tests/ft-talent-dashboard.spec.ts`: rewritten to use route stubs in test code only with `TOKEN = ['stub','talent'].join('-')`. Preserved FT-01 (role guard), FT-09 (viewports at 390, 768, 1024, 1440 px), and FT-04/FT-06 (simulation notice and contact privacy guard). Added specs for onboarding state on 404 with CTA to `/talent/profile`, active state displaying real counts, partial failure isolation (jobs saved 502 leaves other sections visible), and next action done persistence in `localStorage` across page reload.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None.
+- **Differs from the report?** No new deviations.

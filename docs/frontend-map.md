@@ -20,7 +20,8 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 | `/founder/feedback` | `src/app/(dashboard)/founder/feedback/page.tsx` |
 | `/founder/matches` | `src/app/(dashboard)/founder/matches/page.tsx` |
 | `/talent/dashboard` | `src/app/(dashboard)/talent/dashboard/page.tsx` |
-| `/talent/*` | `src/app/(dashboard)/talent/` (profile, resume, jobs, matches) |
+| `/talent/profile` | `src/app/(dashboard)/talent/profile/page.tsx` — wired; GETs `/talent/me/profile` + `/matching/me/profile` with `Promise.allSettled`; PUTs matching first, talent second |
+| `/talent/*` | `src/app/(dashboard)/talent/` (dashboard, profile, resume, jobs, matches wired — talent slice complete) |
 | `/mentor/dashboard` | `src/app/(dashboard)/mentor/dashboard/page.tsx` |
 | `/mentor/*` | `src/app/(dashboard)/mentor/` (profile, sessions, startups, feedback) |
 | `/investor/dashboard` | `src/app/(dashboard)/investor/dashboard/page.tsx` |
@@ -80,7 +81,7 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 - **`src/lib/navigation.ts`**: `ROLE_NAVIGATION: Record<UserRole, {label, items}>` keyed by `founder` `talent` `mentor` `investor` `admin`; `NavItem: {label, href, icon?}`
 - **`src/context/AuthContext.tsx`**: `AuthProvider`, `AuthContext`, `useAuth`. Performs session verification against `/users/me` on initial load (clears session on explicit 401, retains session across transient network errors), and synchronizes route guards during verification
 - **`/founder/dashboard`**: Wired directly to FastAPI backend (`/founders/me/startups`, `/startups/{id}/readiness`, `/matching/startups/{id}`, `/pitch/history`, `/verification-request`). Section failure isolation, client-side dynamic next actions with `localStorage` completion persistence (`fc_done_actions_{id}`), real composite readiness score, and honesty captions. `src/fixtures/founder-dashboard.ts` deleted.
-- **`src/fixtures/talent-dashboard.ts`**: `INITIAL_TALENT_DASHBOARD_DATA` for `/talent/dashboard` (Hamza Iqbal profile, Lahore, 3 operational counts: applications submitted, introductions accepted, startup matches; recommended roles with PKR salary ranges; tracked applications with Applied/In review/Introduction accepted statuses; founding team matches; resume analysis with mandatory simulation notice; onboarding checklist).
+- **`/talent/dashboard`**: Wired directly to FastAPI backend (`/talent/me/profile`, `/matching/me/profile`, `/matching/me`, `/jobs/applications/me`, `/jobs/saved`, `/resumes/history`, `/jobs`). Section failure isolation, client-side dynamic next actions with `localStorage` completion persistence (`fc_talent_done_actions_{id}`), real operational counts, real resume analysis, and honesty captions. `src/fixtures/talent-dashboard.ts` deleted.
 - **`src/fixtures/admin-dashboard.ts`**: `INITIAL_ADMIN_DASHBOARD_DATA` for `/admin/dashboard` (Maryam Siddiqui profile, Karachi, operational counts derived from fixtures: escalated profiles, active appeals, decided today; Munshi Books / Bilal Ahmed and Chenab Pay / Daniyal Shah escalation cards; Nida Farooq talent appeal card; recent determinations audit list; zero contact details).
 
 ---
@@ -145,8 +146,8 @@ Desktop dashboard captures (1440px wide) used by `ProductPreview.tsx`:
 - View mode switcher: `Active dashboard` vs `First-time onboarding` (persists state locally without backend dependency).
 - Hero section: "Welcome back, *Hamza*" with Instrument Serif italic on `Hamza` in `text-carnet-yellow` (`#F5C842`). Subtitle: "Backend developer, Lahore. Track your applications, interviews, and roles that match your profile across Pakistan."
 - Profile completeness: interactive bar and GitHub link modal triggering instant update to 100%.
-- Ink Monolith Card: "Operational summary", counts ledger (3 applications submitted, 1 introductions accepted, 8 startup matches) with active Lahore profile indicator.
-- Recommended roles: "Roles that match your *profile*", 4 roles (Munshi Books, Sindhu Pay, Ravi Health, Mehran Works) with PKR salary ranges, profile similarity label shown once, and "Apply now" button with circular badge.
+- Ink Monolith Card: "Operational summary", counts ledger with 4 metrics (applications submitted, introductions accepted, startup matches, saved roles) with per-metric loading and error isolation.
+- Recommended roles: "Latest open *roles*", live from `GET /jobs?limit=5` (no similarity score claim; "profile similarity" reserved strictly for real match scores from `/matching/me`).
 - Role Details: reusable `Dialog` component displaying role summary, stack alignment, PKR range, and similarity.
 - Founding team matches: "Founding team *matches*", Pakistani startups looking for technical co-builders with introduction request actions.
 - Tracked applications: "Tracked *applications*", 3 real applications with statuses: `Applied`, `In review`, `Introduction accepted`.
@@ -244,5 +245,5 @@ Backdrop: `backdrop-blur-glass`
 - Real auth endpoints are fully integrated (`/api/v1/auth/*`, `/api/v1/users/me`). E2E suite covers 43 passing tests (including FT-13 through FT-17)
 - Match data is static placeholder; `/*/matches` pages use seeded mock objects
 - Readiness and pitch scoring endpoints not built; `PlaceholderPage` stands in
-- File upload for resume not wired; `talent/resume` page is a shell
+- File upload for resume wired to real API; `talent/resume` supports 5 MB PDF uploads, line-level suggestions, history and deletion
 - Admin analytics endpoint absent; `/admin/analytics` renders empty state
