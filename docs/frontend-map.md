@@ -165,21 +165,23 @@ Desktop dashboard captures (1440px wide) used by `ProductPreview.tsx`:
 ## Mentor Dashboard (`/mentor/dashboard`)
 
 **File:** `frontend/src/app/(dashboard)/mentor/dashboard/page.tsx`
-**Reference:** `frontend/design_reference/mentor_dashboard_asad_khan/`
-**Legacy CSS Module:** `frontend/src/app/(dashboard)/mentor/dashboard/MentorDashboard.module.css` (retained on disk, unimported)
+**API:** `GET /api/v1/matching/me/profile`, `GET /api/v1/matching/me`
+**Fixture deleted:** `frontend/src/fixtures/mentor-dashboard.ts`
 
-**Key architecture and features (2026-11-24):**
-- Breadcrumb: single white/95 glass pill "Mentor / Dashboard" with `text-text` and `text-ink` labels.
-- View mode switcher: `Active dashboard` vs `First-time onboarding` (persists state locally without backend dependency).
-- Hero section: "Verified profile" badge, "Welcome back, *Asad*" with Instrument Serif italic on `Asad` in `text-carnet-yellow` (`#F5C842`). Subtitle: "Mentor, Ex-VP Product Sindhu Pay · Karachi Hub · Review inbound founder requests and manage your active mentees across Pakistan."
-- Availability toggle: accessible switch with single label "Open to new mentees" managed via local state.
-- Ink Monolith Card: "Operational summary", plain counts derived strictly from fixture arrays (Inbound requests: 3, Active mentees: 4, Advisory matches: 3), with an advisory focus area sub-panel highlighting B2B SaaS, Product ops, Fintech, Unit economics, and Go-to-market.
-- Recommended founders: "Recommended *founders*", 3 matches (Indus Logistics, Ravi Health, Korangi Tech) with profile similarity badge (`NN%`) and single `PROFILE SIMILARITY` caption per card, match context with simulation notice *"Written by a language model simulation"*, and "View founder carnet" dialog modal.
-- Inbound requests: "Pending *requests*", 3 requests (Munshi Books, Mehran Works, Chenab Pay) with "Accept request", "Decline", and "View details" dialog containing discussion topics, simulation note, and mutual consent disclosure.
-- Active mentees: "Active *mentees*", list of ongoing founder engagements with advisory cadence.
-- Onboarding guide: 4-step actionable checklist (profile, expertise, availability, requests).
-- Privacy disclosure: "Contact details stay hidden until both sides accept." on all request cards, match sections, and dialogs. Zero contact details exposed.
-- State handling: Empty, loading, and error states supported.
+**Key architecture and features (2026-11-29 — wired to live API):**
+- Auth gating: `const { isLoading: authLoading } = useAuth()`. `Promise.allSettled` over both endpoints; one failure never blanks the other section.
+- **Onboarding state:** profile 404 → shows "Mentor onboarding *guide*" with 4-step checklist and CTA to `/mentor/profile`.
+- **Active state:**
+  - Availability toggle ("Open to new mentees") — local state only (no PUT on toggle).
+  - View switcher: Active dashboard / First-time onboarding.
+  - **Operational summary (ink card):** Inbound requests (`[data-testid="pending-count"]` — pending incoming: `founder_accepted && !candidate_accepted`), Connected (`[data-testid="connected-count"]` — `mutual_acceptance`), Advisory matches (`[data-testid="matches-count"]` — total). Advisory focus tag panel from real `skills` field.
+  - **Latest requests section:** latest 3 from `/matching/me`, each with `NN% Profile similarity` badge, lock/check contact privacy, status badge.
+  - **Pending requests card:** count from real data; CTA to `/mentor/requests`.
+  - **Profile completeness bar:** derived from filled fields (sector, skills, stages, summary, location). Max 100%.
+  - **Recommended next actions:** 4 items persisted in `localStorage` keyed `fc_mentor_done_actions_{userId}`.
+- Readable 429/502/503 messages shown per section. Matches error shows alert in both ink card and latest-requests section.
+- Privacy disclosure: "Contact details stay hidden until both sides accept." Contact email only shown after `mutual_acceptance`.
+- **Tests:** `frontend/tests/ft-mentor-dashboard-live.spec.ts` — 4 cases.
 
 ---
 
@@ -266,20 +268,23 @@ Desktop dashboard captures (1440px wide) used by `ProductPreview.tsx`:
 ## Investor Dashboard (`/investor/dashboard`)
 
 **File:** `frontend/src/app/(dashboard)/investor/dashboard/page.tsx`
-**Reference:** `frontend/design_reference/investor_dashboard_sana_rauf/`
+**API:** `GET /api/v1/matching/me/profile`, `GET /api/v1/matching/me`
+**Fixture deleted:** `frontend/src/fixtures/investor-dashboard.ts`
 **Legacy CSS Module:** `frontend/src/app/(dashboard)/investor/dashboard/InvestorDashboard.module.css` (retained on disk, unimported)
 
-**Key architecture and features (2026-11-24):**
-- Breadcrumb: single white/95 glass pill "Investor / Dashboard" with `text-text` and `text-ink` labels.
-- View mode switcher: `Active dashboard` vs `First-time onboarding` (persists state locally without backend dependency).
-- Hero section: "Verified profile" badge, "Welcome back, *Sana*" with Instrument Serif italic on `Sana` in `text-carnet-yellow` (`#F5C842`). Subtitle: "Angel Investor, Karachi · Review introduction requests from founders and explore startups aligned with your investment thesis."
-- Ink Monolith Card: "Operational summary", plain counts derived strictly from fixture arrays (Inbound requests: 2, Active introductions: 2, Recommended founders: 3), with an investment thesis panel highlighting Fintech, Digital commerce, Pre-seed, and ticket range PKR 2.5M to 10M.
-- Recommended founders: "Recommended *founders*", 3 matches (Munshi Books, Chenab Pay, Mehran Works) with profile similarity badge (`NN%`) and single `PROFILE SIMILARITY` caption per card, match context with simulation notice *"Written by a language model simulation"*, "View founder carnet" dialog modal, and "Request introduction" action.
-- Inbound requests: "Pending *requests*", 2 requests (Indus Logistics, Ravi Health) with "Accept request", "Decline", and "View details" dialog containing discussion topics, simulation note, and mutual consent disclosure.
-- Active introductions: "Active *introductions*", list of active founder engagements.
-- Onboarding guide: 4-step actionable checklist (profile, thesis, requests, founders).
-- Privacy disclosure: "Contact details stay hidden until both sides accept." on all request cards, match sections, and dialogs. Zero contact details exposed.
-- State handling: Empty, loading, and error states supported.
+**Key architecture and features (2026-11-29 — wired to live API):**
+- Auth gating: `const { isLoading: authLoading } = useAuth()`. `Promise.allSettled` over both endpoints; one failure never blanks the other section.
+- **Onboarding state:** profile 404 → shows "Investor onboarding guide" with 4-step checklist and CTA to `/investor/profile`.
+- **Active state:**
+  - View switcher: Active dashboard / First-time onboarding.
+  - **Operational summary (ink card):** Inbound requests (`[data-testid="pending-intro-count"]` — pending incoming where `founder_accepted && !candidate_accepted`), Active introductions (`[data-testid="connected-count"]` — `mutual_acceptance`), Recommended founders (`[data-testid="matches-count"]` — total). Investment thesis panel from real `sector`, `stages`, ticket range (`[data-testid="ticket-range"]` — rendered as `PKR {ticket_min.toLocaleString('en-PK')} – PKR {ticket_max.toLocaleString('en-PK')}`).
+  - **Recommended founders section:** latest 3 from `/matching/me`, each with `NN% Profile similarity` badge, lock/check contact privacy, status badge. Links to `/investor/founders` and `/investor/requests`.
+  - **Pending requests card:** count from real data; CTA to `/investor/requests`.
+  - **Profile completeness bar:** derived from filled fields (sector, skills, stages, summary, location, ticket fields). Max 100%.
+  - **Recommended next actions:** 4 items persisted in `localStorage` keyed `fc_investor_done_actions_{userId}`.
+- Readable 429/502/503 messages shown per section. Matches error shows alert while profile completeness and ticket range remain visible.
+- Privacy disclosure: "Contact details stay hidden until both sides accept." Contact email only shown after `mutual_acceptance`.
+- **Tests:** `frontend/tests/ft-investor-dashboard-live.spec.ts` — 5 cases.
 
 ---
 

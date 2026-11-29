@@ -2,6 +2,21 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-11-29: Wire mentor/dashboard and investor/dashboard to real backend API (Step 3 of mentor/investor slice)
+
+- **Feature and IDs:** Mentor and investor dashboards replaced fixture-driven pages with live API data, FR-6, FR-23, NFR-6.
+- **Built:**
+  - `frontend/src/app/(dashboard)/mentor/dashboard/page.tsx`: Full rewrite. Removes all `INITIAL_MENTOR_DASHBOARD_DATA` fixture imports. Loads `GET /api/v1/matching/me/profile` and `GET /api/v1/matching/me` with `Promise.allSettled`. Auth gating: `const { isLoading: authLoading } = useAuth()`. Derived loading; no synchronous `setState` in effect bodies. 404 on profile → onboarding view with CTA to `/mentor/profile`. Active view: Operational summary (pending incoming count, connected count, total matches — all derived from real response), latest 3 match cards with profile similarity label, pending requests card, profile completeness bar (derived from filled fields: sector, skills, stages, summary, location). Advisory focus tag panel from real `skills` field. Next actions (4 items) persisted in `localStorage` keyed `fc_mentor_done_actions_{userId}`. Readable 429/502/503 messages per section. Availability toggle (local state; no backend write).
+  - `frontend/src/app/(dashboard)/investor/dashboard/page.tsx`: Same pattern as mentor. Adds: PKR ticket range rendered from `ticket_min`/`ticket_max` with `toLocaleString('en-PK')` and displayed in thesis panel (`[data-testid="ticket-range"]`). Completeness also counts ticket fields. Next actions keyed `fc_investor_done_actions_{userId}`. Links to `/investor/founders` and `/investor/requests`.
+  - `frontend/tests/ft-mentor-dashboard-live.spec.ts`: 4 test cases — onboarding on 404; active state counts correct; matches 502 leaves profile completeness and next actions visible; next action done persists after reload.
+  - `frontend/tests/ft-investor-dashboard-live.spec.ts`: 5 test cases — same four plus PKR ticket range rendered.
+- **Tested:** Stubs only via `page.route`. `await expect.poll(...)` not needed (no captured-request assertions in dashboard tests). Alerts filtered with `page.locator('[role="alert"]').filter({ hasText: /\\S/ }).first()`.
+- **Deleted:** `frontend/src/fixtures/mentor-dashboard.ts`, `frontend/src/fixtures/investor-dashboard.ts`.
+- **Cut / deferred:** Availability toggle on mentor dashboard is local-state only (no `PUT /matching/me/profile` on toggle — backend does not expose a standalone availability endpoint separate from the full profile PUT; a full save would require re-sending all fields). Noted in page comment.
+- **Differs from report?** No.
+
+---
+
 ## 2026-11-29: Wire mentor/requests, investor/requests, investor/founders to real backend API (Step 2 of mentor/investor slice)
 
 - **Feature and IDs:** Mentor requests, investor requests, and investor founders feeds wired to live API, FR-6, FR-23, NFR-6.
