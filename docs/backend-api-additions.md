@@ -23,7 +23,7 @@ Pagination uses `limit` from 1 to 100 and nonnegative `offset`. Empty results re
 
 ## Demo seed
 
-After applying migrations, set `DEMO_SEED_PASSWORD` (12 or more characters) and run `python ../scripts/seed_demo.py` from `backend/`. The idempotent seed only writes fictional `@example.com` accounts. It never prints the password and does not provision the administrator.
+After applying migrations, set `DEMO_SEED_PASSWORD` (12 or more characters) in the environment and run `python ../scripts/seed_demo.py` from `backend/`. The idempotent seed writes fictional `@example.com` founder, talent, mentor, investor and admin accounts, plus city-matched ecosystem profiles and embeddings. It never prints the shared password. Use this only with a disposable demo database; use `scripts/create_admin.py` for a separate non-demo administrator.
 
 
 ## Public contact form
@@ -60,4 +60,4 @@ These routes use the existing auth limiter. Error response bodies use FastAPI's 
 
 ## Clean-checkout configuration for Batch 2
 
-Apply migrations with `python -m alembic upgrade head` from `backend/`. Configure `PASSWORD_RESET_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM_EMAIL`, and optionally the paired `SMTP_USERNAME` and `SMTP_PASSWORD`, `SMTP_STARTTLS`, and `SMTP_TIMEOUT_SECONDS` to enable password reset email. Configure each provider with its matching `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`; `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `GITHUB_OAUTH_REDIRECT_URI`; or `LINKEDIN_OAUTH_CLIENT_ID`, `LINKEDIN_OAUTH_CLIENT_SECRET`, `LINKEDIN_OAUTH_REDIRECT_URI`. Store values only in the private root `.env` or deployment environment. No live provider call is needed for pytest.
+Apply migrations with `python -m alembic upgrade head` from `backend/`. Backend settings load `backend/.env` for a local API process. Docker Compose project settings remain in the private repository-root `.env`; container environment variables take precedence. Configure `PASSWORD_RESET_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM_EMAIL`, and optionally the paired `SMTP_USERNAME` and `SMTP_PASSWORD`, `SMTP_STARTTLS`, and `SMTP_TIMEOUT_SECONDS` to enable password reset email. Configure each provider with its matching `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`; `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `GITHUB_OAUTH_REDIRECT_URI`; or `LINKEDIN_OAUTH_CLIENT_ID`, `LINKEDIN_OAUTH_CLIENT_SECRET`, `LINKEDIN_OAUTH_REDIRECT_URI`. No live provider call is needed for pytest.

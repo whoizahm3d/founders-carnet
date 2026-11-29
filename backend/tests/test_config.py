@@ -3,11 +3,12 @@ from typing import Any, ClassVar
 
 import pytest
 
-from app.config import Settings
+from app.config import _BACKEND_DOTENV_PATH, Settings
 
 
 def test_settings_use_documented_embedding_default_without_loading_dotenv() -> None:
     assert Settings.model_config["env_file"] is None
+    assert _BACKEND_DOTENV_PATH == Path(__file__).resolve().parents[1] / ".env"
     assert (
         Settings().embedding_model_name
         == "intfloat/multilingual-e5-base"
@@ -38,8 +39,9 @@ def test_settings_accept_documented_jwt_names_and_psycopg3_url() -> None:
     assert settings.database_url.startswith("postgresql+psycopg://")
 
 
-def test_settings_provide_bounded_gemini_request_timeout() -> None:
-    assert Settings().gemini_request_timeout_ms == 60_000
+def test_settings_provide_bounded_gemini_request_timeout(monkeypatch) -> None:
+    monkeypatch.delenv("GEMINI_REQUEST_TIMEOUT_MS", raising=False)
+    assert Settings(_env_file=None).gemini_request_timeout_ms == 30_000
     assert (
         Settings(GEMINI_REQUEST_TIMEOUT_MS=45_000).gemini_request_timeout_ms == 45_000
     )
@@ -112,37 +114,41 @@ def test_production_requires_long_nondefault_jwt_secret() -> None:
     assert Settings(_env_file=None, APP_ENV="production", JWT_SECRET="s" * 32).app_env == "production"
 
 
-def test_newer_gemini_primary_model_logs_policy_warning(caplog) -> None:
-    settings = Settings(_env_file=None, gemini_model="gemini-3.0-flash")
-    assert settings.gemini_model == "gemini-3.0-flash"
-    assert any("newer than the approved Gemini 2.5 tier" in record.message for record in caplog.records)
+def test_gemini_31_primary_model_does_not_log_policy_warning(caplog, monkeypatch) -> None:
+    monkeypatch.delenv("GEMINI_MODELS", raising=False)
+    settings = Settings(_env_file=None, gemini_model="gemini-3.1-flash-lite")
+    assert settings.gemini_model == "gemini-3.1-flash-lite"
+    assert not caplog.records
 
 
 def test_newer_gemini_fallback_model_logs_policy_warning(caplog) -> None:
-    settings = Settings(_env_file=None, GEMINI_FALLBACK_MODEL="gemini-3.0-flash")
-    assert settings.gemini_fallback_model == "gemini-3.0-flash"
-    assert any("newer than the approved Gemini 2.5 tier" in record.message for record in caplog.records)
+    settings = Settings(_env_file=None, GEMINI_FALLBACK_MODEL="gemini-3.8-flash")
+    assert settings.gemini_fallback_model == "gemini-3.8-flash"
+    assert any("newer than the validated Gemini 3.1 tier" in record.message for record in caplog.records)
 
 
-def test_gemini_default_uses_approved_25_flash_model() -> None:
-    assert Settings(_env_file=None).gemini_model == "gemini-2.5-flash"
+def test_gemini_default_uses_validated_31_flash_lite_model(monkeypatch) -> None:
+    for name in ("GEMINI_MODEL", "GEMINI_MODELS", "GEMINI_FALLBACK_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    assert Settings(_env_file=None).gemini_model == "gemini-3.1-flash-lite"
 
 
-def test_settings_read_gemini_models_default() -> None:
+def test_settings_read_gemini_models_default(monkeypatch) -> None:
+    monkeypatch.delenv("GEMINI_MODELS", raising=False)
     settings = Settings(_env_file=None)
-    assert settings.gemini_models == ["gemini-3.1-flash-lite", "gemini-3.8-flash"]
+    assert settings.gemini_models == ["gemini-3.1-flash-lite"]
 
 
 def test_settings_load_gemini_models_from_env_plain_comma_list(monkeypatch) -> None:
-    monkeypatch.setenv("GEMINI_MODELS", "gemini-3.1-flash-lite,gemini-3.8-flash")
+    monkeypatch.setenv("GEMINI_MODELS", "gemini-3.1-flash-lite,gemini-3.0-flash")
     settings = Settings()
-    assert settings.gemini_models == ["gemini-3.1-flash-lite", "gemini-3.8-flash"]
+    assert settings.gemini_models == ["gemini-3.1-flash-lite", "gemini-3.0-flash"]
 
 
 def test_settings_load_gemini_models_from_env_json_list(monkeypatch) -> None:
-    monkeypatch.setenv("GEMINI_MODELS", '["gemini-3.1-flash-lite", "gemini-3.8-flash"]')
+    monkeypatch.setenv("GEMINI_MODELS", '["gemini-3.1-flash-lite", "gemini-3.0-flash"]')
     settings = Settings()
-    assert settings.gemini_models == ["gemini-3.1-flash-lite", "gemini-3.8-flash"]
+    assert settings.gemini_models == ["gemini-3.1-flash-lite", "gemini-3.0-flash"]
 
 
 def test_settings_parse_gemini_models_strips_whitespace(monkeypatch) -> None:

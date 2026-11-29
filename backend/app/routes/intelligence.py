@@ -42,13 +42,17 @@ from app.services.compliance_retrieval import cosine_similarity
 from app.services.feature_ai import get_encoder, get_gateway
 from app.services.llm_gateway import GeminiGateway
 from app.services.matching import (
+    cache_candidate_embedding,
     combined_match_score,
+    encode_text_cached,
     profile_match_text,
     score_profile,
     startup_match_text,
 )
 from app.services.readiness_v1 import (
     PROMPT_VERSION as READINESS_PROMPT_VERSION,
+)
+from app.services.readiness_v1 import (
     ReadinessV1Result,
     build_readiness_prompt,
     to_api_dimensions,
@@ -238,7 +242,7 @@ def recommend_profiles(
         )
         is not None
     )
-    query_vector = list(encoder.encode([startup_match_text(startup)])[0])
+    query_vector = list(encode_text_cached(encoder, startup_match_text(startup)))
     is_postgresql = db.get_bind().dialect.name == "postgresql"
     query = _matching_candidates_query(
         startup=startup,
@@ -249,6 +253,15 @@ def recommend_profiles(
         is_postgresql=is_postgresql,
     )
     candidate_rows = db.execute(query).all()
+    candidate_vectors = {
+        profile.id: cache_candidate_embedding(
+            profile.id,
+            profile.source_hash,
+            profile.embedding_model,
+            profile.embedding,
+        )
+        for profile, _target, _record, *_distance in candidate_rows
+    }
 
     if is_postgresql:
         ranked_rows = [
@@ -261,7 +274,7 @@ def recommend_profiles(
                 profile,
                 target,
                 record,
-                cosine_similarity(query_vector, profile.embedding or []),
+                cosine_similarity(query_vector, candidate_vectors[profile.id]),
             )
             for profile, target, record in candidate_rows
         ]
@@ -524,13 +537,20 @@ def assess_readiness(
             response_schema=ReadinessV1Result,
             output_instruction=(
                 "Return the seven dimensions specified in the prompt as JSON, each with "
-                "dimension, integer score, reasoning, and next_action."
+                "dimension, integer score, reasoning, and next_action. Set "
+                "rubric_version to exactly readiness-v1."
             ),
             cache_scope=user.id,
             operation="startup_readiness",
             prompt_version=READINESS_PROMPT_VERSION,
+            fixup_fields={"rubric_version": "readiness-v1"},
         )
     except Exception as exc:
+        logger.exception(
+            "Readiness assessment generation failed model=%s startup_id=%d",
+            getattr(gateway, "model_name", "unknown"),
+            startup.id,
+        )
         raise HTTPException(
             status_code=502, detail="Readiness assessment could not be generated"
         ) from exc
@@ -686,6 +706,11 @@ def answer_pitch_turn(
             prompt_version=PITCH_PROMPT_VERSION,
         )
     except Exception as exc:
+        logger.exception(
+            "Pitch response generation failed model=%s session_id=%d",
+            getattr(gateway, "model_name", "unknown"),
+            session.id,
+        )
         raise HTTPException(
             status_code=502,
             detail="Pitch response could not be generated; the transcript is preserved",

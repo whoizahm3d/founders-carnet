@@ -21,13 +21,13 @@ from app.services.llm_cache import StructuredResponseDiskCache
 
 ANSWER_PROMPT_VERSION = "compliance-answer-v2"
 VALIDATION_PROMPT_VERSION = "compliance-grounding-v1"
-GEMINI_REQUEST_TIMEOUT_MS = 60_000
+GEMINI_REQUEST_TIMEOUT_MS = 30_000
 GEMINI_MAX_ATTEMPTS_PER_MODEL = 2
 GEMINI_RETRY_DELAY_SECONDS = 0.5
 MAX_COMPLIANCE_EVIDENCE_CHARS = 6_000
 MAX_COMPLIANCE_PROMPT_CHARS = 12_000
 OPERATION_TIMEOUT_OVERRIDES_MS: dict[str, int] = {
-    "startup_readiness": 60_000,
+    "startup_readiness": 30_000,
     "pitch_turn": 30_000,
     "pitch_turns": 30_000,
 }

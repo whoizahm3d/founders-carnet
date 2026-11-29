@@ -132,7 +132,7 @@ def test_gateway_configures_timeout_and_bounded_transient_retries(monkeypatch):
 
     options = captured["http_options"]
     assert options["api_version"] == "v1"
-    assert options["timeout"] == 60_000
+    assert options["timeout"] == 30_000
     assert options["retry_options"] == {"attempts": 1}
 
 
@@ -984,7 +984,7 @@ def test_gateway_applies_operation_timeout_overrides():
     )
     gateway._available_models = ["configured-model"]
 
-    # startup_readiness override is 60_000 ms
+    # Startup readiness is capped at 30_000 ms.
     gateway.generate_structured(
         system_instruction="sys",
         payload={},
@@ -992,7 +992,7 @@ def test_gateway_applies_operation_timeout_overrides():
         output_instruction="Return value.",
         operation="startup_readiness",
     )
-    assert client.models.calls[0]["config"]["http_options"]["timeout"] == 60_000
+    assert client.models.calls[0]["config"]["http_options"]["timeout"] == 30_000
 
     # pitch_turn override is 30_000 ms
     gateway.generate_structured(

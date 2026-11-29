@@ -47,9 +47,10 @@ class ReadinessV1Dimension(BaseModel):
 
 class ReadinessV1Result(BaseModel):
     dimensions: list[ReadinessV1Dimension] = Field(min_length=7, max_length=7)
+    rubric_version: Literal["readiness-v1"] = "readiness-v1"
 
     @model_validator(mode="after")
-    def require_all_dimensions_once(self) -> "ReadinessV1Result":
+    def require_all_dimensions_once(self) -> ReadinessV1Result:
         actual = [item.dimension for item in self.dimensions]
         if set(actual) != set(READINESS_DIMENSIONS) or len(actual) != len(set(actual)):
             raise ValueError("All seven readiness dimensions must appear exactly once")

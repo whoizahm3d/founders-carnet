@@ -2,6 +2,22 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-11-29: Demo seed, matching cache, and local limiter fallback (Codex)
+
+- **Feature and IDs:** Demo dataset, candidate matching, request limiting, and readiness diagnostics; FR-2, FR-3, FR-12, NFR-1, NFR-3, NFR-4.
+- **Built:** Corrected the fictional Pakistani demo cast and added a demo admin. The idempotent seed now stores valid opt-in profiles and model-versioned embeddings for all candidate roles. The API loads one sentence-transformer per process, reuses bounded query and candidate embedding caches, and enables Hugging Face offline mode when complete model weights are cached. The limiter probes Redis at startup and switches to memory storage if it is unavailable. Backend settings load from `backend/.env`. Readiness and pitch errors log the configured model name and exception without changing their response shape. Verified the requested cache ignore patterns already existed and no `.pyc` files are tracked.
+- **Tested:** Full backend pytest passed (246 passed, 1 skipped). The wrong-password login limiter test asserts under 0.5 seconds with Redis failure simulated. Seeded match route test uses SQLite and a fake encoder and passes its 2 second bound. `git diff --check` passed.
+- **Cut or partial:** Ruff could not run because it is not installed in the available virtual environments. NFR-1 load, NFR-3 PostgreSQL latency, real model cache startup, and live Redis recovery were not measured. No live Gemini calls were made.
+- **Differs from the report?** No. Existing route contracts are unchanged. Pre-acceptance founder matches expose candidate role, sector, and location, not candidate name; contact details remain hidden until both sides accept.
+
+## 2026-11-29: Stabilize Gemini feature defaults and readiness output
+
+- **Feature and IDs:** Startup readiness, pitch practice and resume optimization; FR-2, FR-3, FR-5, NFR-2.
+- **Built:** Set Gemini's default model to `gemini-3.1-flash-lite` and the general request timeout to 30 seconds. Readiness and pitch use the same 30 second cap. Removed the slow `gemini-3.8-flash` fallback from the default model list. The backend now overwrites readiness `rubric_version` with `readiness-v1` before schema validation, and prompts for that exact value. Added exception logging to readiness and pitch routes without changing their 502 responses. Matching's status values are database-backed, not model-generated; pitch session version is also server-set.
+- **Tested:** Final full backend pytest passed with 239 passed and 1 skipped. Ruff passed for all changed Python files. No live Gemini calls were made.
+- **Cut or partial:** Fresh-key provider latency and resume generation were not tested against a live Gemini account.
+- **Differs from the report?** No. Model selection and timeout are runtime defaults, and the report's feature contracts remain unchanged.
+
 ## 2026-11-29: Resolve Batch 3 OAuth CodeQL finding (Codex)
 
 - **Feature and IDs:** OAuth state storage and Batch 3 security CI; FR-17, NFR-4.
