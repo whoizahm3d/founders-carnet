@@ -11,7 +11,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Input, Textarea, Select, Button, Spinner, ConsentBox } from '@/components/ui';
+import { Input, Textarea, Select, Button, Spinner, ConsentBox, ProfileVerificationCard } from '@/components/ui';
 import { AlertCircleIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -20,6 +20,7 @@ import type {
   EcosystemProfileWrite,
   TalentAvailability,
 } from '@/types/talent';
+import type { ProfileVerificationRead } from '@/types/verification';
 import styles from '../../founder/profile/FounderProfile.module.css';
 
 // ---------------------------------------------------------------------------
@@ -59,6 +60,7 @@ export default function MentorProfilePage() {
 
   // Loaded data
   const [ecosystemProfile, setEcosystemProfile] = useState<EcosystemProfileRead | null>(null);
+  const [verification, setVerification] = useState<ProfileVerificationRead | null>(null);
 
   // Form fields
   const [sector, setSector] = useState('fintech');
@@ -75,6 +77,7 @@ export default function MentorProfilePage() {
   // UI states
   const [loaded, setLoaded] = useState(false);
   const [fetchError, setFetchError] = useState('');
+  const [verificationError, setVerificationError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [savedMessage, setSavedMessage] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -93,29 +96,52 @@ export default function MentorProfilePage() {
 
     async function loadData() {
       try {
-        const ep = await api.get<EcosystemProfileRead>('/matching/me/profile', { token });
+        const [profileRes, verifRes] = await Promise.allSettled([
+          api.get<EcosystemProfileRead>('/matching/me/profile', { token }),
+          api.get<ProfileVerificationRead>('/verification/me', { token }),
+        ]);
         if (cancelled) return;
-        setEcosystemProfile(ep);
-        setSector(ep.sector || 'fintech');
-        setStages(ep.stages ?? []);
-        setSkillsText((ep.skills ?? []).join(', '));
-        setAvailability(ep.availability ?? 'open');
-        setIsOpen(ep.is_open ?? true);
-        setLocation(ep.location ?? '');
-        setSummary(ep.summary ?? '');
-        setConsentAccepted(true);
-      } catch (err) {
-        if (cancelled) return;
-        if (err instanceof ApiError && err.status === 404) {
-          // No profile yet — show empty form
+
+        if (profileRes.status === 'fulfilled') {
+          const ep = profileRes.value;
+          setEcosystemProfile(ep);
+          setSector(ep.sector || 'fintech');
+          setStages(ep.stages ?? []);
+          setSkillsText((ep.skills ?? []).join(', '));
+          setAvailability(ep.availability ?? 'open');
+          setIsOpen(ep.is_open ?? true);
+          setLocation(ep.location ?? '');
+          setSummary(ep.summary ?? '');
+          setConsentAccepted(true);
         } else {
-          setFetchError(
-            err instanceof ApiError
-              ? err.detail
-              : err instanceof Error
-                ? err.message
-                : 'Failed to load profile.'
-          );
+          const err = profileRes.reason;
+          if (err instanceof ApiError && err.status === 404) {
+            // No profile yet — show empty form
+          } else {
+            setFetchError(
+              err instanceof ApiError
+                ? err.detail
+                : err instanceof Error
+                  ? err.message
+                  : 'Failed to load profile.'
+            );
+          }
+        }
+
+        if (verifRes.status === 'fulfilled') {
+          setVerification(verifRes.value);
+          setVerificationError('');
+        } else {
+          const err = verifRes.reason;
+          if (err instanceof ApiError && err.status === 404) {
+            // Not submitted yet — clean state
+            setVerification(null);
+            setVerificationError('');
+          } else {
+            setVerificationError(
+              err instanceof ApiError ? (err.status === 502 || err.status === 503 ? 'Verification is temporarily unavailable. You can still edit and save your profile.' : err.status === 429 ? 'Too many requests. Please wait a moment and try again.' : err.detail) : err instanceof Error ? err.message : 'Failed to load verification status.'
+            );
+          }
         }
       } finally {
         if (!cancelled) setLoaded(true);
@@ -424,17 +450,13 @@ export default function MentorProfilePage() {
             </p>
           </div>
 
-          {/* SECP verification — no backend field on this page yet */}
-          <div className={styles.sidebarCard}>
-            <h3 className={styles.sidebarHeading}>SECP verification status</h3>
-            <p className={styles.sidebarText}>
-              <span className="text-text-muted italic">Not saved to your profile yet.</span>
-            </p>
-            <p className={styles.sidebarText + ' mt-2'}>
-              Verified profiles are displayed with a trust badge. Verification requires a portfolio
-              URL and optional SECP registration details.
-            </p>
-          </div>
+          {/* SECP verification card */}
+          <ProfileVerificationCard
+            title="SECP verification status"
+            verification={verification}
+            verificationError={verificationError}
+            onVerificationChange={(v) => setVerification(v)}
+          />
         </aside>
       </div>
     </div>
