@@ -1,5 +1,15 @@
 # Decisions log
 
+## 2026-11-29: Bound Redis rate limiter waits and use local fallback
+
+**Context:** When Redis was stopped, rate-limited login and registration requests waited for the Redis client's default connection timeout before SlowAPI used its existing in-memory fallback. Backend settings load the repository-root `.env`; a backend-local `.env` therefore needs to be passed to Uvicorn explicitly.
+
+**Decision:** Probe configured Redis at API startup with 100 ms connection and socket timeouts. Select in-memory storage when Redis is unavailable; keep SlowAPI's in-memory fallback enabled for a later Redis outage and apply the same timeouts to Redis requests. Log the selected startup backend. Document the exact Uvicorn `--env-file .env` command for a backend-local environment file.
+
+**Why:** Authentication requests fail promptly rather than waiting on Redis retries. When Redis is down, rate limits remain active in each API process, though they are no longer shared across processes. The request and response contracts do not change.
+
+**Follow-ups:** Start Redis before the API to use shared rate limits. Restart the API after Redis becomes available if it selected memory at startup.
+
 ## 2026-11-28: Add full required startup fields to Founder Profile form
 
 **Context:** The initial prototype of `/founder/profile` only exposed 5 input fields (startup name, description, sector, team, product link). However, the backend schema `StartupCreate` and database model require `stage`, `location`, `business_model`, `traction_summary`, `customer_count`, and `skills`.

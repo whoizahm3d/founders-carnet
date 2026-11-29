@@ -2,6 +2,14 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-11-29: Rate limiter Redis fallback and cache ignore verification (Codex)
+
+- **Feature and IDs:** Local auth availability and rate limit storage; FR-23, NFR-4.
+- **Built:** Added a bounded Redis startup probe and Redis socket timeouts. The limiter selects memory when Redis is unavailable, keeps SlowAPI runtime fallback enabled, and logs its startup storage choice. Documented the backend-local Uvicorn command and added an optional memory-storage setting example. Added the explicit `.pyc` ignore pattern; no tracked bytecode files were found.
+- **Tested:** Full backend pytest passed (196 passed). The wrong-password login test used an unavailable Redis endpoint, confirmed memory fallback, preserved the 401 response, and completed in under 0.5 seconds. Ruff passed for the changed limiter and its new tests.
+- **Cut or partial:** Rate limits are process-local while using memory; Redis is required for shared limits across API workers.
+- **Differs from the report?** No.
+
 ## 2026-11-29: Wire admin/dashboard to real backend API (Step 4 of mentor, investor, admin slice)
 
 - **Feature and IDs:** Admin dashboard replaced fixture-driven page with live API data, FR-16, FR-21, FR-23, FR-26, NFR-6.

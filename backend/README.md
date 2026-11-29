@@ -27,6 +27,22 @@ worker after a matching profile is saved. If Redis cannot accept the task, the A
 regenerates that embedding synchronously. Beat queues the due-account purge every
 15 minutes; run exactly one Beat scheduler for this schedule.
 
+For a direct API run from `backend/`, activate the virtual environment and start
+Uvicorn with the backend environment file so its values are loaded before settings
+are initialized:
+
+```powershell
+Set-Location backend
+.\.venv\Scripts\Activate.ps1
+uvicorn app.main:app --env-file .env --reload --port 8000
+```
+
+If Redis is unavailable, the rate limiter selects in-memory storage at startup and
+logs that choice. In-memory limits are per process. To force this mode, uncomment
+`RATE_LIMIT_STORAGE_URI=memory://` in the optional `backend/.env.example` settings.
+When Redis is selected, the limiter uses bounded connection timeouts and falls back
+to in-memory storage if Redis later becomes unreachable.
+
 To export the current gateway contract after route changes:
 
 ```powershell
