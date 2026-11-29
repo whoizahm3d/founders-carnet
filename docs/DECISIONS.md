@@ -1,5 +1,15 @@
 # Decisions log
 
+## 2026-11-29: Batch 3 readiness source, corpus allowlist, and performance evidence
+
+**Context:** Backend readiness used a separate embedded `startup-readiness-v2` prompt while `ml/readiness` defines the v1 prompt and rubric. The public backend schema names one dimension `business_model_coherence`, while the rubric calls it `business_model`. The source whitelist JSON was not read by the corpus indexer. Batch 3 also needs performance evidence for NFR-1, NFR-2, and NFR-3.
+
+**Decision:** Backend readiness loads the existing v1 prompt and rubric from `ml/readiness` at runtime, including in the API image. It maps `business_model` to `business_model_coherence` internally and retains the public response and stored `readiness-v1` value. The indexer accepts only HTTPS sources whose host is listed for their issuing body, and continues to index local files without network fetching. Add a standard-library authenticated route load harness and a five-slot queue stress test.
+
+**Why:** This makes the deployed prompt and rubric the same source used for ML evaluation without editing the ML tree or changing existing API contracts. The adapter preserves the backend's existing persisted data shape. A hostname allowlist fails closed while avoiding scraping. The evaluation sample contains no human-labeled rows, and no live Gemini load was authorized, so neither Spearman agreement nor provider latency can be claimed.
+
+**Follow-ups:** Ali should confirm the readiness source choice. Run the route harness against a disposable seeded PostgreSQL database with 50 distinct user tokens and record results before reporting NFR-1/NFR-3 as measured. Run any provider latency test only with explicit quota approval. Update the report to describe the v1 rubric source and its uncalibrated status.
+
 ## 2026-11-29: Batch 2 auth, migration chain, and manual verification
 
 **Context:** Batch 2 adds password reset and Google, GitHub, and LinkedIn sign-in (FR-17, FR-22, NFR-4), and closes the SECP reviewer-path issue in the profile verification design (FR-12, FR-14, FR-15, FR-19). The report's FR-13 and Section 13.8 also describe GitHub activity features that are not implemented.

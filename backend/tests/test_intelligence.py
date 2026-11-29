@@ -6,11 +6,12 @@ from sqlalchemy.dialects import postgresql
 
 from app.database import get_db
 from app.feature_models import ProfileVerification
-from app.feature_schemas import PitchTurnResult, ReadinessResult
+from app.feature_schemas import PitchTurnResult
 from app.main import app
 from app.models import EcosystemProfile, Startup, User
 from app.routes.intelligence import _matching_candidates_query
 from app.services.feature_ai import get_encoder, get_gateway
+from app.services.readiness_v1 import ReadinessV1Result
 
 client = TestClient(app)
 fake_gateway = None
@@ -27,11 +28,13 @@ class FakeGateway:
     def __init__(self):
         self.pitch_call = 0
         self.pitch_requests = []
+        self.readiness_requests = []
         self.fail_pitch = False
 
     def generate_structured(self, *, response_schema, **kwargs):
-        if response_schema is ReadinessResult:
-            return ReadinessResult.model_validate(
+        if response_schema is ReadinessV1Result:
+            self.readiness_requests.append(kwargs)
+            return ReadinessV1Result.model_validate(
                 {
                     "dimensions": [
                         {
@@ -44,7 +47,7 @@ class FakeGateway:
                             "problem_clarity",
                             "market_definition",
                             "differentiation",
-                            "business_model_coherence",
+                            "business_model",
                             "traction",
                             "team",
                             "scalability",
@@ -718,6 +721,21 @@ def test_readiness_stores_all_seven_dimensions_and_history():
     assert result.status_code == 201, result.text
     assessment = result.json()
     assert assessment["rubric_version"] == "readiness-v1"
+    assert {
+        item["dimension"] for item in assessment["result"]["dimensions"]
+    } == {
+        "problem_clarity",
+        "market_definition",
+        "differentiation",
+        "business_model_coherence",
+        "traction",
+        "team",
+        "scalability",
+    }
+    request = fake_gateway.readiness_requests[-1]
+    assert request["prompt_version"] == "v1"
+    assert "rubric_version: v1" in request["system_instruction"]
+    assert "business_model:" in request["system_instruction"]
     assert len(assessment["result"]["dimensions"]) == 7
     assert all(
         set(item) >= {"dimension", "score", "reasoning", "next_action"}
