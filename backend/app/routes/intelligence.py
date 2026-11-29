@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from rag.compliance.embeddings import SentenceTransformerEncoder
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session, load_only
 from sqlalchemy.sql import Select
@@ -47,7 +48,6 @@ from app.services.matching import (
     score_profile,
     startup_match_text,
 )
-from rag.compliance.embeddings import SentenceTransformerEncoder
 from app.tasks import regenerate_ecosystem_profile_embedding
 
 PITCH_SCORING_RUBRIC = """
@@ -342,6 +342,8 @@ def list_my_matches(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> list[MatchRead]:
+    if user.role not in {"founder", "talent", "mentor", "investor"}:
+        raise HTTPException(status_code=403, detail="You do not have access to this resource")
     if user.role in {"mentor", "investor"}:
         verification_status = db.scalar(
             select(ProfileVerification.status).where(

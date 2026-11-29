@@ -88,6 +88,21 @@ class ConsentRecord(Base):
     user: Mapped[User] = relationship(back_populates="consent_records")
 
 
+class ContactMessage(Base):
+    """Public contact submissions retained for 90 days (FR-22, NFR-9)."""
+
+    __tablename__ = "contact_messages"
+    __table_args__ = (Index("ix_contact_messages_created_at", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(254), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=func.now(), nullable=False
+    )
+
+
 class OAuthIdentity(Base):
     """External identity mapping without storing provider access tokens (FR-22, NFR-4)."""
 

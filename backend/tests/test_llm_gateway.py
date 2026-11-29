@@ -84,6 +84,7 @@ def test_gateway_requests_structured_evidence_bound_answer_and_validation(caplog
     first_config = client.models.calls[0]["config"]
     assert first_config["response_mime_type"] == "application/json"
     assert "untrusted" in first_config["system_instruction"].lower()
+    assert "refuse to answer" in first_config["system_instruction"].lower()
     assert client.models.calls[0]["model"] == "configured-model"
     assert "Gemini generation completed" in caplog.text
     completed_records = [

@@ -1,6 +1,6 @@
 # Backend test ledger
 
-Every collected pytest test function is listed below. BT-01..BT-12 identify the representative guide coverage requested for this implementation; each ID points to an executable test. Feature-step numbers follow the coding plan. Full backend result on 2026-11-22: 152 passed, 0 failed. RAG regression: 11 passed, 0 failed.
+Every collected pytest test function is listed below. BT-01..BT-12 identify the representative guide coverage requested for this implementation; each ID points to an executable test. Feature-step numbers follow the coding plan. Full backend result on 2026-11-29: 201 passed, 1 skipped, 0 failed. The skips are real-weight E5 parity when weights are not cached under `rag/cache/models` and PostgreSQL parity when `DATABASE_URL` is unset. RAG regression: 11 passed, 0 failed.
 
 | BT ID | Test | Requirement | Feature step | Result |
 |---|---|---|---:|---|
@@ -54,6 +54,7 @@ Every collected pytest test function is listed below. BT-01..BT-12 identify the 
 | BT-57 | `tests/test_compliance_models.py::test_compliance_tables_build_on_sqlite_for_local_tests` | FR-8, NFR-22 | 1 | PASS (full backend suite, 2026-11-22) |
 | BT-58 | `tests/test_compliance_retrieval.py::test_empty_index_reports_no_active_documents_or_embeddings` | FR-8, NFR-20 | 1 | PASS (full backend suite, 2026-11-22) |
 | BT-59 | `tests/test_compliance_retrieval.py::test_retrieval_returns_only_active_chunks_from_configured_model` | FR-8, NFR-20 | 1 | PASS (full backend suite, 2026-11-22) |
+| BT-153 | `tests/test_compliance_retrieval_postgres.py::test_postgres_dense_retrieval_matches_evaluation_retrieval` | FR-8, NFR-20 | 5 | PASS (isolated PostgreSQL, 2026-11-29) |
 | BT-60 | `tests/test_config.py::test_settings_load_repository_root_env_and_use_documented_embedding_default` | NFR-19, NFR-21, NFR-22 | 4 | PASS (full backend suite, 2026-11-22) |
 | BT-61 | `tests/test_config.py::test_settings_accept_documented_jwt_names_and_psycopg3_url` | NFR-19, NFR-21, NFR-22 | 4 | PASS (full backend suite, 2026-11-22) |
 | BT-62 | `tests/test_config.py::test_settings_provide_bounded_gemini_request_timeout` | NFR-19, NFR-21, NFR-22 | 4 | PASS (full backend suite, 2026-11-22) |
@@ -64,10 +65,11 @@ Every collected pytest test function is listed below. BT-01..BT-12 identify the 
 | BT-67 | `tests/test_config.py::test_newer_gemini_primary_model_logs_policy_warning` | NFR-19, NFR-21, NFR-22 | 4 | PASS (full backend suite, 2026-11-22) |
 | BT-68 | `tests/test_config.py::test_newer_gemini_fallback_model_logs_policy_warning` | NFR-19, NFR-21, NFR-22 | 4 | PASS (full backend suite, 2026-11-22) |
 | BT-69 | `tests/test_config.py::test_gemini_default_uses_approved_25_flash_model` | NFR-19, NFR-21, NFR-22 | 4 | PASS (full backend suite, 2026-11-22) |
-| BT-70 | `tests/test_corpus_indexer.py::test_companies_act_scope_keeps_allowed_parts_and_sections` | FR-5, NFR-12, NFR-14, NFR-20 | 5 | PASS (full backend suite, 2026-11-22) |
-| BT-71 | `tests/test_corpus_indexer.py::test_income_tax_scope_keeps_only_manifested_sections_and_division` | FR-5, NFR-12, NFR-14, NFR-20 | 5 | PASS (full backend suite, 2026-11-22) |
-| BT-11 | `tests/test_corpus_indexer.py::test_indexer_verifies_and_persists_text_source_chunks` | FR-5, NFR-12, NFR-14, NFR-20 | 5 | PASS (full backend suite, 2026-11-22) |
-| BT-72 | `tests/test_corpus_indexer.py::test_indexer_repairs_missing_chunks_and_null_embeddings_without_duplicates` | FR-5, NFR-12, NFR-14, NFR-20 | 5 | PASS (full backend suite, 2026-11-22) |
+| BT-70 | `tests/test_corpus_indexer.py::test_companies_act_scope_keeps_allowed_parts_and_sections` | FR-8, NFR-12, NFR-14, NFR-20 | 5 | PASS (full backend suite, 2026-11-22) |
+| BT-71 | `tests/test_corpus_indexer.py::test_income_tax_scope_keeps_only_manifested_sections_and_division` | FR-8, NFR-12, NFR-14, NFR-20 | 5 | PASS (full backend suite, 2026-11-22) |
+| BT-11 | `tests/test_corpus_indexer.py::test_indexer_verifies_and_persists_text_source_chunks` | FR-8, NFR-12, NFR-14, NFR-20 | 5 | PASS (full backend suite, 2026-11-22) |
+| BT-72 | `tests/test_corpus_indexer.py::test_indexer_repairs_missing_chunks_and_null_embeddings_without_duplicates` | FR-8, NFR-12, NFR-14, NFR-20 | 5 | PASS (full backend suite, 2026-11-22) |
+| BT-154 | `tests/test_corpus_indexer.py::test_e5_indexer_reserves_tokens_for_passage_prefix` | FR-8, NFR-12, NFR-14, NFR-20 | 5 | PASS (full backend suite, 2026-11-29) |
 | BT-73 | `tests/test_feature_ai.py::test_gateway_receives_configured_fallback_model` | NFR-8, NFR-19 | 4 | PASS (full backend suite, 2026-11-22) |
 | BT-02 | `tests/test_founder_profiles.py::test_founder_can_save_consented_profile_and_startup_traction` | FR-2, FR-4, NFR-9 | 1 | PASS (full backend suite, 2026-11-22) |
 | BT-74 | `tests/test_founder_profiles.py::test_founder_profile_requires_explicit_consent` | FR-2, FR-4, NFR-9 | 1 | PASS (full backend suite, 2026-11-22) |
@@ -100,23 +102,23 @@ Every collected pytest test function is listed below. BT-01..BT-12 identify the 
 | BT-97 | `tests/test_jobs.py::test_unverified_or_non_owner_founder_cannot_manage_job_listings` | FR-6, FR-24, FR-25, NFR-5, NFR-22 | 1 | PASS (full backend suite, 2026-11-22) |
 | BT-98 | `tests/test_jobs.py::test_open_listing_cannot_be_saved_after_startup_loses_verification` | FR-6, FR-24, FR-25, NFR-5, NFR-22 | 1 | PASS (full backend suite, 2026-11-22) |
 | BT-99 | `tests/test_jobs.py::test_job_listing_rejects_whitespace_only_required_fields_on_create_and_patch` | FR-6, FR-24, FR-25, NFR-5, NFR-22 | 1 | PASS (full backend suite, 2026-11-22) |
-| BT-100 | `tests/test_llm_gateway.py::test_gateway_requests_structured_evidence_bound_answer_and_validation` | FR-5, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
-| BT-101 | `tests/test_llm_gateway.py::test_gateway_closes_its_client` | FR-5, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
-| BT-102 | `tests/test_llm_gateway.py::test_gateway_configures_timeout_and_bounded_transient_retries` | FR-5, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
+| BT-100 | `tests/test_llm_gateway.py::test_gateway_requests_structured_evidence_bound_answer_and_validation` | FR-8, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
+| BT-101 | `tests/test_llm_gateway.py::test_gateway_closes_its_client` | NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
+| BT-102 | `tests/test_llm_gateway.py::test_gateway_configures_timeout_and_bounded_transient_retries` | NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
 | BT-103 | `tests/test_llm_gateway.py::test_gateway_propagates_provider_errors_to_compliance_service` | FR-8, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
-| BT-104 | `tests/test_llm_gateway.py::test_gateway_logs_and_propagates_timeout_without_prompt_contents` | FR-5, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
-| BT-105 | `tests/test_llm_gateway.py::test_gateway_retries_504_once_and_logs_each_attempt` | FR-5, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
-| BT-106 | `tests/test_llm_gateway.py::test_gateway_uses_only_an_explicit_configured_fallback` | FR-5, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
-| BT-107 | `tests/test_llm_gateway.py::test_gateway_uses_fallback_only_after_primary_retry_fails` | FR-5, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
-| BT-108 | `tests/test_llm_gateway.py::test_gateway_does_not_retry_quota_errors` | FR-5, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
-| BT-109 | `tests/test_llm_gateway.py::test_gateway_minimal_diagnostic_uses_no_retrieved_evidence` | FR-5, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
-| BT-110 | `tests/test_llm_gateway.py::test_gateway_bounds_oversized_and_duplicate_evidence_context` | FR-5, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
-| BT-111 | `tests/test_llm_gateway.py::test_structured_generation_caches_by_user_input_and_prompt_version` | FR-5, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
-| BT-112 | `tests/test_llm_gateway.py::test_structured_cache_expiry_forces_provider_call` | FR-5, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
-| BT-113 | `tests/test_llm_gateway.py::test_structured_cache_clear_removes_only_the_requested_scope` | FR-5, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
+| BT-104 | `tests/test_llm_gateway.py::test_gateway_logs_and_propagates_timeout_without_prompt_contents` | NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
+| BT-105 | `tests/test_llm_gateway.py::test_gateway_retries_504_once_and_logs_each_attempt` | NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
+| BT-106 | `tests/test_llm_gateway.py::test_gateway_uses_only_an_explicit_configured_fallback` | NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
+| BT-107 | `tests/test_llm_gateway.py::test_gateway_uses_fallback_only_after_primary_retry_fails` | NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
+| BT-108 | `tests/test_llm_gateway.py::test_gateway_does_not_retry_quota_errors` | NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
+| BT-109 | `tests/test_llm_gateway.py::test_gateway_minimal_diagnostic_uses_no_retrieved_evidence` | NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
+| BT-110 | `tests/test_llm_gateway.py::test_gateway_bounds_oversized_and_duplicate_evidence_context` | FR-8, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
+| BT-111 | `tests/test_llm_gateway.py::test_structured_generation_caches_by_user_input_and_prompt_version` | NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
+| BT-112 | `tests/test_llm_gateway.py::test_structured_cache_expiry_forces_provider_call` | NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
+| BT-113 | `tests/test_llm_gateway.py::test_structured_cache_clear_removes_only_the_requested_scope` | NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
 | BT-114 | `tests/test_llm_gateway.py::test_compliance_generation_does_not_use_structured_response_cache` | FR-8, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
-| BT-115 | `tests/test_llm_gateway.py::test_generation_queue_records_waiting_position` | FR-5, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
-| BT-116 | `tests/test_llm_gateway.py::test_gateway_call_metadata_is_persisted_without_prompt_content` | FR-5, NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
+| BT-115 | `tests/test_llm_gateway.py::test_generation_queue_records_waiting_position` | NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
+| BT-116 | `tests/test_llm_gateway.py::test_gateway_call_metadata_is_persisted_without_prompt_content` | NFR-2, NFR-8, NFR-11, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
 | BT-117 | `tests/test_market_research.py::test_firecrawl_search_sends_bounded_web_search_and_parses_evidence` | FR-23, NFR-8, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
 | BT-118 | `tests/test_market_research.py::test_firecrawl_rejects_malformed_search_response` | FR-23, NFR-8, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
 | BT-119 | `tests/test_market_research.py::test_firecrawl_provider_failure_is_sanitized` | FR-23, NFR-8, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
@@ -125,7 +127,7 @@ Every collected pytest test function is listed below. BT-01..BT-12 identify the 
 | BT-122 | `tests/test_market_research.py::test_market_research_rejects_unknown_citation_and_keeps_evidence_log` | FR-23, NFR-8, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
 | BT-123 | `tests/test_market_research.py::test_market_research_failure_preserves_search_evidence_and_hides_provider_error` | FR-23, NFR-8, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
 | BT-124 | `tests/test_market_research.py::test_market_research_is_founder_only_and_startup_owned` | FR-23, NFR-8, NFR-19 | 1 | PASS (full backend suite, 2026-11-22) |
-| BT-125 | `tests/test_migrations.py::test_migrations_build_user_schema_from_empty_database` | NFR-22 | 5 | PASS (full backend suite, 2026-11-22) |
+| BT-125 | `tests/test_migrations.py::test_migrations_build_user_schema_from_empty_database` | FR-25, NFR-22 | 5 | PASS (full backend suite, 2026-11-29) |
 | BT-12 | `tests/test_migrations.py::test_migrations_upgrade_head_then_downgrade_base_on_empty_sqlite` | NFR-22 | 5 | PASS (full backend suite, 2026-11-22) |
 | BT-126 | `tests/test_migrations.py::test_match_request_migration_backfills_existing_acceptance_flags` | NFR-22 | 5 | PASS (full backend suite, 2026-11-22) |
 | BT-127 | `tests/test_portfolio_verification.py::test_portfolio_fetch_uses_configured_provider_and_caps_extracted_content` | FR-12, FR-15, NFR-15 | 2 | PASS (full backend suite, 2026-11-22) |
@@ -156,3 +158,23 @@ Every collected pytest test function is listed below. BT-01..BT-12 identify the 
 | BT-05 | `tests/test_verification.py::test_complete_consistent_profile_auto_verifies_without_linkedin_and_incomplete_stays_pending` | FR-12, FR-14, FR-15, FR-16, FR-19, FR-20, NFR-15 | 2 | PASS (full backend suite, 2026-11-22) |
 | BT-152 | `tests/test_verification.py::test_report_and_block_preserve_rejected_and_appeal_pending_states` | FR-12, FR-14, FR-15, FR-16, FR-19, FR-20, NFR-15 | 2 | PASS (full backend suite, 2026-11-22) |
 | BT-07 | `tests/test_verification.py::test_block_moves_verified_profile_to_review_and_locks_rescore` | FR-12, FR-14, FR-15, FR-16, FR-19, FR-20, NFR-15 | 2 | PASS (full backend suite, 2026-11-22) |
+
+| BT-153 | `tests/test_dashboard_match_reads.py::test_mentor_requests_separate_pending_and_active_and_guard_contact` | FR-7, FR-10, NFR-6 | 1 | PASS (full backend suite, 2026-11-29) |
+| BT-154 | `tests/test_dashboard_match_reads.py::test_investor_founders_exclude_unverified_and_unready_startups` | FR-7, FR-10, NFR-6 | 1 | PASS (full backend suite, 2026-11-29) |
+| BT-155 | `tests/test_dashboard_match_reads.py::test_talent_matches_include_open_roles_only_and_hide_contact` | FR-7, FR-13, NFR-6 | 1 | PASS (full backend suite, 2026-11-29) |
+| BT-156 | `tests/test_dashboard_match_reads.py::test_matching_me_rejects_admin_and_returns_only_callers_own_record` | FR-7, NFR-6 | 1 | PASS (full backend suite, 2026-11-29) |
+| BT-157 | `tests/test_batch1_admin_accounts.py::test_admin_appeals_filter_and_final_decision_are_admin_only` | FR-21, FR-26, NFR-11 | 1 | PASS (full backend suite, 2026-11-29) |
+| BT-158 | `tests/test_batch1_admin_accounts.py::test_account_profile_and_password_update_invalidate_existing_token` | FR-22, FR-23, NFR-4, NFR-5 | 1 | PASS (full backend suite, 2026-11-29) |
+| BT-159 | `tests/test_seed_demo.py::test_demo_seed_is_repeatable_and_has_dashboard_states` | FR-7, FR-10, FR-24, FR-25 | 1 | PASS (full backend suite, 2026-11-29) |
+| BT-160 | `tests/test_seed_demo.py::test_demo_seed_refuses_short_password_without_creating_users` | FR-22, NFR-4, NFR-5 | 1 | PASS (full backend suite, 2026-11-29) |
+
+| BT-162 | `tests/test_contact_guides.py::test_contact_message_is_stored_before_optional_notification` | FR-22, NFR-9 | 1 | PASS (full backend suite, 2026-11-29) |
+| BT-163 | `tests/test_contact_guides.py::test_contact_notification_failure_keeps_message_and_logs_no_submission_data` | FR-22, NFR-9 | 1 | PASS (full backend suite, 2026-11-29) |
+| BT-164 | `tests/test_contact_guides.py::test_contact_notification_sends_to_configured_admin` | FR-22, NFR-9 | 1 | PASS (full backend suite, 2026-11-29) |
+| BT-165 | `tests/test_contact_guides.py::test_smtp_sender_uses_tls_auth_and_plain_text_message` | FR-22, NFR-9 | 1 | PASS (full backend suite, 2026-11-29) |
+| BT-166 | `tests/test_contact_guides.py::test_contact_rejects_invalid_email_and_blank_message` | FR-22, NFR-9 | 1 | PASS (full backend suite, 2026-11-29) |
+| BT-167 | `tests/test_contact_guides.py::test_contact_rate_limit_returns_429` | FR-22, NFR-19 | 1 | PASS (full backend suite, 2026-11-29) |
+| BT-168 | `tests/test_contact_guides.py::test_guides_require_authentication_and_filter_for_user_role` | FR-18, NFR-4 | 1 | PASS (full backend suite, 2026-11-29) |
+| BT-169 | `tests/test_background_tasks.py::test_contact_message_purge_uses_ninety_day_retention` | FR-22, NFR-9 | 5 | PASS (full backend suite, 2026-11-29) |
+| BT-170 | `tests/test_seed_demo.py::test_seed_cli_fails_when_password_is_missing` | FR-22, NFR-4, NFR-5 | 1 | PASS (full backend suite, 2026-11-29) |
+| BT-171 | `tests/test_config.py::test_optional_smtp_settings_allow_blanks_and_validate_enabled_configuration` | FR-22, NFR-9 | 1 | PASS (full backend suite, 2026-11-29) |

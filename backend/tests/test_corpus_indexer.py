@@ -1,6 +1,8 @@
 import hashlib
+import re
 from pathlib import Path
 
+from rag.compliance.chunking import CitationChunk
 from rag.compliance.documents import ExtractedPage
 from rag.compliance.ingestion import CorpusDocument
 from rag.compliance.scoping import apply_corpus_scope
@@ -9,12 +11,70 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.models import Base, ComplianceChunk, ComplianceDocument
-from app.services.corpus_indexer import index_corpus
+from app.services.corpus_indexer import (
+    _IndexingSentenceTransformerEncoder,
+    index_corpus,
+)
 
 
 class FakeEncoder:
     def encode(self, texts):
         return tuple((1.0, 0.0) for _ in texts)
+
+
+def test_e5_indexer_reserves_tokens_for_passage_prefix() -> None:
+    class FakeTokenizer:
+        def __call__(
+            self,
+            text: str,
+            *,
+            add_special_tokens=True,
+            truncation=False,
+            return_offsets_mapping=False,
+        ) -> dict[str, object]:
+            matches = list(re.finditer(r"\S+", text))
+            token_ids = list(range(len(matches)))
+            if add_special_tokens:
+                token_ids = [-1, *token_ids, -1]
+            result = {"input_ids": token_ids}
+            if return_offsets_mapping:
+                result["offset_mapping"] = [match.span() for match in matches]
+            return result
+
+    class FakeModel:
+        tokenizer = FakeTokenizer()
+        max_seq_length = 512
+
+        def encode(self, texts: list[str], **kwargs: object) -> list[list[float]]:
+            return [[1.0, 0.0] for _ in texts]
+
+    chunk = CitationChunk(
+        chunk_id="sample:1:0",
+        document_file="sample.txt",
+        document_title="Sample",
+        issuing_body="Test",
+        document_type="guide",
+        source_url="https://example.test/source",
+        effective_date=None,
+        consolidation_date=None,
+        retrieved_at=None,
+        source_sha256="0" * 64,
+        page_number=1,
+        section=None,
+        heading_path=("Sample",),
+        token_count=510,
+        text=" ".join(["token"] * 510),
+    )
+    encoder = _IndexingSentenceTransformerEncoder(
+        "intfloat/multilingual-e5-base", model=FakeModel()
+    )
+
+    prepared_chunks = encoder.prepare_chunks((chunk,))
+    assert len(prepared_chunks) > 1
+    assert all(
+        not prepared.text.startswith("passage: ") for prepared in prepared_chunks
+    )
+    encoder.encode_passages([prepared.text for prepared in prepared_chunks])
 
 
 def _corpus_document(file_name: str) -> CorpusDocument:
