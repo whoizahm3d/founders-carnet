@@ -14,6 +14,59 @@ DATA_DIR = (
     / "startup_outcome_classifier"
 )
 
+# Columns that must not appear in model features because they either
+# encode the outcome directly or are identifiers.
+_STARTUP_EXCLUDED_COLUMNS: frozenset[str] = frozenset(
+    {
+        "status",
+        "funding_total_usd",
+        "funding_rounds",
+        "last_funding_at",
+        "closed_at",
+        "exit_date",
+        "name",
+        "permalink",
+    }
+)
+
+# Only these status values receive a binary label.
+# "operating" rows are dropped entirely.
+_POSITIVE_STATUSES: frozenset[str] = frozenset({"acquired", "ipo"})
+_NEGATIVE_STATUS: str = "closed"
+
+
+def load_startup_data(csv_path: str | Path) -> tuple[pd.DataFrame, pd.Series]:
+    """Load a raw startup CSV and return (features, labels).
+
+    Population: rows whose status is 'closed', 'acquired', or 'ipo'.
+    Label: 1 for acquired/ipo, 0 for closed.
+    Features: all columns except those in _STARTUP_EXCLUDED_COLUMNS
+    that are present in the file, plus any that do not exist are simply
+    skipped.
+
+    Returns
+    -------
+    features : pd.DataFrame with post-outcome and identifier columns removed.
+    labels   : pd.Series of int (0 or 1) aligned with features.
+    """
+    df = pd.read_csv(csv_path)
+
+    # Drop operating rows; keep only closed/acquired/ipo.
+    keep_statuses = _POSITIVE_STATUSES | {_NEGATIVE_STATUS}
+    df = df[df["status"].isin(keep_statuses)].copy()
+
+    labels = df["status"].map(
+        lambda s: 1 if s in _POSITIVE_STATUSES else 0
+    ).astype(int)
+
+    # Remove excluded columns that are present.
+    drop_cols = [c for c in df.columns if c in _STARTUP_EXCLUDED_COLUMNS]
+    features = df.drop(columns=drop_cols)
+
+    features = features.reset_index(drop=True)
+    labels = labels.reset_index(drop=True)
+    return features, labels
+
 
 def load_data():
 
@@ -43,7 +96,7 @@ def load_data():
         "X_test": X_test,
         "y_train": y_train,
         "y_val": y_val,
-        "y_test": y_test
+        "y_test": y_test,
     }
 
 
