@@ -4,11 +4,11 @@
 
 **Context:** PR 62 failed Ruff on 22 findings and CodeQL flagged SHA-256 hashing of OAuth state as password hashing. OAuth state is generated with `secrets.token_urlsafe(32)`, so it has high entropy and is not a user password. However, a plain digest would still let a database-only attacker test candidate state values.
 
-**Decision:** Store and look up OAuth state using a purpose-tagged HMAC-SHA256 keyed by the existing `JWT_SECRET` or `SECRET_KEY`. Keep password reset token hashing unchanged because its tokens are also generated from 32 random bytes and CodeQL did not flag that path. Replace the three Ruff findings that need manual fixes, and let Ruff 0.17.1 fix the reported import ordering and unused imports.
+**Decision:** Store and look up OAuth state using a purpose-tagged HMAC-SHA256 keyed by the existing `JWT_SECRET` or `SECRET_KEY`. Keep password reset token hashing unchanged because its tokens are also generated from 32 random bytes and CodeQL did not flag that path. Mark the OAuth digest as a reviewed CodeQL false positive because the nonce has 256 bits of randomness and is not a password. Replace the three Ruff findings that need manual fixes, and let Ruff 0.17.1 fix the reported import ordering and unused imports.
 
 **Why:** The keyed digest prevents an attacker with only a database dump from testing OAuth state guesses. The token remains single-use and expires after ten minutes. Using the existing secret avoids adding dependencies or environment variables. State records created before a secret rotation expire naturally and cannot be consumed after the rotation.
 
-**Follow-ups:** Re-run CodeQL on PR 62 to verify that the alert is cleared. No API response shape changes.
+**Follow-ups:** Re-run CodeQL on PR 62 to verify the suppression is recognized. No API response shape changes.
 
 ## 2026-11-29: Batch 2 auth, migration chain, and manual verification
 

@@ -36,6 +36,8 @@ def oauth_state_digest(raw_state: str) -> str:
     """Store OAuth state as a keyed digest, not as a reusable bearer value."""
     key = get_settings().secret_key.encode("utf-8")
     message = b"founders-carnet:oauth-state:v1:" + raw_state.encode("utf-8")
+    # codeql[py/weak-sensitive-data-hashing]
+    # OAuth state is a 256-bit random nonce, not a human-chosen password.
     return hmac.new(key, message, hashlib.sha256).hexdigest()
 
 

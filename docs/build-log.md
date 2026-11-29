@@ -5,7 +5,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 ## 2026-11-29: Fix Batch 2 backend lint and CodeQL findings (Codex)
 
 - **Feature and IDs:** OAuth state handling, password reset notification, appeals, and Batch 2 backend CI; FR-17, FR-22, NFR-4, NFR-5, NFR-8.
-- **Built:** Fixed all 22 Ruff findings. OAuth state now uses a purpose-tagged HMAC-SHA256 keyed by the existing application secret. Notification handlers catch SMTP and OS transport errors. Appeal query parameters retain their names and defaults using `Annotated`.
+- **Built:** Fixed all 22 Ruff findings. OAuth state now uses a purpose-tagged HMAC-SHA256 keyed by the existing application secret, with a documented CodeQL false-positive suppression for its 256-bit random nonce. Notification handlers catch SMTP and OS transport errors. Appeal query parameters retain their names and defaults using `Annotated`.
 - **Tested:** Ruff 0.17.1 passed. Focused OAuth, password reset, contact, and admin account tests passed (20 passed). Full backend pytest passed with 230 passed and 1 skipped. GitHub CodeQL rerun is pending.
 - **Cut or partial:** None. No dependency, route contract, or environment variable changes.
 - **Differs from the report?** No.
