@@ -2,6 +2,21 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-11-29: Wire admin/dashboard to real backend API (Step 4 of mentor, investor, admin slice)
+
+- **Feature and IDs:** Admin dashboard replaced fixture-driven page with live API data, FR-16, FR-21, FR-23, FR-26, NFR-6.
+- **Built:**
+  - `frontend/src/app/(dashboard)/admin/dashboard/page.tsx`: Full rewrite. Removes all `INITIAL_ADMIN_DASHBOARD_DATA` fixture imports. Loads `GET /api/v1/admin/startups/verification-queue`, `GET /api/v1/admin/verification/review-queue`, and `GET /api/v1/admin/verification/decisions` with `Promise.allSettled`. Auth gating: `const { isLoading: authLoading } = useAuth()`. Derived loading; no synchronous `setState` in effect bodies. Operational summary counts derived only from lengths of real queue responses. Startup verification queue: cards with note, status, reason textarea, and approve/reject actions calling `POST /api/v1/admin/startups/{id}/decision` with optimistic queue removal. Profile verification review queue: cards with score, band, signals, reason textarea, inspect dialog, and approve/reject actions calling `POST /api/v1/admin/verification/{id}/decision`. Reject requires a reason client-side; disabled while in flight; readable 409, 429, 502, 503 error messages. View switcher to Appeals adjudication renders `EmptyState` "Not available yet"; Platform statistics renders `EmptyState` "Not available yet" (no fake data).
+  - `frontend/src/types/admin.ts`: TypeScript definitions matching backend Pydantic schemas (`StartupVerificationDecisionWrite`, `AdminVerificationSignalRead`, `AdminAppealRead`, `AdminVerificationQueueItem`, `AdminVerificationDecisionWrite`, `VerificationDecisionRead`).
+  - `frontend/src/lib/api.ts`: Exported `formatValidationMessage`.
+  - `frontend/tests/ft-admin-dashboard.spec.ts`: Updated to wait on `page.locator('h1').first()` instead of fixture text, stubs all admin endpoints, and asserts language model simulation notice and mutual privacy disclosure.
+  - `frontend/tests/ft-admin-dashboard-live.spec.ts`: 5 new integration tests (lists both queues, approve triggers POST with expected payload, reject without reason is blocked client-side with no request, 409 shows readable message, one queue returning 502 leaves the other visible).
+- **Deleted:** `frontend/src/fixtures/admin-dashboard.ts`.
+- **Cut / deferred:** No backend routes exist for appeals list or platform statistics; headings preserved with `EmptyState` "Not available yet" per specification.
+- **Differs from report?** No.
+
+---
+
 ## 2026-11-29: Wire mentor/dashboard and investor/dashboard to real backend API (Step 3 of mentor/investor slice)
 
 - **Feature and IDs:** Mentor and investor dashboards replaced fixture-driven pages with live API data, FR-6, FR-23, NFR-6.
