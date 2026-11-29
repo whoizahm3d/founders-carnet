@@ -5,11 +5,11 @@
   border-radius: var(--radius-lg);
   border: 1px solid var(--color-border);
   padding: var(--space-6);
-  transition: box-shadow var(--transition-base);
+  transition: box-shadow var(--motion-base);
 }
 
 .cardHoverable:hover {
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-card-hover);
 }
 
 /* Size variants */

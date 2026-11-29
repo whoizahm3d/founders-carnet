@@ -11,7 +11,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Input, Textarea, Select, Button, Spinner, ConsentBox, ProfileVerificationCard } from '@/components/ui';
+import { Input, Textarea, Select, Button, Spinner, ConsentBox, ProfileVerificationCard, DossierStrip } from '@/components/ui';
 import { AlertCircleIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -21,7 +21,7 @@ import type {
   TalentAvailability,
 } from '@/types/talent';
 import type { ProfileVerificationRead } from '@/types/verification';
-import styles from '../../founder/profile/FounderProfile.module.css';
+import styles from './MentorProfile.module.css';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -241,6 +241,15 @@ export default function MentorProfilePage() {
 
   return (
     <div className={styles.container}>
+      <DossierStrip
+        label="Mentor Workspace"
+        context={location ? `${location} hub` : undefined}
+        initials={
+          ecosystemProfile?.location
+            ? ecosystemProfile.location.slice(0, 2).toUpperCase()
+            : 'MT'
+        }
+      />
       <PageHeader
         title="Mentor profile"
         subtitle="Manage your advisory domain expertise, sector preferences, and availability for founders."

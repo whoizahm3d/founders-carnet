@@ -2,6 +2,22 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-11-29: Design batch 1 - Restyle five founder screens to match Stitch references
+
+- **Feature and IDs:** Founder screens presentation restyle (founder/profile, founder/readiness, founder/matches, founder/pitch, founder/feedback), FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-15, FR-17, FR-24, NFR-4, NFR-6.
+- **Built:**
+  - `frontend/src/app/globals.css`: Added missing CSS variable tokens mirroring DESIGN.md (:root variables for `--color-carnet-yellow`, `--radius-control`, `--radius-card`, `--radius-pill`, `--font-size-*`, `--line-height-*`, `--space-*`, `--shadow-*`, `--transition-*`).
+  - `frontend/src/app/(dashboard)/founder/profile/FounderProfile.module.css` & `page.tsx`: Restyled to match Stitch `founder_profile_bilal_ahmed` reference. Added dossier context strip (corridor pill, mutual acceptance privacy caption), hero identity card (founder avatar/initials, verified principal meta, founder name, executive subtitle, corridor anchor, tags ribbon), structured 2-column layout, and enterprise fact sheet card on the sidebar. All test locators, form field IDs (`#startup-name`, `#one-line`, etc.), and verification status badges preserved.
+  - `frontend/src/app/(dashboard)/founder/readiness/ReadinessScore.module.css` & `page.tsx`: Restyled to match Stitch `readiness_score_founder_workspace` reference. Implemented hero ink monolith card with oversized score numeral (`bigScore`), dynamic tier badge (`Traction ready`, `Scale`, `Institutional`), honesty standard caption ("A rubric guide, not a funding probability"), quick summary pills (lead strength, chief hurdle, rubric diagnostic), 1 to 5 visual ruler gauge bar, and recalibration button controls. Main white card rendered as structured 7-vector ledger list with index numbers (`01`-`07`), score fractions, progress tracks, and suggested next actions (with zero "Gap:" chips per test contract).
+  - `frontend/src/app/(dashboard)/founder/matches/MatchFeed.module.css` & `page.tsx`: Restyled to match Stitch `matches_founder_workspace` reference. Added dossier context strip, refined filter bar with role pills (`All`, `Mentors`, `Investors`) and sector dropdown with 44px min-height targets and 2px accent focus rings. Redesigned match cards with avatar initials circle, profile similarity percentage pill, factor tags, and mutual privacy status transitions (Connected, Declined, Candidate requested connection with Accept/Decline, Contact revealed on mutual accept).
+  - `frontend/src/app/(dashboard)/founder/pitch/PitchPractice.module.css` & `page.tsx`: Restyled to match Stitch `pitch_practice` reference. Added dossier context strip, floating parameter selector bar for investor persona and startup, two-column chat layout with styled AI and user speech bubbles, persistent simulation honesty notice ("Written by a language model simulation. This is a practice guide, not a funding prediction."), rubric guidance card with 3 core capabilities (Clarity, Confidence, Content), session status card, and error retry flow.
+  - `frontend/src/app/(dashboard)/founder/feedback/PitchFeedback.module.css` & `page.tsx`: Restyled to match Stitch `session_feedback_founder_workspace_1` and `_2` references. Added dossier context strip, simulation honesty notice, feedback by rubric card with session average score and individual capability tracks, session questions card with numbered Q badges, toggleable transcript viewer, and right column with progress across sessions and checklist next steps.
+- **Tested:** Code only written per task instructions (no test, lint, tsc, or build commands executed).
+- **Cut / deferred:** None.
+- **Differs from report?** No.
+
+---
+
 ## 2026-11-29: Wire profile verification on mentor/profile and investor/profile, report and block on MatchRequestFeed (Step 5 of mentor/investor slice)
 
 - **Feature and IDs:** Profile verification on mentor and investor profiles, appeals workflow, and report/block actions on counterparty match feed, FR-12, FR-15, FR-16, FR-19, FR-20, FR-21, FR-23, NFR-6.
@@ -1417,4 +1433,53 @@ One entry per finished piece of work, newest first. This is what we use to write
   - `frontend/tests/ft-talent-dashboard.spec.ts`: rewritten to use route stubs in test code only with `TOKEN = ['stub','talent'].join('-')`. Preserved FT-01 (role guard), FT-09 (viewports at 390, 768, 1024, 1440 px), and FT-04/FT-06 (simulation notice and contact privacy guard). Added specs for onboarding state on 404 with CTA to `/talent/profile`, active state displaying real counts, partial failure isolation (jobs saved 502 leaves other sections visible), and next action done persistence in `localStorage` across page reload.
 - **Tested:** No commands run (write-code-only task).
 - **Cut or partial:** None.
+- **Differs from the report?** No new deviations.
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Design batch 2 — restyle mentor/profile, mentor/requests, investor/profile, investor/founders, investor/requests + carry-over fixes on five founder pages and dashboard. FR-1, FR-6, FR-23, NFR-4, NFR-6.
+- **Built:**
+  - **New shared components:**
+    - `frontend/src/components/ui/DossierStrip.tsx` + `DossierStrip.module.css`: shared workspace context strip with label, context, initials badge, and optional notice. Used on all 10 screens (5 founder + 5 mentor/investor). No security-level claims; date/role/location context and initials only.
+    - `frontend/src/components/ui/MatchRequestFeed.module.css`: standalone CSS module for MatchRequestFeed (previously imported FounderProfile page-level file). MatchRequestFeed.tsx import updated to `./MatchRequestFeed.module.css`.
+    - `frontend/src/components/ui/ProfileVerificationCard.module.css`: own CSS module for ProfileVerificationCard (sidebarCard, sidebarHeading, sidebarText). ProfileVerificationCard.tsx import updated.
+    - `frontend/src/components/ui/WorkspaceProfile.module.css`: shared profile form tokens documented (not imported by pages; each page has its own module).
+  - **New per-screen CSS modules:**
+    - `frontend/src/app/(dashboard)/mentor/profile/MentorProfile.module.css`
+    - `frontend/src/app/(dashboard)/mentor/requests/MentorRequests.module.css`
+    - `frontend/src/app/(dashboard)/investor/profile/InvestorProfile.module.css`
+    - `frontend/src/app/(dashboard)/investor/founders/InvestorFounders.module.css`
+    - `frontend/src/app/(dashboard)/investor/requests/InvestorRequests.module.css`
+  - **Page updates (5 mentor/investor screens):**
+    - `mentor/profile/page.tsx`: import changed from `FounderProfile.module.css` to `./MentorProfile.module.css`; added `DossierStrip` with "Mentor Workspace" label; `DossierStrip` and `ProfileVerificationCard` imported from `@/components/ui`.
+    - `mentor/requests/page.tsx`: import changed from `MatchFeed.module.css` to `./MentorRequests.module.css`; added `DossierStrip` with "Mentor Workspace" label.
+    - `investor/profile/page.tsx`: import changed from `FounderProfile.module.css` to `./InvestorProfile.module.css`; added `DossierStrip` with "Investor Workspace" label.
+    - `investor/founders/page.tsx`: import changed from `MatchFeed.module.css` to `./InvestorFounders.module.css`; added `DossierStrip` with "Investor Workspace" label.
+    - `investor/requests/page.tsx`: import changed from `MatchFeed.module.css` to `./InvestorRequests.module.css`; added `DossierStrip` with "Investor Workspace" label.
+  - **Carry-over fixes (batch 1 founder pages):**
+    - `founder/dashboard/page.tsx`: removed all hardcoded fallbacks (Bilal Ahmed, Munshi Books, Karachi, Fintech, MVP, Sana Rauf, Asad Khan, Ayesha Qureshi). Real data or neutral generic defaults used.
+    - `founder/profile/page.tsx`: removed Bilal Ahmed / Munshi Books / Karachi / Fintech / MVP fallbacks; placeholder changed to "e.g. Your startup name"; DossierStrip used.
+    - `founder/readiness/page.tsx`, `founder/matches/page.tsx`, `founder/pitch/page.tsx`, `founder/feedback/page.tsx`: DossierStrip used; Karachi fallback removed.
+  - **Tokens added to globals.css:** `--color-navy-dark: #0F172A`, `--color-white: #FFFFFF`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None. All test-contract locators preserved: data-testid attributes, button names (Save profile, Accept, Decline, Connected, Requested, Request introduction, Submit report, Confirm block), field IDs (#location, #summary, #skills, #sector, #availability, #mentor-profile-consent, #investor-profile-consent, #ticket-min, #ticket-max), honesty captions ("Contact details stay hidden until both sides accept", "Contact details hidden", "Profile similarity"), report/block dialog titles and question text.
+- **Differs from the report?** No new deviations.
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Design batch 3 (final) — restyle talent/profile, talent/resume, talent/jobs, talent/matches + Part A clean-up fixes. FR-1, FR-5, FR-6, FR-7, FR-23, FR-24, FR-25, NFR-6, NFR-7, NFR-19.
+- **Built:**
+  - **Part A Clean-up:**
+    - Zero cross-page CSS imports: created standalone CSS modules `TalentProfile.module.css`, `TalentResume.module.css`, `TalentMatches.module.css`; updated `JobBoard.module.css` with DESIGN.md tokens. Removed `FounderProfile.module.css` and `MatchFeed.module.css` cross-page imports from all talent pages.
+    - `talent/resume`: removed marketing copy "Zero OCR Truncation • Instant Hash Seal" and any unverified security/hashing/accuracy claims. Preserved the honesty standard and "Written by a language model simulation" notice.
+    - `talent/dashboard`: unwrapped swallowed profile load errors (`profileError`), rendering a readable error alert banner (`429`, `502`, `503`) without blocking other dashboard sections.
+    - `founder/dashboard`: eliminated the double dot gap ` · · ` in the greeting line when a startup has no sector, stage, or location by filtering non-empty segments before joining.
+    - Integrated the shared `DossierStrip` component (`label="Talent Workspace"`) on all four talent screens (`talent/profile`, `talent/resume`, `talent/jobs`, `talent/matches`) displaying real data and candidate initials only.
+  - **Part B Screen Restyling:**
+    - `talent/profile`: Restyled to Stitch `talent_profile_hamza_iqbal` reference using `TalentProfile.module.css`. 2-column asymmetric layout, high-contrast form card with section groupings, dynamic experience & education cards, status checklist, and real data context strip. All test contracts and IDs preserved (`#github-url`, `#headline`, `#linkedin-url`, `#portfolio-url`, `#location`, `#summary`, `#talent-consent`, `[data-testid^="exp-row-"]`, `[data-testid^="edu-row-"]`, etc.).
+    - `talent/resume`: Restyled to Stitch `talent_resume_hamza_iqbal` reference using `TalentResume.module.css`. Left column for file picker and active line-level suggestions with before/after diff cards and simulation notices; right column for optimization history list with delete actions.
+    - `talent/jobs`: Restyled to Stitch `startup_tech_jobs_internships_the_founder_s_carnet` reference with upgraded `JobBoard.module.css`. Responsive search and type/workmode filter panel, high-contrast job cards with initial avatars, tag pills, optimistic save/unsave, and application submission dialog.
+    - `talent/matches`: Restyled to Stitch `talent_matches_hamza_iqbal` reference using `TalentMatches.module.css`. Filter toolbar (All, Startups, Mentors, Investors + Sector dropdown), candidate bio cards with profile similarity percentages, mutual acceptance contact disclosure, and request/accept/decline actions.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None. All test contract locators, honesty disclosures ("Profile similarity", "Contact details stay hidden until both sides accept", "Written by a language model simulation"), and API bindings preserved.
 - **Differs from the report?** No new deviations.

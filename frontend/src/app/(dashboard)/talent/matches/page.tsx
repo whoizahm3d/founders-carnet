@@ -14,12 +14,12 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Spinner } from '@/components/ui';
+import { Button, Spinner, DossierStrip } from '@/components/ui';
 import { AlertCircleIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type { MatchRead } from '@/types/founder';
-import styles from '../../founder/matches/MatchFeed.module.css';
+import styles from './TalentMatches.module.css';
 
 function getCounterpartyDisplayName(match: MatchRead): string {
   if (match.startup_name) {
@@ -64,7 +64,7 @@ function formatApiError(err: unknown, fallback: string): string {
 }
 
 export default function TalentMatchesPage() {
-  const { isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
 
   const [matches, setMatches] = useState<MatchRead[] | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -222,8 +222,22 @@ export default function TalentMatchesPage() {
     );
   }
 
+  const userInitials = user?.fullName
+    ? user.fullName
+        .split(' ')
+        .map((n: string) => n[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase()
+    : 'TC';
+
   return (
     <div className={styles.container}>
+      <DossierStrip
+        label="Talent Workspace"
+        context="Curated startup matches"
+        initials={userInitials}
+      />
       <PageHeader
         title="Matches"
         subtitle="Ecosystem introductions based on verified profile alignment and thesis fit."

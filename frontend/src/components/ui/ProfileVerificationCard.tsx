@@ -21,7 +21,7 @@ import type {
   ProfileVerificationWrite,
   VerificationAppealWrite,
 } from '@/types/verification';
-import styles from '@/app/(dashboard)/founder/profile/FounderProfile.module.css';
+import styles from './ProfileVerificationCard.module.css';
 
 export interface ProfileVerificationCardProps {
   title: string;

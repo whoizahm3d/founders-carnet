@@ -12,7 +12,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Input, Textarea, Select, Button, Spinner, ConsentBox, ProfileVerificationCard } from '@/components/ui';
+import { Input, Textarea, Select, Button, Spinner, ConsentBox, ProfileVerificationCard, DossierStrip } from '@/components/ui';
 import { AlertCircleIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -22,7 +22,7 @@ import type {
   TalentAvailability,
 } from '@/types/talent';
 import type { ProfileVerificationRead } from '@/types/verification';
-import styles from '../../founder/profile/FounderProfile.module.css';
+import styles from './InvestorProfile.module.css';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -277,6 +277,15 @@ export default function InvestorProfilePage() {
 
   return (
     <div className={styles.container}>
+      <DossierStrip
+        label="Investor Workspace"
+        context={location ? `${location} hub` : undefined}
+        initials={
+          ecosystemProfile?.location
+            ? ecosystemProfile.location.slice(0, 2).toUpperCase()
+            : 'IV'
+        }
+      />
       <PageHeader
         title="Investor profile"
         subtitle="Define your investment thesis, stage preferences, ticket sizes, and accreditation status."

@@ -14,22 +14,25 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 | `/privacy` | `src/app/(public)/privacy/page.tsx` |
 | `/terms` | `src/app/(public)/terms/page.tsx` |
 | `/founder/dashboard` | `src/app/(dashboard)/founder/dashboard/page.tsx` |
-| `/founder/profile` | `src/app/(dashboard)/founder/profile/page.tsx` |
-| `/founder/readiness` | `src/app/(dashboard)/founder/readiness/page.tsx` |
-| `/founder/pitch` | `src/app/(dashboard)/founder/pitch/page.tsx` |
-| `/founder/feedback` | `src/app/(dashboard)/founder/feedback/page.tsx` |
-| `/founder/matches` | `src/app/(dashboard)/founder/matches/page.tsx` |
-| `/talent/dashboard` | `src/app/(dashboard)/talent/dashboard/page.tsx` |
-| `/talent/profile` | `src/app/(dashboard)/talent/profile/page.tsx` — wired; GETs `/talent/me/profile` + `/matching/me/profile` with `Promise.allSettled`; PUTs matching first, talent second |
-| `/talent/*` | `src/app/(dashboard)/talent/` (dashboard, profile, resume, jobs, matches wired — talent slice complete) |
+| `/founder/profile` | `src/app/(dashboard)/founder/profile/page.tsx` — restyled to Stitch `founder_profile_bilal_ahmed` reference; hero identity deck, 2-column layout, verification status checklist, enterprise summary card; retains all form field locators |
+| `/founder/readiness` | `src/app/(dashboard)/founder/readiness/page.tsx` — restyled to Stitch `readiness_score_founder_workspace` reference; hero ink monolith card with oversized score numeral and 1-5 ruler gauge, 7-vector ledger list, zero gap chips |
+| `/founder/pitch` | `src/app/(dashboard)/founder/pitch/page.tsx` — restyled to Stitch `pitch_practice` reference; dossier context strip, persona selector bar, 2-column chat layout with styled bubbles, rubric guidance and session status cards |
+| `/founder/feedback` | `src/app/(dashboard)/founder/feedback/page.tsx` — restyled to Stitch `session_feedback_founder_workspace_1`/`_2` references; dossier context strip, simulation notice, rubric scores with progress bars, question list, transcript toggle, session history |
+| `/founder/matches` | `src/app/(dashboard)/founder/matches/page.tsx` — restyled to Stitch `matches_founder_workspace` reference; dossier context strip, filter bar with role pills and sector dropdown, match cards with similarity score pills and contact disclosure protection |
+| `/talent/dashboard` | `src/app/(dashboard)/talent/dashboard/page.tsx` — wired; unswallowed `profileError` alert with 429/502/503 readable messages |
+| `/talent/profile` | `src/app/(dashboard)/talent/profile/page.tsx` — restyled to Stitch `talent_profile_hamza_iqbal` reference; `TalentProfile.module.css`, DossierStrip, 2-column layout, dynamic experience & education rows, all field locators preserved |
+| `/talent/resume` | `src/app/(dashboard)/talent/resume/page.tsx` — restyled to Stitch `talent_resume_hamza_iqbal` reference; `TalentResume.module.css`, DossierStrip, PDF uploader, line-level suggestion diff cards, simulation notice, marketing claims removed |
+| `/talent/jobs` | `src/app/(dashboard)/talent/jobs/page.tsx` — restyled to Stitch `startup_tech_jobs_internships_the_founder_s_carnet` reference; upgraded `JobBoard.module.css`, DossierStrip, search & filter controls, optimistic save/unsave, application dialog |
+| `/talent/matches` | `src/app/(dashboard)/talent/matches/page.tsx` — restyled to Stitch `talent_matches_hamza_iqbal` reference; `TalentMatches.module.css`, DossierStrip, role/sector filter bar, profile similarity scores, contact privacy guard |
+| `/talent/*` | `src/app/(dashboard)/talent/` (dashboard, profile, resume, jobs, matches wired and restyled — talent slice complete) |
 | `/mentor/dashboard` | `src/app/(dashboard)/mentor/dashboard/page.tsx` |
-| `/mentor/profile` | `src/app/(dashboard)/mentor/profile/page.tsx` — wired; `GET`/`PUT /api/v1/matching/me/profile`; replaced `PlaceholderPage` |
-| `/mentor/requests` | `src/app/(dashboard)/mentor/requests/page.tsx` — wired; `GET /api/v1/matching/me`; replaced `PlaceholderPage` |
-| `/mentor/*` | `src/app/(dashboard)/mentor/` (profile + requests wired; sessions, startups, feedback are placeholder) |
+| `/mentor/profile` | `src/app/(dashboard)/mentor/profile/page.tsx` — restyled to Stitch `mentor_profile_asad_khan` reference; `MentorProfile.module.css`, DossierStrip, 2-column layout, SECP verification card, stage checkboxes, all field locators preserved |
+| `/mentor/requests` | `src/app/(dashboard)/mentor/requests/page.tsx` — restyled to Stitch `mentor_requests_asad_khan` reference; `MentorRequests.module.css`, DossierStrip, shared `MatchRequestFeed` with report/block and privacy notice |
+| `/mentor/*` | `src/app/(dashboard)/mentor/` (profile + requests restyled & wired; sessions, startups, feedback are placeholder) |
 | `/investor/dashboard` | `src/app/(dashboard)/investor/dashboard/page.tsx` |
-| `/investor/profile` | `src/app/(dashboard)/investor/profile/page.tsx` — wired; `GET`/`PUT /api/v1/matching/me/profile`; replaced `PlaceholderPage`; adds ticket_min/max PKR |
-| `/investor/requests` | `src/app/(dashboard)/investor/requests/page.tsx` — wired; `GET /api/v1/matching/me`; replaced `PlaceholderPage` |
-| `/investor/founders` | `src/app/(dashboard)/investor/founders/page.tsx` — wired; `GET /api/v1/matching/me` filtered to startup entries; replaced `PlaceholderPage` |
+| `/investor/profile` | `src/app/(dashboard)/investor/profile/page.tsx` — restyled to Stitch `investor_profile_sana_rauf_1` reference; `InvestorProfile.module.css`, DossierStrip, PKR ticket sizes, accreditation card, all field locators preserved |
+| `/investor/requests` | `src/app/(dashboard)/investor/requests/page.tsx` — restyled to Stitch `investor_requests_sana_rauf` reference; `InvestorRequests.module.css`, DossierStrip, shared `MatchRequestFeed` |
+| `/investor/founders` | `src/app/(dashboard)/investor/founders/page.tsx` — restyled to Stitch `founders_the_founder_s_carnet` reference; `InvestorFounders.module.css`, DossierStrip, sector/stage dropdowns with test-contract IDs, similarity score pills |
 | `/investor/*` | `src/app/(dashboard)/investor/` (profile + requests + founders wired; pipeline is placeholder) |
 | `/admin/*` | `src/app/(dashboard)/admin/` (dashboard, users, analytics) |
 
@@ -52,6 +55,9 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 - **Tabs** `Tabs.tsx`: props: `items` (`{id, label, count}[]`) `activeId` `onChange`
 - **Spinner** `Spinner.tsx`: variants: `default` `white`; sizes: `small` `medium` `large`
 - **ConsentBox** `ConsentBox.tsx`: props: `checked` `onChange` `label` `error` `disabled`
+- **DossierStrip** `DossierStrip.tsx`: props: `label` `context` `noticeLabel` `noticeText` `initials` `className`; shared context strip for workspace headers
+- **MatchRequestFeed** `MatchRequestFeed.tsx`: props: `variant` `matches` `fetchError` `actionError` `successMessage` `actionLoadingId` `onRequest` `onAccept` `onDecline` `onBlock`; shared requests feed with report/block modals and contact protection notices
+- **ProfileVerificationCard** `ProfileVerificationCard.tsx`: props: `title` `verification` `verificationError` `onVerificationChange` `className`; SECP and accreditation verification card with status badges and appeal flow
 - **Logo** `Logo.tsx`: props: `size` `inverted` `showWordmark` `href`
 - **Icons** `icons/index.tsx`: ArrowRight, ArrowLeft, ArrowUpRight, Check, Close, ChevronDown, ChevronUp, ChevronRight, Clock, User, LogOut, Menu, Search, Filter, AlertCircle, Info, Lock, Eye, EyeOff, LinkedIn, Google, GitHub, Document
 
@@ -339,6 +345,19 @@ Backdrop: `backdrop-blur-glass`
 
 ## Decisions
 
+- **Design Batch 3 (Talent Screens & Clean-up)**:
+  - Eliminated all remaining cross-page CSS module imports in `src/app`: created isolated `TalentProfile.module.css`, `TalentResume.module.css`, `TalentMatches.module.css`, and upgraded `JobBoard.module.css` with DESIGN.md tokens.
+  - Applied shared `DossierStrip` across all 4 talent screens with label "Talent Workspace" and real candidate initials/context.
+  - Cleaned up ungrounded marketing claims ("Zero OCR Truncation • Instant Hash Seal") from `talent/resume` while preserving honest simulation notices and contact privacy guarantees.
+  - Exposed unswallowed `profileError` in `talent/dashboard` with readable 429/502/503 alert presentation.
+  - Cleaned up intro headline formatting in `founder/dashboard` to avoid double dots when location/stage/sector are omitted.
+- **Design Batch 2 (Mentor & Investor Screens)**:
+  - Extracted shared `DossierStrip` (`src/components/ui/DossierStrip.tsx`) applied across all 10 workspace screens (founder, mentor, investor). Security clearances/level badges removed; shows location context and initials badge only.
+  - Eliminated hardcoded founder fallbacks ('Bilal Ahmed', 'Munshi Books', 'Karachi', 'Fintech', 'MVP') in `founder/dashboard` and `founder/profile`.
+  - Extracted standalone CSS module `MatchRequestFeed.module.css` for `MatchRequestFeed`, eliminating cross-page CSS module imports.
+  - Extracted standalone CSS module `ProfileVerificationCard.module.css` for `ProfileVerificationCard`.
+  - Created isolated CSS modules for mentor and investor pages: `MentorProfile.module.css`, `MentorRequests.module.css`, `InvestorProfile.module.css`, `InvestorFounders.module.css`, `InvestorRequests.module.css`.
+  - Added CSS variables `--color-navy-dark` (`#0F172A`) and `--color-white` (`#FFFFFF`) to `globals.css`.
 - **Real backend authentication**: login and registration connect directly to FastAPI backend (`/api/v1/auth/login`, `/api/v1/auth/register/{role}`, `/api/v1/auth/logout`, `/api/v1/users/me`). Mock mode completely removed
 - **Session storage and Remember me**: Remember me checked stores token in `localStorage`; unchecked stores token in `sessionStorage`. Session validated on initial load against `/users/me`
 - **Registration Full name**: required input field added to Register form, sending `full_name` directly to backend schema
