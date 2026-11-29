@@ -168,7 +168,7 @@ test.describe('Talent matches feed page', () => {
     await expect(requestBtn).toBeVisible();
 
     await requestBtn.click();
-    expect(requestCaptured).toBe(true);
+    await expect.poll(() => requestCaptured).toBe(true);
 
     // Button updates to Requested (disabled)
     await expect(card.getByRole('button', { name: /^requested$/i })).toBeVisible();
@@ -218,7 +218,7 @@ test.describe('Talent matches feed page', () => {
     await expect(acceptBtn).toBeVisible();
 
     await acceptBtn.click();
-    expect(acceptCaptured).toBe(true);
+    await expect.poll(() => acceptCaptured).toBe(true);
 
     // Mutual acceptance: Connected button and revealed email
     await expect(card.getByRole('button', { name: /^connected$/i })).toBeVisible();
@@ -263,7 +263,7 @@ test.describe('Talent matches feed page', () => {
     await expect(declineBtn).toBeVisible();
 
     await declineBtn.click();
-    expect(declineCaptured).toBe(true);
+    await expect.poll(() => declineCaptured).toBe(true);
 
     // Updates to Declined button and hidden contact note
     await expect(card.getByRole('button', { name: /^declined$/i })).toBeVisible();

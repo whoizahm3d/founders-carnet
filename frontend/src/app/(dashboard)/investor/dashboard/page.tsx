@@ -2,85 +2,291 @@
 
 /**
  * Investor Dashboard (/investor/dashboard)
- * Rebuilt from design reference: investor_dashboard_sana_rauf
- * Conforms to DESIGN.md v3.9.2 and project rules:
- * - Sentence case headings and labels
- * - No em or en dashes (hyphens or commas only)
+ * Wires live data from:
+ * - GET /api/v1/matching/me/profile  (404 → onboarding state; ticket_min/max rendered in PKR)
+ * - GET /api/v1/matching/me          (matches, pending intros, connected count)
+ *
+ * Conforms to DESIGN.md v3.9.2:
+ * - Promise.allSettled: one failing section never blanks the others
+ * - Auth gating: const { isLoading: authLoading } = useAuth()
+ * - Derived loading: no synchronous setState in effect bodies
  * - Profile similarity label shown once per card (no funding probability claims)
- * - Language model simulation attribution notice without AI badges
+ * - Language model simulation attribution without AI badges
  * - Mutual consent contact privacy: contact details hidden until both sides accept
  * - Pakistani context: Karachi, Lahore, Islamabad, PKR
- * - Fictional startup names only (Munshi Books, Chenab Pay, Mehran Works, Indus Logistics, Ravi Health, Korangi Tech, Bolan Commerce)
+ * FR-6, FR-23, NFR-6
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
-import {
-  INITIAL_INVESTOR_DASHBOARD_DATA,
-  InvestorIntroductionRequest,
-  InvestorFounderMatch,
-} from '@/fixtures/investor-dashboard';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { Dialog } from '@/components/ui/Dialog';
+import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
-import {
-  ArrowRightIcon,
-  LockIcon,
-  CheckIcon,
-} from '@/components/ui/icons';
+import { AlertCircleIcon, ArrowRightIcon, LockIcon, CheckIcon } from '@/components/ui/icons';
+import { api, ApiError } from '@/lib/api';
+import { authStorage } from '@/lib/auth';
+import type { EcosystemProfileRead } from '@/types/talent';
+import type { MatchRead } from '@/types/founder';
+
+// ---------------------------------------------------------------------------
+// Next-action persistence helpers (keyed per user, same pattern as talent/mentor)
+// ---------------------------------------------------------------------------
+function getStoredDoneIds(userId: number | string): Set<string> {
+  try {
+    if (typeof window === 'undefined') return new Set();
+    const raw = window.localStorage.getItem(`fc_investor_done_actions_${userId}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return new Set(parsed);
+    }
+  } catch {
+    // ignore localStorage errors
+  }
+  return new Set();
+}
+
+function saveStoredDoneIds(userId: number | string, ids: Set<string>): void {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(
+      `fc_investor_done_actions_${userId}`,
+      JSON.stringify(Array.from(ids))
+    );
+  } catch {
+    // ignore localStorage errors
+  }
+}
+
+function formatApiError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) {
+    if (err.status === 429) return 'Too many requests. Please wait a moment before trying again.';
+    if (err.status === 502) return 'Service unavailable. Please try again later.';
+    if (err.status === 503) return 'Service temporarily offline. Please try again later.';
+    return err.detail || fallback;
+  }
+  return err instanceof Error ? err.message : fallback;
+}
+
+function formatPkr(value: number | null | undefined): string {
+  if (value == null) return '';
+  return `PKR ${value.toLocaleString('en-PK')}`;
+}
 
 export default function InvestorDashboardPage() {
-  const { user } = useAuth();
-  const [data] = useState(INITIAL_INVESTOR_DASHBOARD_DATA);
+  const { user, isLoading: authLoading } = useAuth();
 
-  // View state switcher: active dashboard vs first-time onboarding
+  const [ecosystemProfile, setEcosystemProfile] = useState<EcosystemProfileRead | null>(null);
+  const [matches, setMatches] = useState<MatchRead[] | null>(null);
+
+  const [matchesError, setMatchesError] = useState('');
+  const [generalError, setGeneralError] = useState('');
+
+  const [doneActionIds, setDoneActionIds] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<'active' | 'onboarding'>('active');
+  const [initialLoaded, setInitialLoaded] = useState(false);
 
-  // Inbound requests interaction state
-  const [requestDecisions, setRequestDecisions] = useState<
-    Record<string, 'accepted' | 'declined'>
-  >({});
-  const [introRequestedMatches, setIntroRequestedMatches] = useState<
-    Record<string, boolean>
-  >({});
+  const token = authStorage.getToken();
+  const isLoading = authLoading || (Boolean(token) && !initialLoaded && !generalError);
 
-  const [selectedRequest, setSelectedRequest] =
-    useState<InvestorIntroductionRequest | null>(null);
-  const [selectedMatch, setSelectedMatch] =
-    useState<InvestorFounderMatch | null>(null);
+  // ---------------------------------------------------------------------------
+  // Load data concurrently on mount
+  // ---------------------------------------------------------------------------
+  useEffect(() => {
+    if (authLoading) return;
 
-  const displayName = user?.fullName || data.profile.fullName;
-  const firstName = displayName.split(' ')[0] || 'Sana';
+    let cancelled = false;
+    const currentToken = authStorage.getToken();
 
-  const pendingRequestsCount = data.incomingRequests.filter(
-    (req) => !requestDecisions[req.id]
-  ).length;
+    async function loadDashboardData() {
+      const activeUserId = user?.id || 'guest';
+      const storedDone = getStoredDoneIds(activeUserId);
+      if (!cancelled) setDoneActionIds(storedDone);
 
-  const handleAcceptRequest = (id: string) => {
-    setRequestDecisions((prev) => ({ ...prev, [id]: 'accepted' }));
-    if (selectedRequest?.id === id) {
-      setSelectedRequest(null);
+      const [profileRes, matchesRes] = await Promise.allSettled([
+        api.get<EcosystemProfileRead>('/matching/me/profile', { token: currentToken }),
+        api.get<MatchRead[]>('/matching/me', { token: currentToken }),
+      ]);
+
+      if (cancelled) return;
+
+      // Profile — 404 means not created yet
+      let ep: EcosystemProfileRead | null = null;
+      if (profileRes.status === 'fulfilled') {
+        ep = profileRes.value;
+        setEcosystemProfile(ep);
+      } else if (!(profileRes.reason instanceof ApiError && profileRes.reason.status === 404)) {
+        setGeneralError(formatApiError(profileRes.reason, 'Failed to load profile.'));
+      }
+
+      // Onboarding if no profile
+      if (!ep) {
+        setViewMode('onboarding');
+      } else {
+        setViewMode('active');
+      }
+
+      // Matches
+      if (matchesRes.status === 'fulfilled') {
+        setMatches(matchesRes.value || []);
+      } else {
+        setMatchesError(formatApiError(matchesRes.reason, 'Failed to load matches.'));
+      }
+
+      setInitialLoaded(true);
     }
-  };
 
-  const handleDeclineRequest = (id: string) => {
-    setRequestDecisions((prev) => ({ ...prev, [id]: 'declined' }));
-    if (selectedRequest?.id === id) {
-      setSelectedRequest(null);
+    loadDashboardData().catch((err) => {
+      if (!cancelled) {
+        setGeneralError(err instanceof Error ? err.message : 'Dashboard initialization failed.');
+        setInitialLoaded(true);
+      }
+    });
+
+    return () => { cancelled = true; };
+  }, [authLoading, user?.id]);
+
+  // ---------------------------------------------------------------------------
+  // Derived counts (from real match data)
+  // ---------------------------------------------------------------------------
+  const pendingIntroCount = useMemo(
+    () =>
+      (matches || []).filter(
+        (m) => m.request_status === 'pending' && m.founder_accepted && !m.candidate_accepted
+      ).length,
+    [matches]
+  );
+
+  const connectedCount = useMemo(
+    () => (matches || []).filter((m) => m.mutual_acceptance).length,
+    [matches]
+  );
+
+  const totalMatchesCount = useMemo(() => (matches || []).length, [matches]);
+
+  // Latest 3 (all statuses)
+  const latestMatches = useMemo(() => (matches || []).slice(0, 3), [matches]);
+
+  // Founder-only matches for the founders section
+  const founderMatches = useMemo(
+    () =>
+      (matches || []).filter(
+        (m) => Boolean(m.startup_name) || m.candidate_role === 'founder'
+      ),
+    [matches]
+  );
+
+  // ---------------------------------------------------------------------------
+  // Profile completeness
+  // ---------------------------------------------------------------------------
+  const completeness = useMemo(() => {
+    if (!ecosystemProfile) return 0;
+    let score = 20; // base: account + consent
+    if (ecosystemProfile.sector) score += 15;
+    if (ecosystemProfile.skills && ecosystemProfile.skills.length > 0) score += 15;
+    if (ecosystemProfile.stages && ecosystemProfile.stages.length > 0) score += 15;
+    if (ecosystemProfile.summary) score += 15;
+    if (ecosystemProfile.location) score += 10;
+    if (ecosystemProfile.ticket_min != null || ecosystemProfile.ticket_max != null) score += 10;
+    return Math.min(100, score);
+  }, [ecosystemProfile]);
+
+  // ---------------------------------------------------------------------------
+  // PKR ticket range display
+  // ---------------------------------------------------------------------------
+  const ticketRangeLabel = useMemo(() => {
+    const { ticket_min, ticket_max } = ecosystemProfile || {};
+    if (ticket_min != null && ticket_max != null) {
+      return `${formatPkr(ticket_min)} – ${formatPkr(ticket_max)}`;
     }
+    if (ticket_min != null) return `From ${formatPkr(ticket_min)}`;
+    if (ticket_max != null) return `Up to ${formatPkr(ticket_max)}`;
+    return 'Not set';
+  }, [ecosystemProfile]);
+
+  // ---------------------------------------------------------------------------
+  // Client-side Next Actions
+  // ---------------------------------------------------------------------------
+  const nextActions = useMemo(() => {
+    const hasProfile = Boolean(ecosystemProfile);
+    const hasTicket =
+      ecosystemProfile?.ticket_min != null || ecosystemProfile?.ticket_max != null;
+
+    return [
+      {
+        id: 'act-profile',
+        index: '01',
+        title: 'Complete your investor profile',
+        description:
+          'Set your sector thesis, preferred startup stages, ticket range, and location.',
+        actionLabel: 'Edit profile',
+        href: '/investor/profile',
+        completed: doneActionIds.has('act-profile') || (hasProfile && completeness >= 80),
+      },
+      {
+        id: 'act-ticket',
+        index: '02',
+        title: 'Set your ticket range in PKR',
+        description:
+          'Adding your minimum and maximum ticket size improves matching accuracy.',
+        actionLabel: 'Add ticket range',
+        href: '/investor/profile',
+        completed: doneActionIds.has('act-ticket') || hasTicket,
+      },
+      {
+        id: 'act-founders',
+        index: '03',
+        title: 'Browse matched founders',
+        description: `You have ${founderMatches.length} startup ${founderMatches.length === 1 ? 'match' : 'matches'} aligned with your thesis. Request introductions from the founders page.`,
+        actionLabel: 'View founders',
+        href: '/investor/founders',
+        completed: doneActionIds.has('act-founders') || connectedCount > 0,
+      },
+      {
+        id: 'act-connect',
+        index: '04',
+        title: 'Make your first introduction',
+        description:
+          'Request an introduction to unlock mutual contact details once the founder accepts.',
+        actionLabel: 'View founders',
+        href: '/investor/founders',
+        completed: doneActionIds.has('act-connect') || connectedCount > 0,
+      },
+    ];
+  }, [ecosystemProfile, completeness, founderMatches.length, connectedCount, doneActionIds]);
+
+  // ---------------------------------------------------------------------------
+  // Mark next action done (persisted)
+  // ---------------------------------------------------------------------------
+  const handleToggleDone = (id: string, checked: boolean) => {
+    setDoneActionIds((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id);
+      else next.delete(id);
+      saveStoredDoneIds(user?.id || 'guest', next);
+      return next;
+    });
   };
 
-  const handleRequestIntroduction = (id: string) => {
-    setIntroRequestedMatches((prev) => ({ ...prev, [id]: true }));
-  };
+  if (isLoading) {
+    return (
+      <div className="w-full flex items-center justify-center py-20">
+        <Spinner size="large" />
+      </div>
+    );
+  }
+
+  const firstName = (user?.fullName || 'Investor').split(' ')[0];
+  const sectorLabel = ecosystemProfile?.sector || '';
+  const locationLabel = ecosystemProfile?.location || 'Pakistan';
+  const stageLabels = ecosystemProfile?.stages || [];
 
   return (
     <div className="flex flex-col w-full max-w-[1200px] mx-auto space-y-8 pb-12 antialiased">
-      {/* 1. Sub-Header Bar: View Mode Switcher */}
-      <div className="flex justify-end pt-2">
-        {/* View Mode Switcher */}
+
+      {/* Sub-header: view switcher */}
+      <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
         <div
           role="group"
           aria-label="Dashboard view mode"
@@ -89,61 +295,59 @@ export default function InvestorDashboardPage() {
           <button
             type="button"
             onClick={() => setViewMode('active')}
-            className={`px-3.5 py-1.5 rounded-pill text-xs font-mono uppercase tracking-[0.05em] transition-all duration-200 min-h-[36px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-accent ${viewMode === 'active'
-                ? 'bg-ink text-white font-semibold shadow-sm'
-                : 'text-text-secondary hover:text-ink'
-              }`}
+            className={`px-3.5 py-1.5 rounded-pill text-xs font-mono uppercase tracking-[0.05em] transition-all duration-200 min-h-[36px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-accent ${viewMode === 'active' ? 'bg-ink text-white font-semibold shadow-sm' : 'text-text-secondary hover:text-ink'}`}
           >
             Active dashboard
           </button>
           <button
             type="button"
             onClick={() => setViewMode('onboarding')}
-            className={`px-3.5 py-1.5 rounded-pill text-xs font-mono uppercase tracking-[0.05em] transition-all duration-200 min-h-[36px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-accent ${viewMode === 'onboarding'
-                ? 'bg-ink text-white font-semibold shadow-sm'
-                : 'text-text-secondary hover:text-ink'
-              }`}
+            className={`px-3.5 py-1.5 rounded-pill text-xs font-mono uppercase tracking-[0.05em] transition-all duration-200 min-h-[36px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-accent ${viewMode === 'onboarding' ? 'bg-ink text-white font-semibold shadow-sm' : 'text-text-secondary hover:text-ink'}`}
           >
             First-time onboarding
           </button>
         </div>
       </div>
 
-      {/* 2. Hero Greeting Section */}
-      <section
-        aria-labelledby="investor-welcome-heading"
-        className="flex flex-col gap-4 text-white"
-      >
+      {/* Hero greeting */}
+      <section aria-labelledby="investor-welcome-heading" className="flex flex-col gap-4 text-white">
         <div className="flex flex-col gap-2 max-w-3xl">
           <h1
             id="investor-welcome-heading"
             className="text-4xl sm:text-5xl font-bold tracking-tight text-white leading-tight font-sans"
           >
             Welcome back,{' '}
-            <span className="font-serif italic font-normal text-carnet-yellow">
-              {firstName}
-            </span>
+            <span className="font-serif italic font-normal text-carnet-yellow">{firstName}</span>
           </h1>
           <p className="font-sans text-base sm:text-lg text-white/90 leading-relaxed">
-            <strong className="font-semibold text-white">
-              {data.profile.roleTitle}
-            </strong>{' '}
-            · {data.profile.location} · Review introduction requests from
-            founders and explore startups aligned with your investment thesis.
+            {sectorLabel && <strong className="font-semibold text-white">{sectorLabel}</strong>}
+            {sectorLabel && ' · '}
+            {locationLabel} · Review introduction requests from founders and explore startups aligned with your investment thesis.
           </p>
         </div>
       </section>
 
+      {generalError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
+        >
+          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span>{generalError}</span>
+        </div>
+      )}
+
       {/* VIEW A: ACTIVE DASHBOARD */}
       {viewMode === 'active' && (
         <div className="flex flex-col space-y-8 w-full transition-opacity duration-300">
-          {/* 3. Dark Summary Card (Monolith / Ink Card) */}
+
+          {/* Operational summary ink card */}
           <section
-            aria-label="Operational overview"
+            aria-labelledby="investor-operational-summary-heading"
             className="relative w-full rounded-card bg-ink text-canvas p-6 sm:p-8 lg:p-10 shadow-card overflow-hidden border border-ink-border"
           >
             <div className="relative z-10 flex flex-col lg:flex-row justify-between gap-8">
-              {/* Left Column: Operational Summary & Plain Counts */}
+              {/* Left: counts */}
               <div className="flex-1 space-y-6">
                 <div>
                   <div className="flex items-center gap-2 mb-2">
@@ -152,53 +356,63 @@ export default function InvestorDashboardPage() {
                       Investor activity
                     </span>
                   </div>
-                  <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight font-sans">
+                  <h2
+                    id="investor-operational-summary-heading"
+                    className="text-2xl sm:text-3xl font-bold text-white tracking-tight font-sans"
+                  >
                     Operational summary
                   </h2>
                 </div>
 
                 <div className="h-px w-full bg-ink-border" />
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2">
-                  <div className="space-y-1">
-                    <div className="text-3xl sm:text-4xl font-bold text-white font-mono tracking-tight">
-                      {pendingRequestsCount}
-                    </div>
-                    <div className="text-sm font-semibold text-white/90">
-                      Inbound requests
-                    </div>
-                    <p className="text-xs text-text-muted">
-                      Pending introduction review
-                    </p>
+                {matchesError ? (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-control bg-status-error-wash/10 border border-status-error/20 px-4 py-3 text-sm text-status-error"
+                  >
+                    <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                    <span>{matchesError}</span>
                   </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2">
+                    <div className="space-y-1">
+                      <div
+                        className="text-3xl sm:text-4xl font-bold text-white font-mono tracking-tight"
+                        data-testid="pending-intro-count"
+                      >
+                        {pendingIntroCount}
+                      </div>
+                      <div className="text-sm font-semibold text-white/90">Inbound requests</div>
+                      <p className="text-xs text-text-muted">Pending introduction review</p>
+                    </div>
 
-                  <div className="space-y-1">
-                    <div className="text-3xl sm:text-4xl font-bold text-white font-mono tracking-tight">
-                      {data.activeIntroductions.length}
+                    <div className="space-y-1">
+                      <div
+                        className="text-3xl sm:text-4xl font-bold text-white font-mono tracking-tight"
+                        data-testid="connected-count"
+                      >
+                        {connectedCount}
+                      </div>
+                      <div className="text-sm font-semibold text-white/90">Active introductions</div>
+                      <p className="text-xs text-text-muted">Mutual contact reveals</p>
                     </div>
-                    <div className="text-sm font-semibold text-white/90">
-                      Active introductions
-                    </div>
-                    <p className="text-xs text-text-muted">
-                      Accepted founder dialogues
-                    </p>
-                  </div>
 
-                  <div className="space-y-1">
-                    <div className="text-3xl sm:text-4xl font-bold text-white font-mono tracking-tight">
-                      {data.founderMatches.length}
+                    <div className="space-y-1">
+                      <div
+                        className="text-3xl sm:text-4xl font-bold text-white font-mono tracking-tight"
+                        data-testid="matches-count"
+                      >
+                        {totalMatchesCount}
+                      </div>
+                      <div className="text-sm font-semibold text-white/90">Recommended founders</div>
+                      <p className="text-xs text-text-muted">Suggested by profile similarity</p>
                     </div>
-                    <div className="text-sm font-semibold text-white/90">
-                      Recommended founders
-                    </div>
-                    <p className="text-xs text-text-muted">
-                      Matched by profile similarity
-                    </p>
                   </div>
-                </div>
+                )}
               </div>
 
-              {/* Right Column: Investment Thesis & Focus Sub-panel */}
+              {/* Right: investment thesis panel */}
               <div className="lg:w-80 bg-ink-raised rounded-2xl p-5 border border-ink-border flex flex-col justify-between gap-4">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -208,41 +422,43 @@ export default function InvestorDashboardPage() {
                     <span className="w-1.5 h-1.5 rounded-full bg-accent" />
                   </div>
 
-                  <div className="space-y-2">
-                    <div>
-                      <span className="text-[11px] font-mono uppercase tracking-[0.05em] text-text-muted block mb-1">
-                        Sectors
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {data.profile.thesis.sectors.map((sec) => (
-                          <span
-                            key={sec}
-                            className="px-2.5 py-0.5 rounded-pill bg-ink-border/80 text-white/90 font-mono text-xs tracking-tight"
-                          >
-                            {sec}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <span className="text-[11px] font-mono uppercase tracking-[0.05em] text-text-muted block mb-1">
-                        Stage & Ticket
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {data.profile.thesis.stages.map((stg) => (
-                          <span
-                            key={stg}
-                            className="px-2.5 py-0.5 rounded-pill bg-ink-border/80 text-white/90 font-mono text-xs tracking-tight"
-                          >
-                            {stg}
-                          </span>
-                        ))}
-                        <span className="px-2.5 py-0.5 rounded-pill bg-ink-border/80 text-carnet-yellow font-mono text-xs tracking-tight">
-                          {data.profile.thesis.ticketRange}
+                  {sectorLabel && (
+                    <div className="space-y-1">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-white/50">Sector</span>
+                      <div>
+                        <span className="px-2.5 py-1 rounded-pill bg-ink-border/80 text-white/90 font-mono text-xs tracking-tight">
+                          {sectorLabel}
                         </span>
                       </div>
                     </div>
+                  )}
+
+                  {stageLabels.length > 0 && (
+                    <div className="space-y-1">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-white/50">Stages</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {stageLabels.map((s) => (
+                          <span
+                            key={s}
+                            className="px-2.5 py-1 rounded-pill bg-ink-border/80 text-white/90 font-mono text-xs tracking-tight"
+                          >
+                            {s}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-1">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-white/50">
+                      Ticket range
+                    </span>
+                    <p
+                      className="text-sm font-semibold text-white/90"
+                      data-testid="ticket-range"
+                    >
+                      {ticketRangeLabel}
+                    </p>
                   </div>
                 </div>
 
@@ -259,307 +475,278 @@ export default function InvestorDashboardPage() {
             </div>
           </section>
 
-          {/* 4. Two-Column Main Content Layout */}
+          {/* Two-column layout */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* LEFT COLUMN: Recommended Founders (Wide: 7 cols) */}
+            {/* LEFT: Latest matches */}
             <section
-              aria-labelledby="recommended-founders-heading"
+              aria-labelledby="investor-latest-matches-heading"
               className="lg:col-span-7 bg-card rounded-card border border-row-line p-6 sm:p-8 shadow-sm space-y-6"
             >
               <div className="space-y-2 border-b border-row-line pb-4">
                 <div className="flex items-center justify-between">
                   <h2
-                    id="recommended-founders-heading"
+                    id="investor-latest-matches-heading"
                     className="text-xl sm:text-2xl font-bold tracking-tight text-ink font-sans"
                   >
                     Recommended{' '}
-                    <span className="font-serif italic font-normal text-accent">
-                      founders
-                    </span>
+                    <span className="font-serif italic font-normal text-accent">founders</span>
                   </h2>
-                  <Badge variant="accent">
-                    {data.founderMatches.length} matches
-                  </Badge>
+                  <Badge variant="accent">{totalMatchesCount} matches</Badge>
                 </div>
                 <p className="text-xs text-text-secondary leading-relaxed">
-                  Profile similarity, not a funding probability. Contact
-                  details stay hidden until both sides accept.
+                  Profile similarity, not a funding probability. Contact details stay hidden until
+                  both sides accept.
                 </p>
               </div>
 
-              {data.founderMatches.length === 0 ? (
+              {matchesError ? (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
+                >
+                  <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                  <span>{matchesError}</span>
+                </div>
+              ) : latestMatches.length === 0 ? (
                 <EmptyState
-                  title="No founder matches yet"
-                  description="When new Pakistani founders align with your investment thesis, they will appear here."
+                  title="No matches yet"
+                  description="When Pakistani founders match your investment thesis, they will appear here."
                 />
               ) : (
                 <div className="space-y-4">
-                  {data.founderMatches.map((match) => {
-                    const isRequested = introRequestedMatches[match.id];
+                  {latestMatches.map((m, idx) => {
+                    const isMutual = m.mutual_acceptance;
+                    const displayName = m.startup_name || 'Startup';
+                    const pct = Math.min(
+                      100,
+                      Math.max(0, Math.round(m.score > 1 ? m.score : m.score * 100))
+                    );
                     return (
                       <article
-                        key={match.id}
-                        className="p-5 rounded-2xl border border-hairline hover:border-accent/40 hover:shadow-card-hover transition-all bg-card space-y-4"
+                        key={m.id}
+                        className="p-5 rounded-2xl border border-hairline hover:border-accent/40 hover:shadow-card-hover transition-all bg-card space-y-3"
                       >
                         <div className="flex items-start justify-between gap-4">
                           <div className="space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-mono text-xs uppercase tracking-[0.05em] text-text-muted font-bold">
-                                {match.index}.
+                                {String(idx + 1).padStart(2, '0')}.
                               </span>
-                              <h3 className="font-bold text-ink text-base">
-                                {match.founderName}
-                              </h3>
-                              <span className="text-xs text-text-secondary">
-                                · {match.startupName}
-                              </span>
+                              <h3 className="font-bold text-ink text-base">{displayName}</h3>
+                              {m.sector && (
+                                <span className="text-xs text-text-secondary">· {m.sector}</span>
+                              )}
                             </div>
-                            <p className="text-xs text-text-muted">
-                              {match.sector} · {match.stage} · {match.city}
-                            </p>
+                            {m.location && (
+                              <p className="text-xs text-text-muted">{m.location}</p>
+                            )}
                           </div>
-
-                          {/* Similarity Score Badge & Single Caption per Card */}
                           <div className="flex flex-col items-end gap-1 shrink-0">
-                            <Badge variant="accent" className="font-bold">
-                              {match.similarityScore}%
-                            </Badge>
+                            <Badge variant="accent" className="font-bold">{pct}%</Badge>
                             <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-text-muted font-medium">
                               Profile similarity
                             </span>
                           </div>
                         </div>
 
-                        {/* Simulation Note & Context */}
-                        <div className="bg-fill/60 rounded-xl p-3 space-y-1.5 border border-hairline-subtle">
-                          <p className="text-xs text-text-secondary leading-relaxed">
-                            {match.simulationContext}
-                          </p>
-                          <p className="font-mono text-[10px] uppercase tracking-[0.05em] text-text-muted">
-                            Written by a language model simulation
-                          </p>
-                        </div>
-
-                        {/* Tags & Action Buttons */}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                          <div className="flex flex-wrap gap-1.5">
-                            {match.tags.map((tag) => (
-                              <span
-                                key={tag}
-                                className="px-2 py-0.5 rounded-pill bg-fill text-text-secondary font-mono text-[11px]"
-                              >
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-
-                          <div className="flex items-center gap-2 self-end sm:self-auto">
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => setSelectedMatch(match)}
-                              className="text-xs min-h-[44px] sm:min-h-[36px]"
-                            >
-                              View founder carnet
-                            </Button>
-                            {isRequested ? (
-                              <Badge variant="success">
-                                Introduction requested
-                              </Badge>
-                            ) : (
-                              <Button
-                                variant="primary"
-                                size="sm"
-                                onClick={() =>
-                                  handleRequestIntroduction(match.id)
-                                }
-                                className="text-xs min-h-[44px] sm:min-h-[36px]"
-                              >
-                                Request introduction
-                              </Button>
-                            )}
-                          </div>
+                        <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+                          {isMutual ? (
+                            <div className="flex items-center gap-1.5 text-xs text-status-success font-semibold">
+                              <CheckIcon className="w-4 h-4" />
+                              <span>{m.contact_email || 'Contact details shared'}</span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1.5 text-xs text-text-secondary">
+                              <LockIcon className="w-3.5 h-3.5" />
+                              <span>Contact details stay hidden until both sides accept.</span>
+                            </div>
+                          )}
+                          <Badge
+                            variant={
+                              m.request_status === 'accepted'
+                                ? 'success'
+                                : m.request_status === 'declined'
+                                ? 'default'
+                                : m.request_status === 'pending'
+                                ? 'warning'
+                                : 'accent'
+                            }
+                          >
+                            {m.request_status}
+                          </Badge>
                         </div>
                       </article>
                     );
                   })}
+
+                  <div className="pt-2 flex gap-4 justify-center flex-wrap">
+                    <Link
+                      href="/investor/founders"
+                      className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.05em] text-accent hover:text-ink transition-colors focus:outline-none focus-visible:underline"
+                    >
+                      <span>Browse all founders</span>
+                      <ArrowRightIcon className="w-3.5 h-3.5" />
+                    </Link>
+                    <Link
+                      href="/investor/requests"
+                      className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.05em] text-accent hover:text-ink transition-colors focus:outline-none focus-visible:underline"
+                    >
+                      <span>View all requests</span>
+                      <ArrowRightIcon className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
                 </div>
               )}
             </section>
 
-            {/* RIGHT COLUMN: Pending Requests & Active Introductions (Narrow: 5 cols) */}
+            {/* RIGHT: Pending intros + completeness */}
             <div className="lg:col-span-5 space-y-6">
-              {/* Card 1: Inbound Introduction Requests */}
+              {/* Pending intros card */}
               <section
-                aria-labelledby="pending-requests-heading"
+                aria-labelledby="investor-pending-heading"
                 className="bg-card rounded-card border border-row-line p-6 shadow-sm space-y-5"
               >
                 <div className="flex items-center justify-between border-b border-row-line pb-4">
                   <div>
                     <h2
-                      id="pending-requests-heading"
+                      id="investor-pending-heading"
                       className="text-xl font-bold tracking-tight text-ink font-sans"
                     >
                       Pending{' '}
-                      <span className="font-serif italic font-normal text-accent">
-                        requests
-                      </span>
+                      <span className="font-serif italic font-normal text-accent">requests</span>
                     </h2>
                     <p className="text-xs text-text-secondary mt-0.5">
                       Contact details stay hidden until both sides accept.
                     </p>
                   </div>
-                  <Badge variant="accent">{pendingRequestsCount}</Badge>
+                  <Badge variant="accent">{pendingIntroCount}</Badge>
                 </div>
 
-                {data.incomingRequests.length === 0 ? (
+                {matchesError ? (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
+                  >
+                    <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                    <span>{matchesError}</span>
+                  </div>
+                ) : pendingIntroCount === 0 ? (
                   <EmptyState
-                    title="No incoming requests"
-                    description="You have no pending founder introduction requests."
+                    title="No pending requests"
+                    description="When founders send introduction requests, they appear here."
                   />
                 ) : (
-                  <div className="space-y-4">
-                    {data.incomingRequests.map((request) => {
-                      const decision = requestDecisions[request.id];
-                      return (
-                        <article
-                          key={request.id}
-                          className="p-4 rounded-xl border border-hairline bg-card space-y-3 hover:border-ink transition-colors"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <h3 className="font-bold text-ink text-sm">
-                                {request.startupName}
-                              </h3>
-                              <p className="text-[11px] text-text-muted">
-                                {request.sectorAndStage} · {request.city} ·{' '}
-                                {request.founderName}
-                              </p>
-                            </div>
-                            <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-text-muted shrink-0">
-                              {request.requestedAt}
-                            </span>
-                          </div>
-
-                          <p className="text-xs text-text-secondary line-clamp-2 leading-relaxed">
-                            {request.requestNote}
-                          </p>
-
-                          {decision ? (
-                            <div className="flex items-center justify-between pt-1">
-                              <Badge
-                                variant={
-                                  decision === 'accepted' ? 'success' : 'default'
-                                }
-                              >
-                                {decision === 'accepted'
-                                  ? 'Request accepted'
-                                  : 'Request declined'}
-                              </Badge>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setSelectedRequest(request)}
-                                className="text-xs min-h-[44px] sm:min-h-[36px]"
-                              >
-                                View details
-                              </Button>
-                            </div>
-                          ) : (
-                            <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  variant="primary"
-                                  size="sm"
-                                  onClick={() =>
-                                    handleAcceptRequest(request.id)
-                                  }
-                                  className="text-xs min-h-[44px] sm:min-h-[36px]"
-                                >
-                                  Accept request
-                                </Button>
-                                <Button
-                                  variant="secondary"
-                                  size="sm"
-                                  onClick={() =>
-                                    handleDeclineRequest(request.id)
-                                  }
-                                  className="text-xs min-h-[44px] sm:min-h-[36px]"
-                                >
-                                  Decline
-                                </Button>
-                              </div>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setSelectedRequest(request)}
-                                className="text-xs min-h-[44px] sm:min-h-[36px]"
-                              >
-                                Details
-                              </Button>
-                            </div>
-                          )}
-                        </article>
-                      );
-                    })}
-                  </div>
+                  <Link href="/investor/requests" className="block w-full">
+                    <Button variant="primary" size="sm" className="w-full">
+                      Review {pendingIntroCount}{' '}
+                      {pendingIntroCount === 1 ? 'request' : 'requests'}
+                    </Button>
+                  </Link>
                 )}
               </section>
 
-              {/* Card 2: Active Introductions */}
+              {/* Profile completeness card */}
               <section
-                aria-labelledby="active-introductions-heading"
+                aria-labelledby="investor-completeness-heading"
                 className="bg-card rounded-card border border-row-line p-6 shadow-sm space-y-4"
               >
                 <div className="flex items-center justify-between border-b border-row-line pb-3">
                   <h2
-                    id="active-introductions-heading"
+                    id="investor-completeness-heading"
                     className="text-lg font-bold tracking-tight text-ink font-sans"
                   >
-                    Active{' '}
-                    <span className="font-serif italic font-normal text-accent">
-                      introductions
-                    </span>
+                    Profile{' '}
+                    <span className="font-serif italic font-normal text-accent">completeness</span>
                   </h2>
-                  <Badge variant="default">
-                    {data.activeIntroductions.length}
-                  </Badge>
+                  <span className="font-mono text-sm font-bold text-ink">{completeness}%</span>
                 </div>
 
-                {data.activeIntroductions.length === 0 ? (
-                  <EmptyState
-                    title="No active introductions"
-                    description="When you accept founder requests or introductions are confirmed, active dialogues will appear here."
-                  />
-                ) : (
-                  <div className="divide-y divide-hairline">
-                    {data.activeIntroductions.map((intro) => (
-                      <div
-                        key={intro.id}
-                        className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
-                      >
-                        <div className="space-y-0.5">
-                          <h3 className="font-semibold text-ink text-sm">
-                            {intro.startupName}
-                          </h3>
-                          <p className="text-xs text-text-muted">
-                            {intro.founderName} · {intro.city} · {intro.sector}
-                          </p>
-                        </div>
-                        <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-text-secondary bg-fill px-2.5 py-1 rounded-pill shrink-0">
-                          {intro.statusText}
-                        </span>
-                      </div>
-                    ))}
+                <div className="space-y-2">
+                  <div className="w-full bg-fill rounded-full h-2 overflow-hidden">
+                    <div
+                      className="bg-accent h-2 rounded-full transition-all duration-500"
+                      style={{ width: `${completeness}%` }}
+                      aria-label={`${completeness}% complete`}
+                    />
                   </div>
+                  <p className="text-xs text-text-secondary">
+                    {completeness < 80
+                      ? 'Add your thesis, ticket range, and location to increase visibility.'
+                      : 'Your profile is well-configured to attract relevant founders.'}
+                  </p>
+                </div>
+
+                {completeness < 100 && (
+                  <Link href="/investor/profile">
+                    <Button variant="secondary" size="sm" className="w-full">
+                      Complete profile
+                    </Button>
+                  </Link>
                 )}
               </section>
             </div>
           </div>
+
+          {/* Recommended next actions */}
+          <section
+            aria-labelledby="investor-next-actions-heading"
+            className="bg-card rounded-card border border-row-line p-6 sm:p-8 shadow-sm space-y-5"
+          >
+            <div className="border-b border-row-line pb-4">
+              <h2
+                id="investor-next-actions-heading"
+                className="text-xl sm:text-2xl font-bold tracking-tight text-ink font-sans"
+              >
+                Recommended next{' '}
+                <span className="font-serif italic font-normal text-accent">actions</span>
+              </h2>
+              <p className="text-xs text-text-secondary mt-1">
+                Check items off as you complete them. Progress is saved locally.
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              {nextActions.map((action) => (
+                <div
+                  key={action.id}
+                  className={`p-4 rounded-xl border flex items-start gap-4 ${action.completed ? 'border-hairline bg-fill/40 opacity-70' : 'border-hairline bg-card hover:border-accent/40 transition-colors'}`}
+                >
+                  <input
+                    type="checkbox"
+                    id={`action-${action.id}`}
+                    checked={action.completed}
+                    onChange={(e) => handleToggleDone(action.id, e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-gray-300 text-accent focus:ring-accent shrink-0 cursor-pointer"
+                    aria-label={action.title}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-3 flex-wrap">
+                      <div>
+                        <label
+                          htmlFor={`action-${action.id}`}
+                          className={`font-semibold text-sm cursor-pointer ${action.completed ? 'line-through text-text-secondary' : 'text-ink'}`}
+                        >
+                          {action.index}. {action.title}
+                        </label>
+                        <p className="text-xs text-text-secondary mt-0.5">{action.description}</p>
+                      </div>
+                      {!action.completed && (
+                        <Link href={action.href} className="shrink-0">
+                          <Button variant="secondary" size="sm" className="text-xs min-h-[36px] whitespace-nowrap">
+                            {action.actionLabel}
+                          </Button>
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
       )}
 
-      {/* VIEW B: FIRST-TIME ONBOARDING */}
+      {/* VIEW B: ONBOARDING */}
       {viewMode === 'onboarding' && (
         <section
           aria-labelledby="investor-onboarding-heading"
@@ -571,55 +758,78 @@ export default function InvestorDashboardPage() {
               className="text-2xl font-bold tracking-tight text-ink font-sans"
             >
               Investor onboarding{' '}
-              <span className="font-serif italic font-normal text-accent">
-                guide
-              </span>
+              <span className="font-serif italic font-normal text-accent">guide</span>
             </h2>
             <p className="text-xs text-text-secondary">
-              Configure your investor profile, thesis parameters, and ticket
-              range to begin receiving relevant founder introduction requests.
+              Configure your investment thesis, ticket range, and preferences to discover
+              verified Pakistani startup founders aligned with your portfolio strategy.
             </p>
           </div>
 
           <div className="space-y-4">
-            {data.onboardingChecklist.map((step, idx) => (
+            {[
+              {
+                id: 'ob-profile',
+                title: 'Create your investor profile',
+                description:
+                  'Set your sector thesis, preferred startup stages, ticket range in PKR, location, and professional summary.',
+                actionLabel: 'Create profile',
+                href: '/investor/profile',
+                done: Boolean(ecosystemProfile),
+              },
+              {
+                id: 'ob-ticket',
+                title: 'Set your ticket range',
+                description:
+                  'Adding your minimum and maximum investment size helps the platform match you with appropriate founders.',
+                actionLabel: 'Add ticket range',
+                href: '/investor/profile',
+                done:
+                  Boolean(ecosystemProfile) &&
+                  (ecosystemProfile?.ticket_min != null ||
+                    ecosystemProfile?.ticket_max != null),
+              },
+              {
+                id: 'ob-founders',
+                title: 'Browse matched founders',
+                description:
+                  'Explore verified Pakistani startups matched to your thesis and request introductions.',
+                actionLabel: 'Browse founders',
+                href: '/investor/founders',
+                done: connectedCount > 0,
+              },
+              {
+                id: 'ob-connect',
+                title: 'Request your first introduction',
+                description:
+                  'Requesting an introduction begins the mutual acceptance flow. Contact details reveal only after both sides accept.',
+                actionLabel: 'View founders',
+                href: '/investor/founders',
+                done: connectedCount > 0,
+              },
+            ].map((step, idx) => (
               <div
                 key={step.id}
                 className="p-5 rounded-2xl border border-hairline bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div className="flex items-start gap-3">
                   <div
-                    className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 font-mono text-xs font-semibold ${step.completed
-                        ? 'bg-status-success text-white'
-                        : 'bg-fill text-text-secondary'
-                      }`}
+                    className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 font-mono text-xs font-semibold ${step.done ? 'bg-status-success text-white' : 'bg-fill text-text-secondary'}`}
                   >
-                    {step.completed ? (
-                      <CheckIcon className="w-3.5 h-3.5" />
-                    ) : (
-                      idx + 1
-                    )}
+                    {step.done ? <CheckIcon className="w-3.5 h-3.5" /> : idx + 1}
                   </div>
                   <div className="space-y-1">
-                    <h3 className="font-semibold text-ink text-sm sm:text-base">
-                      {step.title}
-                    </h3>
-                    <p className="text-xs text-text-secondary max-w-xl">
-                      {step.description}
-                    </p>
+                    <h3 className="font-semibold text-ink text-sm sm:text-base">{step.title}</h3>
+                    <p className="text-xs text-text-secondary max-w-xl">{step.description}</p>
                   </div>
                 </div>
 
                 <div className="self-end sm:self-auto shrink-0">
-                  {step.completed ? (
+                  {step.done ? (
                     <Badge variant="success">Completed</Badge>
                   ) : (
                     <Link href={step.href}>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        className="text-xs min-h-[44px] sm:min-h-[36px]"
-                      >
+                      <Button variant="primary" size="sm" className="text-xs min-h-[44px] sm:min-h-[36px]">
                         {step.actionLabel}
                       </Button>
                     </Link>
@@ -628,204 +838,14 @@ export default function InvestorDashboardPage() {
               </div>
             ))}
           </div>
+
+          <div className="pt-2 text-center">
+            <Link href="/investor/profile">
+              <Button variant="primary">Set up my investor profile</Button>
+            </Link>
+          </div>
         </section>
       )}
-
-      {/* MODAL 1: Request Details Dialog */}
-      <Dialog
-        open={!!selectedRequest}
-        onOpenChange={(open) => !open && setSelectedRequest(null)}
-        title={
-          selectedRequest ? (
-            <div className="space-y-1">
-              <span className="font-mono text-xs uppercase tracking-[0.05em] text-accent font-semibold">
-                Inbound founder introduction request
-              </span>
-              <h3 className="text-xl font-bold text-ink">
-                {selectedRequest.startupName}
-              </h3>
-            </div>
-          ) : null
-        }
-      >
-        {selectedRequest && (
-          <div className="space-y-5 pt-2">
-            <div className="p-3 bg-fill/60 rounded-xl space-y-1 border border-hairline-subtle text-xs text-text-secondary">
-              <p>
-                <strong className="text-ink">Founder:</strong>{' '}
-                {selectedRequest.founderName}
-              </p>
-              <p>
-                <strong className="text-ink">Venture:</strong>{' '}
-                {selectedRequest.sectorAndStage} · {selectedRequest.city}
-              </p>
-              <p>
-                <strong className="text-ink">Received:</strong>{' '}
-                {selectedRequest.requestedAt}
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <h4 className="font-bold text-xs uppercase font-mono tracking-wider text-text">
-                Request note
-              </h4>
-              <p className="text-sm text-text-secondary leading-relaxed bg-card p-3 rounded-xl border border-hairline">
-                {selectedRequest.requestNote}
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <h4 className="font-bold text-xs uppercase font-mono tracking-wider text-text">
-                Proposed discussion topics
-              </h4>
-              <ul className="space-y-1.5 text-xs text-text-secondary list-disc pl-4">
-                {selectedRequest.discussionTopics.map((topic, i) => (
-                  <li key={i}>{topic}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="p-3 rounded-xl bg-fill/50 border border-hairline-subtle space-y-1">
-              <p className="text-xs text-text-secondary">
-                {selectedRequest.simulationSummary}
-              </p>
-              <p className="font-mono text-[10px] uppercase tracking-[0.05em] text-text-muted">
-                Written by a language model simulation
-              </p>
-            </div>
-
-            {/* Contact Details Privacy Notice */}
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-accent-wash border border-accent/20 text-xs text-accent-deep">
-              <LockIcon className="w-4 h-4 shrink-0" />
-              <span>Contact details stay hidden until both sides accept.</span>
-            </div>
-
-            {/* Dialog Action Buttons */}
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-hairline">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setSelectedRequest(null)}
-                className="text-xs min-h-[44px] sm:min-h-[36px]"
-              >
-                Close
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => handleDeclineRequest(selectedRequest.id)}
-                className="text-xs min-h-[44px] sm:min-h-[36px]"
-              >
-                Decline
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => handleAcceptRequest(selectedRequest.id)}
-                className="text-xs min-h-[44px] sm:min-h-[36px]"
-              >
-                Accept request
-              </Button>
-            </div>
-          </div>
-        )}
-      </Dialog>
-
-      {/* MODAL 2: Founder Match Details Dialog */}
-      <Dialog
-        open={!!selectedMatch}
-        onOpenChange={(open) => !open && setSelectedMatch(null)}
-        title={
-          selectedMatch ? (
-            <div className="space-y-1">
-              <span className="font-mono text-xs uppercase tracking-[0.05em] text-accent font-semibold">
-                Founder carnet preview
-              </span>
-              <h3 className="text-xl font-bold text-ink">
-                {selectedMatch.founderName} · {selectedMatch.startupName}
-              </h3>
-            </div>
-          ) : null
-        }
-      >
-        {selectedMatch && (
-          <div className="space-y-5 pt-2">
-            <div className="flex items-center justify-between p-3 bg-fill/60 rounded-xl border border-hairline-subtle">
-              <div className="text-xs text-text-secondary">
-                <p>
-                  <strong className="text-ink">Sector & Stage:</strong>{' '}
-                  {selectedMatch.sector} · {selectedMatch.stage}
-                </p>
-                <p>
-                  <strong className="text-ink">Location:</strong>{' '}
-                  {selectedMatch.city}
-                </p>
-              </div>
-              <div className="flex flex-col items-end gap-1">
-                <Badge variant="accent">
-                  {selectedMatch.similarityScore}%
-                </Badge>
-                <span className="font-mono text-[9px] uppercase tracking-wider text-text-muted">
-                  Profile similarity
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <h4 className="font-bold text-xs uppercase font-mono tracking-wider text-text">
-                Thesis alignment analysis
-              </h4>
-              <p className="text-sm text-text-secondary leading-relaxed bg-card p-3 rounded-xl border border-hairline">
-                {selectedMatch.simulationContext}
-              </p>
-              <p className="font-mono text-[10px] uppercase tracking-[0.05em] text-text-muted">
-                Written by a language model simulation
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {selectedMatch.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="px-2 py-0.5 rounded-pill bg-fill text-text-secondary font-mono text-[11px]"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-accent-wash border border-accent/20 text-xs text-accent-deep">
-              <LockIcon className="w-4 h-4 shrink-0" />
-              <span>Contact details stay hidden until both sides accept.</span>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-hairline">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setSelectedMatch(null)}
-                className="text-xs min-h-[44px] sm:min-h-[36px]"
-              >
-                Close
-              </Button>
-              {introRequestedMatches[selectedMatch.id] ? (
-                <Badge variant="success">Introduction requested</Badge>
-              ) : (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => {
-                    handleRequestIntroduction(selectedMatch.id);
-                  }}
-                  className="text-xs min-h-[44px] sm:min-h-[36px]"
-                >
-                  Request introduction
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
-      </Dialog>
     </div>
   );
 }
