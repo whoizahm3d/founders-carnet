@@ -23,9 +23,11 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 | `/talent/profile` | `src/app/(dashboard)/talent/profile/page.tsx` — wired; GETs `/talent/me/profile` + `/matching/me/profile` with `Promise.allSettled`; PUTs matching first, talent second |
 | `/talent/*` | `src/app/(dashboard)/talent/` (dashboard, profile, resume, jobs, matches wired — talent slice complete) |
 | `/mentor/dashboard` | `src/app/(dashboard)/mentor/dashboard/page.tsx` |
-| `/mentor/*` | `src/app/(dashboard)/mentor/` (profile, sessions, startups, feedback) |
+| `/mentor/profile` | `src/app/(dashboard)/mentor/profile/page.tsx` — wired; `GET`/`PUT /api/v1/matching/me/profile`; replaced `PlaceholderPage` |
+| `/mentor/*` | `src/app/(dashboard)/mentor/` (profile wired; sessions, startups, feedback are placeholder) |
 | `/investor/dashboard` | `src/app/(dashboard)/investor/dashboard/page.tsx` |
-| `/investor/*` | `src/app/(dashboard)/investor/` (profile, pipeline, matches) |
+| `/investor/profile` | `src/app/(dashboard)/investor/profile/page.tsx` — wired; `GET`/`PUT /api/v1/matching/me/profile`; replaced `PlaceholderPage`; adds ticket_min/max PKR |
+| `/investor/*` | `src/app/(dashboard)/investor/` (profile wired; pipeline, matches are placeholder) |
 | `/admin/*` | `src/app/(dashboard)/admin/` (dashboard, users, analytics) |
 
 ---
@@ -175,6 +177,35 @@ Desktop dashboard captures (1440px wide) used by `ProductPreview.tsx`:
 - Onboarding guide: 4-step actionable checklist (profile, expertise, availability, requests).
 - Privacy disclosure: "Contact details stay hidden until both sides accept." on all request cards, match sections, and dialogs. Zero contact details exposed.
 - State handling: Empty, loading, and error states supported.
+
+---
+
+## Mentor Profile (`/mentor/profile`)
+
+**File:** `frontend/src/app/(dashboard)/mentor/profile/page.tsx`
+**API:** `GET` / `PUT /api/v1/matching/me/profile`
+
+- Replaced `PlaceholderPage` (2026-11-29). Wires live ecosystem profile endpoint.
+- **Fields saved:** `location` (1–255), `sector` (select, 1–100), `stages` pill checkboxes (`"idea"` / `"mvp"` / `"growth"` / `"scaling"`; 1–4 items), `skills` comma-separated (max 50), `availability` select (`"open"` / `"limited"` / `"closed"`), `is_open` toggle (hidden when `availability === "closed"`), `summary` textarea (up to 3000 chars). `consent_accepted` required.
+- No ticket fields (mentor role).
+- **404 on GET** → empty form (not-created state). **429 / 502** → readable error alert. **422** → `formatValidationMessage` per-field. **Success** → `[role="status"]` alert.
+- **Sidebar:** SECP verification status shown as "Not saved to your profile yet" (verification not wired — placeholder had no existing UI).
+- **Shared CSS:** imports `../../founder/profile/FounderProfile.module.css`.
+- Auth gating: `const { isLoading: authLoading } = useAuth()`.
+- **Tests:** `frontend/tests/ft-mentor-profile.spec.ts` — 5 cases: empty form on 404; loads+populates; save sends PUT payload (no ticket fields); 422 readable; 429 readable.
+
+---
+
+## Investor Profile (`/investor/profile`)
+
+**File:** `frontend/src/app/(dashboard)/investor/profile/page.tsx`
+**API:** `GET` / `PUT /api/v1/matching/me/profile`
+
+- Replaced `PlaceholderPage` (2026-11-29). Same structure as mentor profile plus PKR ticket fields.
+- **Fields saved:** all mentor fields + `ticket_min` / `ticket_max` (PKR floats; `ticket_max >= ticket_min` enforced client-side — PUT not sent if invalid).
+- Ticket amounts displayed with `toLocaleString('en-PK')` for readability; parsed back to float on save.
+- **Sidebar:** Accreditation status and Portfolio track record shown as "Not saved to your profile yet" (verification not wired — placeholder had no existing UI).
+- **Tests:** `frontend/tests/ft-investor-profile.spec.ts` — 6 cases: empty form on 404; loads+populates (ticket amounts); save sends PUT payload (ticket fields present); `ticket_max < ticket_min` rejected client-side (PUT not sent); 422 readable; 429 readable.
 
 ---
 
