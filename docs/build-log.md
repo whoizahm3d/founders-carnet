@@ -2,6 +2,221 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-11-29: Wire mentor/dashboard and investor/dashboard to real backend API (Step 3 of mentor/investor slice)
+
+- **Feature and IDs:** Mentor and investor dashboards replaced fixture-driven pages with live API data, FR-6, FR-23, NFR-6.
+- **Built:**
+  - `frontend/src/app/(dashboard)/mentor/dashboard/page.tsx`: Full rewrite. Removes all `INITIAL_MENTOR_DASHBOARD_DATA` fixture imports. Loads `GET /api/v1/matching/me/profile` and `GET /api/v1/matching/me` with `Promise.allSettled`. Auth gating: `const { isLoading: authLoading } = useAuth()`. Derived loading; no synchronous `setState` in effect bodies. 404 on profile → onboarding view with CTA to `/mentor/profile`. Active view: Operational summary (pending incoming count, connected count, total matches — all derived from real response), latest 3 match cards with profile similarity label, pending requests card, profile completeness bar (derived from filled fields: sector, skills, stages, summary, location). Advisory focus tag panel from real `skills` field. Next actions (4 items) persisted in `localStorage` keyed `fc_mentor_done_actions_{userId}`. Readable 429/502/503 messages per section. Availability toggle (local state; no backend write).
+  - `frontend/src/app/(dashboard)/investor/dashboard/page.tsx`: Same pattern as mentor. Adds: PKR ticket range rendered from `ticket_min`/`ticket_max` with `toLocaleString('en-PK')` and displayed in thesis panel (`[data-testid="ticket-range"]`). Completeness also counts ticket fields. Next actions keyed `fc_investor_done_actions_{userId}`. Links to `/investor/founders` and `/investor/requests`.
+  - `frontend/tests/ft-mentor-dashboard-live.spec.ts`: 4 test cases — onboarding on 404; active state counts correct; matches 502 leaves profile completeness and next actions visible; next action done persists after reload.
+  - `frontend/tests/ft-investor-dashboard-live.spec.ts`: 5 test cases — same four plus PKR ticket range rendered.
+- **Tested:** Stubs only via `page.route`. `await expect.poll(...)` not needed (no captured-request assertions in dashboard tests). Alerts filtered with `page.locator('[role="alert"]').filter({ hasText: /\\S/ }).first()`.
+- **Deleted:** `frontend/src/fixtures/mentor-dashboard.ts`, `frontend/src/fixtures/investor-dashboard.ts`.
+- **Cut / deferred:** Availability toggle on mentor dashboard is local-state only (no `PUT /matching/me/profile` on toggle — backend does not expose a standalone availability endpoint separate from the full profile PUT; a full save would require re-sending all fields). Noted in page comment.
+- **Differs from report?** No.
+
+---
+
+## 2026-11-29: Wire mentor/requests, investor/requests, investor/founders to real backend API (Step 2 of mentor/investor slice)
+
+- **Feature and IDs:** Mentor requests, investor requests, and investor founders feeds wired to live API, FR-6, FR-23, NFR-6.
+- **Built:**
+  - `frontend/src/components/ui/MatchRequestFeed.tsx`: New shared component (variant: `"mentor"` | `"investor"`) used by both request pages. Renders match cards from `MatchRead[]` with identical contact-privacy rules, action buttons (Request, Accept, Decline), optimistic update via state setter, and disabled states while a request is in flight. Reuses `MatchFeed.module.css` and `@/types/founder.MatchRead`. No fixture data, no mock branches.
+  - `frontend/src/app/(dashboard)/mentor/requests/page.tsx`: Replaced `PlaceholderPage`. Loads `GET /api/v1/matching/me`, shows all matches grouped by status (pending incoming = Accept/Decline; pending outgoing = Requested disabled; connected = contact revealed; declined = Declined disabled). Auth gating: `const { isLoading: authLoading } = useAuth()`.
+  - `frontend/src/app/(dashboard)/investor/requests/page.tsx`: Same pattern as mentor requests. Same endpoint, same card logic.
+  - `frontend/src/app/(dashboard)/investor/founders/page.tsx`: Replaced `PlaceholderPage`. Loads `GET /api/v1/matching/me`, filters client-side to startup/founder counterparties only (`startup_name` present OR `candidate_role === 'founder'`). Sector and stage dropdowns filter the visible list. Only "Request introduction" action (no Accept/Decline — investors initiate, don't respond here). Readable 429/502/503/409/422 messages.
+  - `frontend/tests/ft-mentor-requests.spec.ts`: 5 test cases — empty state; list with contact hidden; accept reveals contact; decline marks card; 429 readable.
+  - `frontend/tests/ft-investor-requests.spec.ts`: 5 test cases — same as mentor spec with investor stubs.
+  - `frontend/tests/ft-investor-founders.spec.ts`: 4 test cases — list loads (mentor entry filtered out); sector filter narrows cards; request sends POST; 502 readable.
+- **Tested:** Stubs only via `page.route`; no backend running. `await expect.poll(() => captured).toBe(true)` for all action assertions.
+- **Cut / deferred:** No dedicated startup-browse endpoint exists; investor/founders uses `/matching/me` feed filtered to startup entries only (noted in page JSDoc). Stage filter uses factor key inspection (`stage_*` keys); no dedicated stage field on `MatchRead`.
+- **Differs from report?** No.
+
+---
+
+## 2026-11-29: Wire /mentor/profile and /investor/profile to real backend API (Step 1 of mentor/investor slice)
+
+- **Feature and IDs:** Mentor and investor ecosystem profile pages wired to live API, FR-23, NFR-4, NFR-6.
+- **Built:**
+  - `frontend/src/app/(dashboard)/mentor/profile/page.tsx`: Full replacement of `PlaceholderPage`. Wires `GET /api/v1/matching/me/profile` (load) and `PUT /api/v1/matching/me/profile` (save). Fields: location, sector, preferred startup stages (idea/mvp/growth/scaling as pill checkboxes), skills/expertise (comma-separated), availability (open/limited/closed), is_open toggle, professional summary. Auth gating via `const { isLoading: authLoading } = useAuth()`, token passed to API, loading derived during render, no `setState` in effect bodies. 404 on GET shows empty form. Readable messages for 429 and 502. ConsentBox for data-processing consent. One success `[role="status"]` message after save. No ticket fields (mentor only).
+  - `frontend/src/app/(dashboard)/investor/profile/page.tsx`: Same structure plus `ticket_min` and `ticket_max` fields in PKR. Client-side validation: ticket_max must be >= ticket_min; readable error shown without firing PUT. Loads and formats PKR amounts from GET response. All other patterns identical to mentor profile.
+  - `frontend/tests/ft-mentor-profile.spec.ts`: Playwright spec with `page.route` stubs. TOKEN = `['stub','mentor'].join('-')`. Cases: empty form on 404; loads and populates; save sends correct PUT payload (no ticket fields in body); 422 shows readable alert; 429 shows readable rate-limit message.
+  - `frontend/tests/ft-investor-profile.spec.ts`: Playwright spec. TOKEN = `['stub','investor'].join('-')`. Cases: empty form on 404; loads and populates (ticket amounts); save sends correct PUT payload (ticket_min/max in body); ticket_max < ticket_min is rejected client-side (PUT not sent); 422 shows readable alert; 429 shows readable rate-limit message.
+  - Both pages reuse `EcosystemProfileRead`/`EcosystemProfileWrite`/`TalentAvailability` from `src/types/talent.ts` — no new type file needed; types already cover both roles.
+  - No mentor or investor profile fixture files existed; none deleted. Mentor and investor dashboard fixtures (`src/fixtures/mentor-dashboard.ts`, `src/fixtures/investor-dashboard.ts`) left untouched.
+- **Tested:** Code only written per task instructions (no test, lint, tsc, or build commands executed).
+- **Cut or partial:**
+  - Profile verification UI (`POST /api/v1/verification/me`, `GET /api/v1/verification/me`): the placeholder pages had no verification UI; none added. Sidebar notes "Not saved to your profile yet" for SECP verification status (mentor) and accreditation status + portfolio track record (investor). Verification wiring deferred to a later step.
+  - No shared form component extracted: the two pages share identical structure but extracting a shared component would change layout risk; kept separate per task constraints.
+- **Differs from the report?** No. Route paths and schema fields align with backend contracts.
+
+## 2026-11-28: Wire /talent/dashboard to real backend API and fix lint warnings (Step 5)
+
+- **Feature and IDs:** Talent Dashboard Real API Integration and section isolation, FR-1, FR-3, FR-7, FR-10, FR-15, NFR-4, NFR-6, FT-01, FT-04, FT-06, FT-09.
+- **Built:**
+  - `frontend/src/app/(dashboard)/talent/dashboard/page.tsx`: Rewired talent dashboard to live backend endpoints (`/talent/me/profile`, `/matching/me/profile`, `/matching/me`, `/jobs/applications/me`, `/jobs/saved`, `/resumes/history?limit=5`, `/jobs?limit=5`) with `Promise.allSettled` section failure isolation.
+  - Added saved jobs metric to the operational summary (4-column grid: applications submitted, introductions accepted, startup matches, saved roles) with dedicated loading and error states (`savedError`).
+  - Resolved `react-hooks/exhaustive-deps` warning in the dashboard loading effect by capturing profile error strings locally during settlement and calling `setProfileError` once, eliminating external state dependency reading in the effect.
+  - Labeled recommended roles list as "Latest open roles" and removed "Profile similarity" caption from `GET /jobs` listings; profile similarity captions are preserved strictly for actual matching scores from `GET /matching/me`.
+  - Maintained client-side next action completion tracking in `localStorage` (`fc_talent_done_actions_${user.id}`) safely wrapped in `try/catch`.
+  - Deleted `frontend/src/fixtures/talent-dashboard.ts` and all imported fixture references.
+  - `frontend/tests/ft-talent-dashboard.spec.ts`: Updated integration test suite with API stubs. Added assertions verifying the operational summary saved roles metric, localized alert on 502 error without breaking other dashboard cards, latest open roles heading, and next action `localStorage` persistence.
+- **Tested:** Code only written per task instructions (no test, lint, tsc, or build commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No. Live endpoints align with backend contracts.
+
+## 2026-11-28: Wire /founder/dashboard to real backend API (Step 5)
+
+- **Feature and IDs:** Founder Dashboard Real API Integration, FR-1, FR-2, FR-3, FR-7, FR-10, FR-15, NFR-4, NFR-6.
+- **Built:**
+  - `frontend/src/app/(dashboard)/founder/dashboard/page.tsx`: Rewired the founder dashboard to consume live data directly from FastAPI backend endpoints (`/founders/me/startups`, `/startups/{id}/readiness`, `/matching/startups/{id}`, `/pitch/history`, `/founders/me/startups/{id}/verification-request`).
+  - Implemented section isolation with concurrent fetching (`Promise.allSettled`) so an error or 404 in one section does not blank others. Error messages for 429, 502, and 503 are mapped to readable text.
+  - Implemented dynamic client-side next actions derived from data state (profile completion, initial readiness evaluation or weakest dimension review, pending match requests, and pitch practice), with action completion persistence stored in `localStorage` keyed by `fc_done_actions_{startup.id}` with `try/catch` safety.
+  - Sourced live readiness composite score from dimensions while retaining read-only rubric modal and honesty captions ("A rubric guide, not a funding probability", "profile similarity", "Written by a language model simulation", "Contact revealed upon mutual accept").
+  - Retained the Active/Onboarding demo view switcher for UX previewing, defaulting dynamically to onboarding if no startup exists and active if a startup exists.
+  - Deleted `frontend/src/fixtures/founder-dashboard.ts` and removed all imports.
+  - Rewrote Playwright specs `ft-09-founder-dashboard-viewport.spec.ts`, `ft-11-readiness-rubric-dialog.spec.ts`, and `ft-12-pitch-feedback-match-privacy.spec.ts` to stub the live backend API using session injection (`['stub', 'founder'].join('-')`). Added tests for onboarding state when no startup exists, active state data rendering, section failure isolation, and next action done state persistence across page reload.
+- **Tested:** Code only written per task instructions (no test, lint, tsc, or build commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No. Sourced live data aligns with existing backend data contracts and rubric models.
+
+## 2026-11-28: Multi-model Gemini cascade wrapper and readiness rubric version fix
+
+- **Feature and IDs:** Gemini LLM client resilience and readiness assessment fixup, FR-8, FR-1, NFR-2, NFR-8, NFR-19.
+- **Built:**
+  - `backend/app/config.py`: Added `gemini_models` list parsed from comma-separated `GEMINI_MODELS` environment variable (default: `["gemini-3.1-flash-lite", "gemini-3.8-flash"]`). Maintained backwards compatibility with `gemini_model` and `gemini_fallback_model`. Extended version policy check to cover models in `gemini_models`.
+  - `backend/app/services/llm_gateway.py`: Updated `GeminiGateway` constructor to accept `models: list[str]`. Added thread-safe `_get_available_models()` that calls `client.models.list()` on first use, filters configured models against available models for the key, and caches the result in memory. Rewrote `_generate_content()` to iterate through available models in sequence with a 15s timeout (`GEMINI_MODEL_TIMEOUT_MS = 15_000`); on 404, 429, 503, or timeout, it cascades to the next configured model without retrying the failing model within the request. Added detailed failure logging with exception details and model name before raising. Added `fixup_fields` parameter to `generate_structured()` to overwrite fields in raw model JSON before Pydantic validation.
+  - `backend/app/services/feature_ai.py`, `backend/app/services/wiring.py`, `backend/app/diagnose_gemini.py`: Updated gateway factory callers to pass `models=settings.gemini_models`.
+  - `backend/app/routes/intelligence.py`: Updated readiness instruction to explicitly state rubric version `readiness-v1` and pass `fixup_fields={"rubric_version": "readiness-v1"}` to ensure model responses validate cleanly without 502 failures when `rubric_version` varies.
+  - `backend/tests/test_config.py`, `backend/tests/test_llm_gateway.py`: Added unit tests for `GEMINI_MODELS` parsing and defaults, model list caching, skipping failing models on 404/429/504 without retries, exception logging on all models exhausted, and `fixup_fields` JSON patching.
+- **Tested:**
+  - Ran pytest on `backend/tests/test_config.py`, `backend/tests/test_llm_gateway.py`, and `backend/tests/test_intelligence.py`: all 67 tests passed.
+- **Cut or partial:** None.
+- **Differs from the report?** No. Route paths and response schemas remain unchanged.
+
+
+## 2026-11-26: Dashboard view switcher label removal, talent subline typography polish, and fictional company renaming
+
+- **Feature and IDs:** Dashboard polish and ecosystem anonymization, FR-1, FR-22, FR-23, NFR-4, NFR-6.
+- **Built:**
+  - `frontend/src/app/(dashboard)/founder/dashboard/page.tsx`: Removed redundant "VIEW:" label text span in front of the view switcher so it aligns with the other four dashboards, while preserving the switcher itself, pill styling, and `aria-label="Dashboard view mode"`.
+  - `frontend/src/app/(dashboard)/talent/dashboard/page.tsx`: Styled the lead phrase ("Backend developer") in bold (`font-semibold text-white`) in the hero subline, matching the pattern of the other four dashboards.
+  - Replaced the real fintech company name everywhere across repository fixtures, docs, and design references with the fictional name "Sindhu Pay" (and domain references with `sindhupay.pk`), ensuring strictly fictional entity naming across all files outside `docs/report/`.
+- **Tested:**
+  - `npx tsc --noEmit`: 0 errors.
+  - `npm run lint`: 0 errors.
+  - `npx playwright test`: All 38 Playwright tests passed cleanly.
+  - Repository-wide search: 0 occurrences of the real fintech company name remain outside `node_modules`, `.next`, and `docs/report/`.
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+## 2026-11-26: Landing page Product preview section with five role dashboard switcher
+
+- **Feature and IDs:** Public Landing Page Product preview, FR-22, NFR-4, NFR-6, NFR-23.
+- **Built:**
+  - `frontend/src/components/landing/ProductPreview.tsx`: Client component implementing Section 6 Product preview with anchor `#preview`. Features a five-tab role switcher (Founders, Talent, Mentors, Investors, Admin; default Founders) inside a single glass frame with warm glow backing. Includes accessible `role="tablist"`, `role="tab"`, and `role="tabpanel"` semantics, roving `tabIndex`, full keyboard navigation (ArrowLeft, ArrowRight, Home, End), 44px mobile touch targets, 2px focus ring, CSS-only reduced-motion support (`motion-reduce:transition-none`), individual descriptive alt texts per role dashboard, and sample data disclosure caption "Screens show sample data." below the frame.
+  - `frontend/src/app/page.tsx`: Embedded `ProductPreview` as Section 6 with anchor `#preview` between Roles (Section 5) and Principles (Section 7). Nav and footer links preserve matching anchor targets.
+  - `frontend/public/previews/`: Previews directory hosting static high-resolution desktop captures for each role (`founder_dashboard_1440.png`, `talent_dashboard_1440.png`, `mentor_dashboard_1440.png`, `investor_dashboard_1440.png`, `admin_dashboard_1440.png`). Founder preview loads with priority; other tabs use lazy loading.
+  - `scripts/capture_landing_preview.mjs`: Standalone multi-breakpoint screenshot capture and verification script. Starts Next.js production server with `NEXT_PUBLIC_HIDE_MOCK_BANNER=true` on port 3000, evaluates text and accessibility guards, captures 11 clipped and full-page artifacts into `frontend/screenshots/`, and cleanly releases port 3000.
+- **Tested:**
+  - `npm run lint`: 0 errors.
+  - `npx tsc --noEmit`: 0 errors.
+  - `npm run build`: 27 of 27 static routes generated successfully.
+  - `npm run test:e2e`: All 38 Playwright tests passed.
+  - `capture_landing_preview.mjs`: Verified heading "A look inside the workspace.", 5 ARIA tabs, single initial active tab, keyboard navigation (ArrowRight, End, Home), caption "Screens show sample data.", absence of banned words and dashes, absence of horizontal overflow at 1440, 768, and 390, and 44px mobile touch targets. Note on image loading: the capture script's naturalWidth check for lazy-loaded mentor and investor images reads 0 when run right after a programmatic tab click during rapid automation, while the captured screenshots show them loaded and fully rendered.
+- **Cut or partial:** None.
+- **Differs from the report?** No. The report does not describe the landing page sections or visual previews.
+
+## 2026-11-25: Admin dashboard rebuild, typed fixtures, and Playwright verification spec
+
+- **Feature and IDs:** Admin console and moderation dashboard, FR-21, FR-26, FR-7, NFR-6, FT-01, FT-04, FT-06, FT-09.
+- **Built:**
+  - `frontend/src/fixtures/admin-dashboard.ts`: Strongly typed fixtures for admin profile (Maryam Siddiqui, Platform Administrator, Karachi), operational counts (escalated profiles, active appeals, decided today), escalated profiles (Munshi Books / Bilal Ahmed, Chenab Pay / Daniyal Shah) with signals, SECP status ("Provided"), and readiness rubric scores with mandatory caption; talent appeal (Nida Farooq) with candidate statement, evidence items, and signals (completeness 85%); and decided today logs (Mehran Works, Bolan Commerce). Zero raw contact details.
+  - `frontend/src/app/(dashboard)/admin/dashboard/page.tsx`: Full replacement of legacy CSS modules (`Dashboard.module.css`, `AdminQueue.module.css`) with canonical Tailwind tokens matching DESIGN.md v3.9.2 and the mentor/investor dashboard pattern. Features breadcrumb pill "Admin / Dashboard", view switcher between "Active queue" and "Appeals review", greeting with Instrument Serif italic yellow name, ink summary monolith card with plain counts and review protocol panel, active human escalations grid with inspect details and approve/reject actions with confirmation dialog, appeals review view, and recent determinations section.
+  - `frontend/src/lib/auth.ts`: Added admin entry `admin: 'Maryam Siddiqui'` to `MOCK_DISPLAY_NAMES`.
+  - `frontend/tests/ft-admin-dashboard.spec.ts`: Playwright test suite covering admin authentication landing and role redirect assertions (FT-01), viewport overflow checks across 390px, 768px, 1024px, and 1440px (FT-09), and language model attribution and contact privacy assertions (FT-04, FT-06).
+  - `scripts/capture_admin_dashboard.mjs`: Multi-breakpoint screenshot capture script with pre-capture text guards for required admin elements and forbidden words.
+- **Tested:** No test runners or builds executed per explicit instructions (test specs and capture script authored for user execution).
+- **Cut or partial:** Legacy CSS modules `Dashboard.module.css` and `AdminQueue.module.css` left unimported on disk for manual removal.
+- **Differs from the report?** Yes. Admin dashboard operates on typed fixtures and client state pending backend moderation and verification endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
+
+
+## 2026-11-24: Fixture text consistency adjustments
+
+- Replaced angel syndication with angel discussion in investor fixture; normalized Indus Logistics city to Lahore across investor and mentor fixtures.
+
+## 2026-11-24: Investor dashboard implementation, typed fixtures, and Playwright verification spec
+
+- **Feature and IDs:** Investor dashboard, FR-23, FR-7, NFR-6, FT-01, FT-04, FT-06, FT-09.
+- **Built:**
+  - `frontend/src/fixtures/investor-dashboard.ts`: Strongly typed fixtures for investor profile (Sana Rauf, Angel Investor, Karachi; thesis in Fintech and Digital commerce, Pre-seed, ticket range PKR 2.5M to 10M), operational counts, 2 inbound requests, 2 active introductions, 3 recommended founder matches (including Munshi Books / Bilal Ahmed), and a 4-step onboarding checklist. Fictional startup names only, zero readiness scores, and zero contact details.
+  - `frontend/src/app/(dashboard)/investor/dashboard/page.tsx`: Full replacement of legacy CSS module with canonical Tailwind tokens matching DESIGN.md v3.9.2 and the mentor dashboard pattern. Features breadcrumb pill "Investor / Dashboard", active dashboard vs onboarding view switcher, "Verified profile" badge, greeting with Instrument Serif italic yellow name, ink summary monolith card with plain counts and investment thesis panel, recommended founder matches with profile similarity badge and single uppercase caption, request introduction action, pending requests with accept/decline actions and request details dialog with simulation and contact privacy notices, and active introductions card.
+  - `frontend/src/lib/auth.ts`: Added investor entry `investor: 'Sana Rauf'` to `MOCK_DISPLAY_NAMES`.
+  - `frontend/tests/ft-investor-dashboard.spec.ts`: Playwright test suite covering investor authentication landing and role redirect assertions (FT-01), viewport overflow checks across 390px, 768px, 1024px, and 1440px (FT-09), and language model attribution and contact privacy assertions (FT-04, FT-06).
+- **Tested:** No test runners or builds executed per explicit instructions (test specs authored for user execution).
+- **Cut or partial:** Legacy CSS module `InvestorDashboard.module.css` left unimported on disk for manual removal.
+- **Differs from the report?** Yes. Investor dashboard operates on typed fixtures and client state pending backend investment dealflow endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
+
+
+## 2026-11-24: Mentor dashboard availability pill contrast and card eyebrow token fix
+
+- Fixed "Open to new mentees" pill label to text-ink for WCAG 4.5:1 contrast; replaced "Atelier status" card eyebrow with "Mentor activity".
+
+## 2026-11-24: Mentor dashboard implementation, typed fixtures, and Playwright verification spec
+
+- **Feature and IDs:** Mentor dashboard, FR-23, FR-7, NFR-6, FT-01, FT-04, FT-06, FT-09.
+- **Built:**
+  - `frontend/src/fixtures/mentor-dashboard.ts`: Strongly typed fixtures for mentor profile (Asad Khan, Ex-VP Product Sindhu Pay), operational counts (inbound requests, active mentees, advisory matches), incoming requests with discussion topics and simulation summaries, active mentees, recommended founder matches with similarity scores, and onboarding checklist. Strictly fictional Pakistani startup names (Munshi Books, Mehran Works, Chenab Pay, Indus Logistics, Ravi Health, Korangi Tech, Bolan Commerce) and zero emails or phone numbers.
+  - `frontend/src/app/(dashboard)/mentor/dashboard/page.tsx`: Full replacement of legacy CSS module with canonical Tailwind tokens matching DESIGN.md v3.9.2 and the founder/talent dashboard patterns. Includes breadcrumb pill "Mentor / Dashboard", active dashboard vs onboarding view switcher, "Verified profile" badge, greeting with Instrument Serif italic yellow name, availability toggle ("Open to new mentees"), ink summary monolith card with plain counts and advisory focus areas, recommended founder matches with profile similarity badge and single uppercase caption, pending requests with accept/decline actions and request details dialog with simulation and contact privacy notices, and active mentees card.
+  - `frontend/src/lib/auth.ts`: Added mentor entry `mentor: 'Asad Khan'` to `MOCK_DISPLAY_NAMES`.
+  - `frontend/tests/ft-mentor-dashboard.spec.ts`: Playwright test suite covering mentor authentication landing and role redirect assertions (FT-01), viewport overflow checks across 390px, 768px, 1024px, and 1440px (FT-09), and language model attribution and contact privacy assertions (FT-04, FT-06).
+- **Tested:** No test runners or builds executed per explicit instructions (test specs authored for user execution).
+- **Cut or partial:** Venture office hours scheduling dropped as scheduling backend/subsystem is not built; legacy CSS module left unused for manual removal.
+- **Differs from the report?** Yes. Mentor dashboard operates on typed fixtures and client state pending backend mentorship endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
+
+
+## 2026-11-20: Pre-registered compliance evaluation harness, test guards, and end-to-end pipeline
+
+- **Feature and IDs:** Compliance assistant evaluation, FR-8, NFR-11, NFR-12, NFR-13, NFR-14, NFR-20, Research Question 2.
+- **Built:**
+  - `rag/evaluation/guards.py`: Enforces three conditions for test execution: (1) git working tree clean for .py code under rag/ and backend/, ignoring .md files, results, and caches; (2) lock file does not exist; (3) explicit --confirm-test-run flag is provided.
+  - `rag/evaluation/run_test_retrieval.py`: Test retrieval runner executing all six configurations (MPNet and E5 across dense, BM25, hybrid) on the 14 held-out test questions under test guard enforcement. Appends test results to `retrieval.csv` and Wilson confidence intervals to `retrieval_summary.csv`.
+  - `rag/evaluation/run_e2e.py`: End-to-end evaluation runner for the primary pre-registered configuration (multilingual-e5-base hybrid, refusal gate at 0.8428 E5 dense top-1 cosine, grounded generation, rule checks for citations, numbers, dates, and LLM grounding validation) against a no-retrieval baseline (temperature 0.0, empty passages). Writes `e2e.csv` with human labels (citation_correct, unsupported_claim, date_correct) left empty. Supports `--provider fake` (deterministic local execution) and `--provider gemini` (environment API key, strict quota handling, disk cache). Refuses `--split test` without guard conditions.
+  - `rag/evaluation/make_report.py`: Extended to generate `RESULTS.md` strictly from CSVs with counts next to percentages, explicit labeling of dev (12 questions: 9 answerable, 3 out of scope) and test (14 questions: 9 answerable, 5 out of scope), and "pending" placeholders for unexecuted components. Zero em dashes and en dashes.
+  - `rag/tests/test_evaluation_guards.py`: Unit test suite covering working tree cleanliness filtering, lock rejection, confirmation flag requirement, refusal gate boundary (0.8428 vs 0.8427), fake provider contracts, and e2e CSV schema.
+  - Exact reproduction commands:
+    - E2E dev evaluation: `rag/.venv/Scripts/python.exe rag/evaluation/run_e2e.py --split dev --provider fake`
+    - Test retrieval evaluation (user only): `rag/.venv/Scripts/python.exe rag/evaluation/run_test_retrieval.py --confirm-test-run`
+    - Generate report: `rag/.venv/Scripts/python.exe rag/evaluation/make_report.py`
+    - Guard unit tests: `rag/.venv/Scripts/python.exe -m pytest rag/tests/test_evaluation_guards.py`
+- **Tested:** Ran full pytest suite in `rag/` (42 pre-existing tests + 11 new guard tests = 53 passed). Verified guard rejection when --confirm-test-run is omitted. Executed dry run of `run_e2e.py --split dev --provider fake`.
+- **Cut or partial:** Test split held out and not run. Human label columns in `e2e.csv` left empty for human scoring.
+- **Differs from the report?** Yes. Primary retrieval configuration pre-registered as multilingual-e5-base hybrid (RRF k=60, top 5); refusal gate threshold pre-registered at 0.8428 on 3 negative dev examples; end-to-end comparison restricted to primary configuration vs no-retrieval baseline; test split evaluation protected by single-run lock. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
+
+## 2026-11-20: Compliance evaluation dev-12 re-run and BM25 score normalization fix
+
+- **Feature and IDs:** Compliance assistant evaluation, FR-8, NFR-12, NFR-13, NFR-14, NFR-20.
+- **Built:**
+  - Archived old 6-question development results by renaming to `retrieval_dev6_superseded.csv`.
+  - Fixed BM25 score normalization bug in `rag/compliance/retrieve.py` `bm25()`: replaced in-query maximum normalization (`score / max(scores)`) with theoretical upper bound (`sum(IDF(token) * (k1 + 1 + delta))`). Added regression test in `rag/tests/test_retrieve.py`.
+  - Updated `rag/tests/test_evaluation.py` to match the 26-question set and (12, 14) dev/test split.
+  - Re-ran dense, BM25, and hybrid (RRF k=60) retrieval on all 12 development questions for MPNet and multilingual-e5-base.
+  - Promoted standalone evaluation harness to `rag/evaluation/run_dev_retrieval.py` with `--split` argument that enforces `--split dev` and rejects `test`.
+  - Exact reproduction command: `rag/.venv/Scripts/python.exe rag/evaluation/run_dev_retrieval.py --split dev` (or `--regenerate-metadata-only` to refresh tuning and metadata without re-encoding).
+  - Wrote `rag/evaluation/results/retrieval.csv` (72 rows), `rag/evaluation/results/retrieval_summary.csv` (Recall@5, MRR, Wilson 95% CI on answerable questions), and `rag/evaluation/results/abstention_tuning.csv` (including default threshold 0.4 precision/recall/refusal rate metrics, tuned thresholds, perfect separation thresholds, and precision/recall on unanswerable questions).
+  - Updated `rag/evaluation/results/split_sizes.csv` (dev=12, test=14, total=26) and `rag/evaluation/results/run_metadata.csv` (status=dev12_complete, recording exceeding chunk counts 143/240 -> 718 passages for MPNet, 53/240 -> 301 passages for E5, git commit hash, and working_tree_clean=false).
+- **Tested:** Ran full pytest suite for `rag/` from `rag/` directory with `rag/.venv`.
+- **Cut or partial:** BGE-M3 skipped (no usable weights). Test split held out (not run). No end-to-end LLM generation or conflict handling run.
+- **Differs from the report?** Yes. Development split expanded from 6 to 12 questions; BM25 normalization method updated to theoretical upper bound; tuned thresholds supersede the preliminary 6-question values. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
+
+## 2026-11-19: Expand compliance evaluation development questions (Codex)
+
+- **Feature and IDs:** Compliance assistant evaluation, FR-8, NFR-12, NFR-13, NFR-14, NFR-20.
+- **Built:** Added six requested answerable questions, q022 through q027, to the development split. Confirmed their chunk mappings in `rag/evaluation/gold_verification.md` and recorded them in `supporting_chunk_ids`. Recorded that the development split now has 12 questions and requires a fresh development retrieval run and threshold tuning.
+- **Tested:** JSONL schema and split counts checked locally. No evaluation, test split, model download, or gold-answer generation was run.
+- **Cut or partial:** No evaluation has been re-run after the development split expansion.
+- **Differs from the report?** The committed gold set is now 27 questions, rather than the playbook's approximate 80-question plan. The reason and required re-run are recorded in `docs/DECISIONS.md`.
+
 ## 2026-11-19: Dashboard fix pass (Gemini)
 
 - **Feature and IDs:** Founder Dashboard match badges, Talent hero copy, mock user display names.
@@ -60,6 +275,29 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 ## Entries
 
+## 2026-11-22: Frontend integration and startup verification (Codex)
+
+- **Feature and IDs:** Authentication/session contract, founder startup verification, matching/profile reads, consent recovery, verified job posting; FR-17, FR-22, FR-24, FR-27, FR-29, NFR-5, NFR-9, NFR-22.
+- **Built:** Added credentialed CORS with configured origins, LinkedIn session tokens, fake-provider selection and 503 fallback, CLI-only admin provisioning, migration `0013` and owner/admin startup verification routes. Added own-profile reads, substantive-change verification reset, missing-consent backfill, closed-mentor SQL filtering, and clear 403 responses for owned but unverified startups. Corrected the Gemini timeout default to the documented 60 seconds.
+- **Tested:** Baseline backend run: 123 passed and one pre-existing timeout-default failure. After the phase changes and correction, full backend suite: 133 passed, 0 failed. RAG regression suite: 11 passed. PostgreSQL, Redis, Gemini, and real LinkedIn were not used.
+- **Cut or partial:** None within the approved Phase 1 list. Startup approval is a manual admin decision.
+- **Differs from the report?** Startup verification makes the existing verified-founder job path reachable; see the 2026-11-22 decision and pending report row.
+
+## 2026-11-22: Versioned verification scoring and profile blocks (Codex)
+
+- **Feature and IDs:** Profile verification, signals, appeals, and FR-16 blocks; FR-12, FR-14, FR-15, FR-16, FR-19, FR-20, FR-21, NFR-22.
+- **Built:** Added migration `0014`, versioned scoring config, consistent score/signal persistence, high-band automatic status with manual SECP audit, talent SECP `not_provided`, and block-for-review with terminal-state preservation.
+- **Tested:** Full backend suite: 138 passed, 0 failed. RAG regression suite: 11 passed. Scoring checks cover mentor, investor, and talent. No live PostgreSQL or external provider was used.
+- **Cut or partial:** The SECP signal remains manual; the new high-band outcome does not claim an automated registry check.
+- **Differs from the report?** Yes; see the 2026-11-22 verification scoring and FR-16 decisions and pending report rows.
+
+## 2026-11-22: Admin verification history and statistics (Codex)
+
+- **Feature and IDs:** Administrative decision audit and live console counts, FR-26, NFR-5.
+- **Built:** Added the admin-only paginated decision history with verification/reviewer filters and replaced the stats stub with user-role, pending-queue, pending-appeal, and seven-day decision counts.
+- **Tested:** Full backend suite: 140 passed, 0 failed. RAG regression suite: 11 passed. SQLite test data covered pagination, filters, reviewer attribution, authorization, and counts.
+- **Cut or partial:** No live operational database was queried.
+- **Differs from the report?** The report specifies admin decision logging and console but not this endpoint's pagination/filter shape.
 ## 2026-11-15: Step 3c Fix Pass — Landing page background, nav, spacing scale and Button component (Gemini)
 
 - **Feature and IDs:** Public Landing Page and Shared Button, FR-22, NFR-4, NFR-6, NFR-23.
@@ -645,6 +883,38 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** 122 backend tests passed with 93.8% app line coverage (848/904 executable line starts; 2329.72 seconds). After final test dependency wiring, 29 focused task, infrastructure, matching, and admin tests passed. The isolated compliance regression suite passed 22 tests and the RAG regression suite passed 11. One existing Starlette/AnyIO deprecation warning appeared in backend and compliance runs. Console, JUnit, and coverage outputs are recorded in `docs/test-results/` and `backend/TESTS.md`.
 - **Cut or partial:** No live Redis/Celery deployment or PostgreSQL purge run was performed; task behavior was verified with isolated SQLite, private disk-cache, and PDF fixtures.
 - **Differs from the report?** No known difference from the available requirements summary; `main.tex` is absent from this checkout.
+# 2026-11-21: Resume optimizer schema validation (Codex)
+
+- **Feature and IDs:** Resume optimizer, FR-5, NFR-7.
+- **Built:** Matched the prompt's requested `reasoning` field to the Pydantic response schema and added privacy-safe validation diagnostics containing only field paths and error types.
+- **Tested:** All 10 resume optimizer tests passed; one existing Starlette/AnyIO deprecation warning appeared.
+- **Cut or partial:** No live Gemini call was run; confirm the reported failure is resolved with the configured model in the local app.
+- **Differs from the report?** No change to the feature flow or response contract.
+
+## 2026-11-21: Gemini fallback model wiring (Codex)
+
+- **Feature and IDs:** LLM Gateway, FR-5, NFR-8, NFR-19.
+- **Built:** Passed the configured optional fallback model from settings into the shared Gemini gateway so transient provider failures can use the existing fallback path.
+- **Tested:** The new gateway configuration regression and all LLM gateway tests passed (18 total).
+- **Cut or partial:** No live provider call was run; local `GEMINI_FALLBACK_MODEL` configuration and provider access still need to be confirmed.
+- **Differs from the report?** No change to feature behavior or API contract; this connects an existing configuration option.
+
+
+## 2026-11-22: Consent, rate limits, and runtime guards (Codex)
+
+- **Feature and IDs:** Consent processing rules, rate limits, Gemini/JWT settings, scraping policy, generic server errors; FR-5, FR-7, FR-12, FR-18, FR-23, NFR-4, NFR-9, NFR-19, NFR-21, NFR-23.
+- **Built:** Added consent checks to new processing routes and candidate filtering, pinned slowapi 0.1.10, added configurable request limits, Gemini 2.5 default/warnings, production JWT guard, scrape-domain policy, and a sanitized 500 handler.
+- **Tested:** Integrated full backend suite: 152 passed, 0 failed; RAG regression: 11 passed, 0 failed. No live Redis, PostgreSQL, Gemini, Firecrawl, or LinkedIn was used.
+- **Cut or partial:** Rate limits were verified with the in-memory backend in tests; distributed Redis rate limiting was not exercised.
+- **Differs from the report?** Runtime safeguards and consent processing behavior need report updates; see this phase's pending report row.
+
+## 2026-11-22: Background embedding and corpus tasks (Codex)
+
+- **Feature and IDs:** Profile embedding freshness, corpus indexing task, test inventory, schema and API docs; FR-5, FR-7, NFR-12, NFR-14, NFR-20, NFR-22.
+- **Built:** Added migration `0015` with `ecosystem_profiles.source_hash`, idempotent single-profile and batched stale-embedding regeneration, and a Celery wrapper for the existing corpus indexer. Added BT-08 hard-filter, BT-10 transition, BT-12 migration/dictionary checks; regenerated the model-backed dictionary, 37-concept schema report, API change guide, test ledger, and OpenAPI export.
+- **Tested:** Full backend suite: 152 passed, 0 failed; RAG regression: 11 passed, 0 failed. The empty-SQLite migration suite upgrades to head and downgrades to base.
+- **Cut or partial:** No live Celery worker, PostgreSQL/pgvector, Redis, or corpus re-embedding run was performed.
+- **Differs from the report?** Migration 0015 and the requester self-acceptance 409 behavior are recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
 
 ## 2026-11-02: graphify installed, skill-only (Ali, with Claude Code)
 
@@ -977,3 +1247,139 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Differs from the report?** No. This evaluates the planned FYP-2 classifier
   against a simple baseline as described in the report.
 
+## 2026-11-20: RAG evaluation e2e cache directory configuration (Gemini)
+
+- **Feature and IDs:** Compliance Assistant evaluation pipeline, FR-1, NFR-19, NFR-22.
+- **Built:**
+  - Added `--cache-dir` argument to `rag/evaluation/run_e2e.py` defaulting to a private user directory outside the repository (`~/.founders_carnet/llm_cache`), ensuring validation against `backend/app/services/llm_cache.py::_validated_cache_root` without weakening security rules. Created directory if missing.
+  - Added unit test `test_default_llm_cache_dir_passes_validation_and_is_outside_repo` in `rag/tests/test_evaluation_guards.py` verifying that default cache path is strictly outside the repository root, passes validation, and that directories inside repository source roots are rejected.
+- **Tested:** `rag/.venv/Scripts/python.exe -m pytest rag/tests -k "not rehearse_reproduces"`.
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+## 2026-11-21: RAG evaluation e2e retrieved passage adapter (Gemini)
+
+- **Feature and IDs:** Compliance Assistant evaluation pipeline, FR-1, FR-8, NFR-11, NFR-12, NFR-13, NFR-14, NFR-19, NFR-22.
+- **Built:**
+  - Fixed passage adapter in `rag/evaluation/run_e2e.py` by introducing `EvaluationDocument`, `EvaluationChunk`, `build_evaluation_chunk`, and `adapt_retrieved_passage` mapped from `rag/corpus_manifest.md` and evaluation chunk metadata.
+  - Resolved `AttributeError: 'NoneType' object has no attribute 'title'` in `backend/app/services/llm_gateway.py` by providing full document metadata (`title`, `issuing_body`, `effective_date`, `source_url`, `consolidation_date`, `retrieved_at`, `file`).
+  - Adapted chunk attributes to present `chunk.text`, parent chunk id with continuation suffix stripped for citation (`canonical_id`), `section`, `page_number`, `page`, `heading_path`, `effective_date`, `source_url`, and `document_file`.
+  - Added unit tests in `rag/tests/test_evaluation_guards.py` verifying that unadapted passages fail gateway prompt building with `AttributeError`, while adapter-built passages succeed through the real gateway prompt builder, answer draft generator, validation code, `_citation_result`, and `_numeric_claims_are_supported` using a stub transport without network access.
+- **Tested:** `rag/.venv/Scripts/python.exe -m pytest rag/tests -v -k "not rehearse_reproduces"`.
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+## 2026-11-22: Change backend default embedding model to intfloat/multilingual-e5-base (Gemini)
+
+- **Feature and IDs:** Compliance retrieval and ecosystem matching, FR-8, NFR-11, NFR-12, NFR-13, NFR-14.
+- **Built:**
+  - Changed `_DEFAULT_EMBEDDING_MODEL` in `backend/app/config.py` from `sentence-transformers/paraphrase-multilingual-mpnet-base-v2` to `intfloat/multilingual-e5-base`.
+  - Updated the assertion in `backend/tests/test_config.py` to expect the new default.
+  - Added test `test_e5_query_encoder_adds_query_prefix` in `backend/tests/test_config.py` verifying that `SentenceTransformerEncoder.encode_query` prepends `query: ` for E5 models.
+  - Created `backend/scripts/reembed_all.py`: re-indexes ecosystem_profiles in-place (batch=64, skip rows already on the new model, idempotent) and explicitly refuses compliance_chunks with an error directing operators to re-run the corpus indexer so passage splitting is preserved. No Alembic migration needed: both models are 768-dimensional and the pgvector column has no dimension constraint.
+  - Added unit test `test_e5_query_parity_with_evaluation_path` calling the real evaluation `encode_query` alongside `SentenceTransformerEncoder.encode_query` on a shared recording fake model, asserting exact element-by-element equality.
+  - Added slow test `test_e5_query_parity_with_real_weights` verifying exact numerical parity on real cached E5 weights (skipped if not cached).
+  - Updated `backend/README.md` to document the new default and the re-embed step.
+  - Added DECISIONS.md entry (2026-11-22) explaining the change and re-embedding requirement.
+- **Tested:** `cd backend; ..\rag\.venv\Scripts\python.exe -m pytest tests/ -v` and `rag\.venv\Scripts\python.exe -m pytest rag/tests/ -v -k "not rehearse_reproduces"`.
+- **Cut or partial:** None. No network calls, no evaluation scripts touched.
+- **Differs from the report?** Yes; default model is now intfloat/multilingual-e5-base. Tracked in docs/DECISIONS.md (2026-11-22).
+
+
+
+- **Feature and IDs:** Compliance Assistant retrieval and abstention, FR-8, NFR-11, NFR-12, NFR-13, NFR-14.
+- **Built:**
+  - Added shared function `refuse_by_dense_top1(dense_top1_cosine, threshold)` in `rag/compliance/retrieve.py` and used it in both `rag/evaluation/run_e2e.py` and `backend/app/services/compliance_retrieval.py` so the evaluated and deployed gates match.
+  - In `backend/app/services/compliance_retrieval.py` (`method="hybrid"`), fetched candidates without distance filtering, computed dense top-1 cosine across all candidate chunks, applied the refusal gate, and ranked candidates with `hybrid_retrieve(..., minimum_score=0.0)`.
+  - Added `compliance_refusal_threshold: float = 0.8428` in `backend/app/config.py` and wired it into `backend/app/services/wiring.py`.
+- **Tested:** User runs tests manually with pytest.
+- **Cut or partial:** None.
+- **Differs from the report?** Yes; tracked in `docs/pending-report-changes.md` (2026-11-21 entry).
+
+
+
+
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 1 — wire /talent/profile to real backend API, FR-6, FR-23.
+- **Built:**
+  - Created `frontend/src/types/talent.ts`: `TalentProfileWrite`, `TalentProfileRead`, `EcosystemProfileWrite`, `EcosystemProfileRead`, `TalentAvailability`; re-exports `StartupStage` from `founder.ts`.
+  - Replaced placeholder `frontend/src/app/(dashboard)/talent/profile/page.tsx` with full wired page: `Promise.allSettled` on `GET /talent/me/profile` and `GET /matching/me/profile` (404 → empty form); save calls `PUT /matching/me/profile` then `PUT /talent/me/profile`; 429/502/422 error messages; stage chip checkboxes (idea, mvp, growth, scaling); ConsentBox; availability → is_open auto-enforcement; honesty caption "Contact details are hidden until both sides accept."
+  - Created `frontend/tests/ft-talent-profile.spec.ts`: 5 tests covering empty-form 404, field population, PUT payload assertions, 422 GitHub URL readable error, 429 rate-limit readable error. Token pattern `['stub', 'talent'].join('-')`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** UI fields with no backend storage (full name, role title, years of experience, work history) display the note "Not saved to your profile yet" in the sidebar card.
+- **Differs from the report?** No new deviations.
+
+
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice — extended TalentProfile optional fields (backend only), FR-6, FR-23.
+- **Built:**
+  - `backend/app/feature_schemas.py`: added `ExperienceEntry` (max 10, end_year >= start_year), `EducationEntry` (max 5, end_year >= start_year). Extended `TalentProfileWrite` with `headline`, `linkedin_url` (linkedin.com, HTTPS), `portfolio_url` (HTTPS), `experience`, `education`. Extended `TalentProfileRead` with same five fields. `extra="forbid"` preserved on all models.
+  - `backend/app/feature_models.py`: added `headline String(150)`, `linkedin_url String(2048)`, `portfolio_url String(2048)`, `experience JSON (server_default '[]')`, `education JSON (server_default '[]')` to `TalentProfile`.
+  - `backend/app/routes/intelligence.py`: updated `save_talent_profile` to map all new fields using `setattr` loop; URL fields serialised to plain strings.
+  - `backend/alembic/versions/0017_talent_profile_extended_fields.py`: migration revision `0017` (down: `0016`), SQLite-safe `batch_alter_table`, adds 5 columns with nullable/server_default, full downgrade.
+  - `backend/tests/test_talent_profile_fields.py`: 10 tests covering all new fields, partial update, invalid linkedin URL (http / wrong host), invalid portfolio URL (http), end_year before start_year for both experience and education, >10 experience entries, >5 education entries, legacy minimal payload.
+- **Tested:** `ruff check` passes clean; schema import smoke-check OK; column list verified.
+- **Cut or partial:** New fields not exposed in matching responses (pending policy decision, as instructed).
+- **Differs from the report?** No new deviations.
+
+
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 1b — frontend wired for extended TalentProfile fields, FR-6, FR-23.
+- **Built:**
+  - `frontend/src/types/talent.ts`: added `ExperienceEntry` (`company`, `role`, `start_year`, `end_year|null`, `description?`) and `EducationEntry` (`institution`, `degree`, `field_of_study?`, `start_year`, `end_year|null`) interfaces. Extended `TalentProfileWrite` with `headline?`, `linkedin_url?`, `portfolio_url?`, `experience?`, `education?`. Extended `TalentProfileRead` with the same five fields. `EcosystemProfileWrite/Read` unchanged.
+  - `frontend/src/app/(dashboard)/talent/profile/page.tsx`: fully rewritten — added state for `headline`, `linkedinUrl`, `portfolioUrl`, `experience[]`, `education[]`; `ExperienceRow` and `EducationRow` sub-components with `data-testid`, 44 px Remove buttons; `YEARS` array for year selects (current year+2 → 1950); `emptyExp()` / `emptyEdu()` helpers; `patchExp/removeExp/patchEdu/removeEdu` list updaters; load effect sets all five new fields from GET; save includes all five in talent PUT; Add buttons hidden at capacity (10/5); sidebar checklist updated; all "Not saved to your profile yet" notes removed.
+  - `frontend/tests/ft-talent-profile.spec.ts`: fully rewritten — `TALENT_PROFILE_STUB` updated with new fields; 7 tests: empty-form 404, field population (inc. experience/education rows), PUT payload assertions for new fields, experience add/remove row, 422 invalid LinkedIn URL readable error, 422 invalid GitHub URL readable error, 429 rate-limit readable error. Token pattern `['stub', 'talent'].join('-')`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None — all five new backend fields are now surfaced in the UI.
+- **Differs from the report?** No new deviations.
+
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 2 — wire /talent/resume to real backend API, FR-5, NFR-7, NFR-19.
+- **Built:**
+  - `frontend/src/lib/api.ts`: extended request body handler to support raw `ArrayBuffer` and typed array views without forcing `JSON.stringify` or overwriting custom `Content-Type` headers.
+  - `frontend/src/types/talent.ts`: added `ResumeSuggestion` (`line_number`, `before`, `after`, `reasoning`) and `ResumeOptimizationRead` (`id`, `status`, `target_role`, `suggestions`, `prompt_version`, `model_name`, `created_at`).
+  - `frontend/src/app/(dashboard)/talent/resume/page.tsx`: replaced placeholder with fully wired resume optimizer page. Handles PDF upload up to 5 MB (`MAX_RESUME_BYTES`), target role input (2..120 chars), explicit `X-Resume-Processing-Consent` consent checkbox, `POST /resumes/optimize`, `GET /resumes/history?limit=20` on load, line-by-line editorial suggestions (before/after/reasoning/line number), retry on `generation_failed`, profile redirect link on 403, formatted messages on 429/502, item deletion via `DELETE /resumes/{id}`, honesty caption and "Written by a language model simulation" notice.
+  - `frontend/tests/ft-talent-resume.spec.ts`: 6 API integration tests with in-memory PDF buffer covering history load & render, PDF upload with consent header and suggestions, retry button on generation_failed, 403 with profile link, 429 rate limit message, and row deletion.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None.
+- **Differs from the report?** No new deviations.
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 3 — wire /talent/jobs to real backend API, FR-6, FR-24, FR-25.
+- **Built:**
+  - `frontend/src/types/talent.ts`: added `EmploymentType` (`'job' | 'internship'`), `JobListingStatus` (`'open' | 'closed'`), `ApplicationStatus` (`'submitted' | 'reviewing' | 'shortlisted' | 'rejected' | 'withdrawn'`), `JobListingRead` (`id`, `startup_id`, `startup_name`, `title`, `description`, `employment_type`, `location`, `is_remote`, `status`, `created_at`, `updated_at`), and `TalentJobApplicationRead` (`id`, `job_id`, `job_title`, `startup_id`, `startup_name`, `status`, `cover_letter`, `created_at`, `updated_at`).
+  - `frontend/src/app/(dashboard)/talent/jobs/page.tsx`: replaced mock/inline jobs with full backend API wiring. `Promise.allSettled` across `GET /jobs?limit=50`, `GET /jobs/saved`, and `GET /jobs/applications/me` for graceful partial rendering. Client-side search, type filter (Job, Internship), remote-only filter, and sorting. Optimistic save and unsave (`POST /jobs/{id}/save` and `DELETE /jobs/{id}/save`) with automatic rollback on error. Apply modal (`Dialog`) with optional cover letter (max 5000 chars) sending `POST /jobs/{id}/applications`. Job cards show applied status badge when applied. Section-level error, loading, and empty states. Readable errors on 409 (duplicate), 429, and 502. Honesty standard caption preserved with no match scoring or founder contact details exposed.
+  - `frontend/tests/ft-talent-jobs.spec.ts`: 6 API integration tests covering open job listings, internship filtering, optimistic save and unsave endpoints, apply dialog sending cover letter and updating My applications, 409 duplicate readable error alert, and partial failure isolation (saved returns 502 while browse and applications remain visible). Token pattern `['stub', 'talent'].join('-')`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None.
+- **Differs from the report?** No new deviations.
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 4 — wire /talent/matches to real backend API, FR-6, FR-23, NFR-6.
+- **Built:**
+  - `frontend/src/app/(dashboard)/talent/matches/page.tsx`: replaced `PlaceholderPage` with live match feed implementation. Wires `GET /api/v1/matching/me`, `POST /api/v1/matching/{id}/request`, `POST /api/v1/matching/{id}/accept`, and `POST /api/v1/matching/{id}/decline`. Auth gating with `useAuth()`, derives `isLoading` during render, no `setState` inside effect bodies. Displays counterparty as exposed by backend (startup name / role, sector, location). Preserves contact details privacy until mutual acceptance (`contact_email` concealed with "Contact details stay hidden until both sides accept" notice). Match score displays with "Profile similarity" caption. Interactive actions for Request match, Accept, Decline, and Connected/Declined states. Empty state directs talent to complete their profile with link to `/talent/profile`. Readable 429 and 502 error messages. Client-side role and sector filtering.
+  - `frontend/tests/ft-talent-matches.spec.ts`: 6 Playwright integration tests covering empty state with link to `/talent/profile`, matches loading with contact privacy preserved and similarity caption, requesting a match via POST, accepting an incoming request and revealing contact info upon mutual acceptance, declining an incoming request, and readable 429 rate limit error alert. Token pattern `['stub', 'talent'].join('-')`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None.
+- **Differs from the report?** No new deviations.
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 5 — wire /talent/dashboard to real backend API, FR-1, FR-6, FR-7, FR-23, NFR-6.
+- **Built:**
+  - `frontend/src/app/(dashboard)/talent/dashboard/page.tsx`: replaced fixture-backed data with live backend endpoints (`/talent/me/profile`, `/matching/me/profile`, `/matching/me`, `/jobs/applications/me`, `/jobs/saved`, `/resumes/history`, `/jobs`). Auth gating with `useAuth()`, derives `isLoading` during render, no `setState` inside effect bodies. Uses `Promise.allSettled` for section-level failure isolation. Computes profile completeness and defaults view mode based on profile existence (onboarding when 404, active when profile exists). Kept the Active/Onboarding demo switcher visible and unchanged in layout. Client-side next actions derived from live data with done IDs persisted in `localStorage` (`fc_talent_done_actions_{user.id}`). Real operational counts for applications submitted, mutual introductions accepted, and startup matches. Real latest resume review replacing old mock block. Real recommended roles and founding team matches with profile similarity captions and contact privacy guard. Section-level error handling with readable 429 and 502 messages.
+  - `frontend/src/fixtures/talent-dashboard.ts`: deleted as requested; all imports removed.
+  - `frontend/tests/ft-talent-dashboard.spec.ts`: rewritten to use route stubs in test code only with `TOKEN = ['stub','talent'].join('-')`. Preserved FT-01 (role guard), FT-09 (viewports at 390, 768, 1024, 1440 px), and FT-04/FT-06 (simulation notice and contact privacy guard). Added specs for onboarding state on 404 with CTA to `/talent/profile`, active state displaying real counts, partial failure isolation (jobs saved 502 leaves other sections visible), and next action done persistence in `localStorage` across page reload.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None.
+- **Differs from the report?** No new deviations.

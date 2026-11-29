@@ -1,0 +1,13 @@
+split,id,citation_correct,unsupported_claim,date_correct,reason
+dev,q022,true,false,,The cited chunk explicitly lists a paid fee challan of Rs. 5000 in item 5.
+dev,q023,true,false,,The cited chunk confirms the Commission reviews and evaluates applications within forty-five working days after initial screening.
+dev,q024,true,false,,The cited chunk provides the full list of eleven application categories and the option to request a new category.
+dev,q025,true,false,,The cited chunk outlines the step-by-step procedure and URL for Iris e-enrollment.
+dev,q026,true,false,,The cited chunk details the procedure for resetting a forgotten Iris password.
+dev,q027,true,false,,The cited chunk provides the exact navigation steps and procedure to apply for an income tax return filing extension on Iris.
+test,q002,true,false,,The cited chunk gives 11,000 rupees as the fee for electronic submission under item 5.
+test,q003,true,true,,The chunk specifies a maximum fee of Rs. 10,000 for electronic filing while Rs. 20,000 applies to physical submission.
+test,q008,true,false,,The cited chunk lists business letterhead, utility bill under three months old, and tenancy or ownership evidence as attachments.
+test,q010,true,false,,The cited chunks establish under Section 154A that tax is deducted on realization and treated as final tax rather than exempt.
+test,q013,true,false,,The cited circular confirms that incorporation data is transmitted automatically to FBR to register the company without a separate application.
+test,q014,true,false,,The cited chunk explicitly defines the purpose of the sandbox as live testing in a controlled environment to assess viability and regulatory compatibility.

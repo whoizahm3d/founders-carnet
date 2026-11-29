@@ -1,5 +1,183 @@
 # Decisions log
 
+## 2026-11-28: Add full required startup fields to Founder Profile form
+
+**Context:** The initial prototype of `/founder/profile` only exposed 5 input fields (startup name, description, sector, team, product link). However, the backend schema `StartupCreate` and database model require `stage`, `location`, `business_model`, `traction_summary`, `customer_count`, and `skills`.
+
+**Decision:**
+1. Added real form inputs for `stage` (select: idea, mvp, growth, scaling), `location` (text input), `business_model` (textarea), `traction_summary` (textarea), `customer_count` (numeric input), and `skills` (comma-separated text input) to `/founder/profile`.
+2. Rejected the use of hardcoded fake defaults on creation (such as defaulting location to Karachi or copying team text into business model) to ensure the database contains authentic founder-provided information.
+3. If a founder has no startup registered yet, downstream screens (readiness, matches, pitch) show an honest empty state directing the founder to complete their startup profile first.
+4. Mapped form submissions to `PUT /api/v1/founders/me/profile`, `POST` or `PATCH /api/v1/founders/me/startups`, and `POST /api/v1/founders/me/startups/{id}/verification-request`.
+
+**Why:** Grounding the profile form in the actual backend contract eliminates schema validation errors (422 Unprocessable Entity) and ensures readiness assessments and ecosystem matching receive authentic data.
+
+## 2026-11-27: Built schema follows backend code as tested source of truth
+
+**Context:** The report data dictionary and ERD in `docs/report/main.tex` and the deployed FastAPI backend models/schemas in `backend/app/` have differences in table structures, naming conventions, primary key types, and specific columns (such as unified `ecosystem_profiles` vs separate mentor/investor profile tables, integer IDs vs UUIDs, `ticket_size_min_pkr` Float vs `ticket_min` numeric, and compliance outcome statuses `answered`/`abstained`/`failed` vs `answer`/`refuse`/`fail`).
+
+**Decision:**
+1. The built frontend and API client treat the backend implementation (`backend/app`) as the executable source of truth for all API shapes, request payloads, response bodies, and primary key types (`id: number`).
+2. Mappings and adapters are used where frontend view models benefit from specific structures, without mutating backend request or response contracts.
+3. Every difference between `docs/report/main.tex` and the code is documented with an explicit reason in `docs/pending-report-changes.md`.
+4. The report design baseline tables that are not yet built in code (`match_request`, `reranking_score`, `rank_position`, `model_version`, separate `compliance_answer`) are recorded as design baselines rather than runtime discrepancies.
+
+**Why:** Prevents breaking running, tested backend routes and maintains full synchronization between running client code and server schemas, while creating an audit trail for future report revisions.
+
+## 2026-11-27: Register form includes Full Name input field
+
+**Context:** DESIGN.md originally specified registration fields as "email, password with a strength bar, role select". The backend registration schema (`UserRegisterRequest`) requires `full_name` (1 to 255 characters). Deriving full name from email creates noisy, incorrect persona names.
+
+**Decision:**
+1. Added a required "Full name" text input (`autocomplete="name"`, minLength 1, maxLength 255) to the register form (`frontend/src/app/(auth)/register/page.tsx`).
+2. Updated DESIGN.md and frontend test contracts to reflect the required `Full name` field.
+3. Passed `fullName` directly to `registerApi` which delivers `full_name` in the POST `/api/v1/auth/register/{role}` payload.
+
+**Why:** Eliminates client-side heuristics, provides clean user profile names matching backend validation rules, and ensures first-class compatibility with the backend auth contract.
+
+## 2026-11-26: Landing page Product preview role switcher architecture
+
+**Context:** The landing page Section 6 (#preview) required a product preview demonstrating the workspace. DESIGN.md originally envisioned a single glass-framed image of the Founder dashboard screen.
+
+**Decision:**
+Implemented a role switcher presenting five distinct dashboard tabs (Founders, Talent, Mentors, Investors, Admin; default Founders) within one single glass frame:
+1. Five real dashboards: The platform serves five distinct user roles with dedicated interfaces. Showing only the founder dashboard obscured the talent job board, mentor advisory queue, investor dealflow, and admin review console.
+2. Single glass frame: Rather than a grid of five separate cards, only one dashboard image is visible at a time inside the glass frame, preserving the intentional visual focus, soft glow composition, and clean whitespace mandated by DESIGN.md.
+3. Accessible tablist pattern: Accessible keyboard navigation (ArrowLeft and ArrowRight, Home, End), roving tabIndex, 44px touch targets on mobile, 2px focus ring, and motion-reduce:transition-none styling.
+4. Transparency notice: Added "Screens show sample data." below the frame to state clearly that the names and metrics are fictional sample data.
+
+**Why:** Gives prospective users an honest, representative view of all five workspaces while maintaining a single focal point and zero visual clutter.
+
+## 2026-11-25: Admin dashboard architecture, typed fixtures, and finality rule consistency
+
+**Context:** The admin console (/admin/dashboard) needed implementation to match DESIGN.md v3.9.2, the design reference `admin_console`, and consistency with the mentor and investor dashboards.
+
+**Decision:**
+1. Built `/admin/dashboard` using canonical Tailwind tokens and shared UI components (`Button`, `Badge`, `Dialog`), completely eliminating legacy CSS modules (`Dashboard.module.css`, `AdminQueue.module.css`).
+2. Created `src/fixtures/admin-dashboard.ts` using Maryam Siddiqui's persona: Platform Administrator, Karachi.
+3. Used purely fictional cast members: Munshi Books (Bilal Ahmed, Karachi, Seed), Chenab Pay (Daniyal Shah, Lahore, Seed), Nida Farooq (Senior Flutter Developer, Karachi), Mehran Works (Tariq Mehmood, Karachi, Pre-seed), and Bolan Commerce (Haris Khan, Karachi).
+4. Reconciled finality wording to strictly match what was in the existing page: "Review escalated profiles and appeals. Rejection is final." and "Rejection is final. The user cannot appeal."
+5. SECP status displayed strictly as a plain field label with "Provided" or "Not provided" with zero verification claims.
+6. Readiness scores carry the mandatory caption "A rubric guide, not a funding probability"; made-up profile strength percentages dropped; completeness retained only as from existing page.
+7. Verification policy panel text replaced with plain note on existing review rules.
+8. Added `admin: 'Maryam Siddiqui'` to `MOCK_DISPLAY_NAMES` in `src/lib/auth.ts`.
+
+
+## 2026-11-24: Investor dashboard architecture, typed fixtures, and persona consistency
+
+**Context:** The investor dashboard (/investor/dashboard) needed implementation to match DESIGN.md v3.9.2, the design reference `investor_dashboard_sana_rauf`, and persona consistency with the founder dashboard.
+
+**Decision:**
+1. Built `/investor/dashboard` with shared UI components (`Button`, `Badge`, `Dialog`, `EmptyState`) and canonical Tailwind tokens, replacing the legacy CSS module implementation.
+2. Created `src/fixtures/investor-dashboard.ts` using Sana Rauf's persona: Angel Investor, Karachi; Fintech and Digital commerce; Pre-seed; ticket range PKR 2.5M to 10M.
+3. Included Munshi Books (Bilal Ahmed, Karachi, Seed fintech) among the recommended founders alongside other fictional entities (Chenab Pay, Mehran Works, Indus Logistics, Ravi Health, Korangi Tech, Bolan Commerce). Zero real company names.
+4. Omitted readiness scores from investor match cards and dialogs to maintain strict consistency with the no-invented-numbers rule.
+5. Counts on the operational summary monolith derive strictly from fixture arrays with no invented deal metrics or returns.
+6. Added `investor: 'Sana Rauf'` to `MOCK_DISPLAY_NAMES` in `src/lib/auth.ts`.
+
+
+## 2026-11-24: Mentor dashboard architecture, typed fixtures, and role consistency
+
+**Context:** The mentor dashboard (/mentor/dashboard) needed implementation to match DESIGN.md v3.9.2, the design reference `mentor_dashboard_asad_khan`, and cross-screen consistency with the founder and talent dashboards.
+
+**Decision:**
+1. Built `/mentor/dashboard` with shared UI components (`Button`, `Card`, `Badge`, `Dialog`, `EmptyState`) and canonical Tailwind tokens, replacing the legacy CSS module implementation.
+2. Created `src/fixtures/mentor-dashboard.ts` using Asad Khan's profile ("Mentor, Ex-VP Product Sindhu Pay", B2B SaaS and Product ops tags) matching his mentor card on the founder dashboard.
+3. Used purely fictional startup names (Munshi Books, Mehran Works, Chenab Pay, Indus Logistics, Ravi Health, Korangi Tech, Bolan Commerce) with zero real company names, and zero raw contact details (emails or phone numbers).
+4. Counts on the operational summary monolith derive strictly from fixture arrays with no invented statistics, cohort labels, or growth deltas.
+5. Added `mentor: 'Asad Khan'` to `MOCK_DISPLAY_NAMES` in `src/lib/auth.ts`.
+6. Office hours scheduling was omitted because scheduling is not part of the active feature scope.
+
+
+## 2026-11-22: Change backend default embedding model to intfloat/multilingual-e5-base
+
+**Context:** Backend default embedding model (compliance_chunks, ecosystem_profiles) must match the evaluated primary config (FR-8, NFR-11 to NFR-14).
+
+**What we tried:** Pre-registered evaluation used intfloat/multilingual-e5-base with hybrid retrieval and a dense top-1 cosine refusal threshold of 0.8428. The backend defaulted to sentence-transformers/paraphrase-multilingual-mpnet-base-v2 (provisional since 2026-10-17), causing a mismatch between the served and evaluated configurations.
+
+**Decision:** Change `_DEFAULT_EMBEDDING_MODEL` in `backend/app/config.py` to `intfloat/multilingual-e5-base`. The encoder (`rag.compliance.embeddings.SentenceTransformerEncoder`) already applies `query: ` and `passage: ` prefixes correctly for E5 models in both the compliance query path and the ecosystem profile matching path. No schema migration is needed because both MPNet and E5-base produce 768-dimensional vectors and the pgvector column has no fixed dimension constraint.
+
+Re-embedding is required on any existing database. Two separate steps:
+
+1. **Compliance chunks:** Re-run the corpus indexer (`cd backend; python -m app.services.corpus_indexer`). The indexer calls `encoder.prepare_chunks()`, which correctly splits the 53 of 240 chunks that exceed E5's 512-token limit into continuation passages (producing 301 passages total, matching the evaluated config). The indexer is idempotent for text that has not changed: it re-embeds only rows whose `embedding_model` differs from the configured model. `backend/scripts/reembed_all.py` handles `ecosystem_profiles` only and explicitly refuses `compliance_chunks` with an error directing operators to the indexer instead.
+
+2. **Ecosystem profiles:** Run `python backend/scripts/reembed_all.py`. Profile texts are symmetric (both sides use `encoder.encode()` with the `passage: ` prefix). The matching query in `backend/app/routes/intelligence.py` filters candidates by `EcosystemProfile.embedding_model == embedding_model`, so existing MPNet-encoded profiles are invisible to E5 queries and must be re-embedded. The script is **untested on a live pgvector database** and must be verified on a database snapshot or staging environment first.
+
+**Parity verification and passage splitting:**
+- Fast parity test: `test_e5_query_parity_with_evaluation_path` imports and calls the real `rag.evaluation.run_e2e.encode_query` alongside `SentenceTransformerEncoder.encode_query` on a recording fake model, asserting exact element-by-element equality.
+- Slow parity test: `test_e5_query_parity_with_real_weights` (marked slow) loads real cached weights of `intfloat/multilingual-e5-base` and asserts exact numerical parity (within 1e-6) between the backend encoder and the evaluation encoder; it skips cleanly if the model is not in the local cache.
+- Passage splitting (301 passages from 240 chunks) is handled exclusively by the corpus indexer via `prepare_chunks()`. `reembed_all.py` refuses `compliance_chunks` to eliminate the risk of silent chunk truncation.
+
+**ruff format status:** `ruff check .` passes on the backend. `ruff format --check .` reports 30 pre-existing files that would be reformatted; none were introduced by this branch. Whether CI enforces format checking should be confirmed before merging.
+
+**Why:** Aligns the production serving path with the evaluated design. The refusal gate threshold 0.8428 was tuned specifically on E5 cosine scores. Using MPNet at serving time while the threshold was tuned on E5 would invalidate the abstention calibration.
+
+**Follow-ups:** Run `backend/scripts/reembed_all.py` on any existing database before deploying. Update `docs/ai_rag_and_model_training_playbook.md` Section 4.1. Profile embeddings in `ecosystem_profiles` must also be regenerated since the matching query in `backend/app/routes/intelligence.py` filters candidates by `EcosystemProfile.embedding_model == embedding_model`; existing MPNet-encoded profiles will not be returned.
+
+## 2026-11-21: Shared dense top-1 cosine refusal gate and hybrid ranking alignment
+
+**Context:** Compliance RAG system retrieval pipeline and abstention gating (FR-8, NFR-11 to NFR-14, Section 4.4 and Section 4.5 of the report). Synchronizing the deployed service refusal logic with the pre-registered evaluation design.
+
+**What we tried:** The previous hybrid retrieval path applied `minimum_score` directly to dense rows, BM25 rows, and the fused reciprocal rank fusion (RRF) score `min(1.0, score * (rrf_k + 1) / 2.0)`.
+
+**What we found:** A candidate chunk present in only one ranking receives an RRF contribution of at most 1/(60+1) = 0.5 under the fused score formula. When `minimum_similarity = 0.8` was configured, hybrid retrieval filtered out all candidate passages unless BM25 also produced a score >= 0.8, which theoretical upper-bound normalized BM25 rarely assigns. This caused `ComplianceAnswerService` to refuse virtually all queries and broke backend test suites (`test_supported_answer_is_saved_with_its_citation`, `test_gemini_error_is_logged_and_failed_query_is_recorded`, `test_gateway_generation_failure_is_logged_once_and_failed_query_is_saved`).
+
+**Decision:**
+1. Decouple retrieval ranking from the refusal gate: for `method="hybrid"`, fetch active candidates of the configured model without a distance filter in the database query.
+2. Evaluate refusal against the candidate set using a shared function `refuse_by_dense_top1(dense_top1_cosine, threshold)` in `rag/compliance/retrieve.py`, used identically in `backend/app/services/compliance_retrieval.py` and `rag/evaluation/run_e2e.py`.
+3. If not refused, call `hybrid_retrieve` with `minimum_score=0.0` over the unfiltered candidates to rank passages, matching the evaluation pipeline.
+4. Add `compliance_refusal_threshold: float = 0.8428` to backend config, matching the pre-registered dev-tuned threshold on 3 negative examples.
+
+**Why:** Aligns the deployed service with the pre-registered evaluation protocol where hybrid provides cross-lingual ranking while dense top-1 cosine serves as the refusal gate.
+
+**Follow-ups:** Update `docs/pending-report-changes.md` and `docs/build-log.md`. If the backend default embedding model changes to `intfloat/multilingual-e5-base`, stored chunks in `compliance_chunks` and ecosystem profiles in `ecosystem_profiles` must be regenerated.
+
+## 2026-11-20: Pre-registered compliance evaluation configuration and test guard policy
+
+**Context:** Compliance RAG system evaluation (FR-8, NFR-11 to NFR-14, Research Question 2, Section 4.5 of the project report and playbook). Establishing the primary deployed retrieval pipeline, refusal gate threshold, and the protocol for the single held-out test split evaluation.
+
+**What we tried:** Benchmarked dense, BM25, and hybrid (RRF k=60) retrieval on the 12 development questions (9 answerable, 3 unanswerable) across MPNet and multilingual-e5-base. Tuned the abstention threshold on the 3 unanswerable dev questions and evaluated default (0.4) vs tuned thresholds.
+
+**What we found:** On the development split (n=9 answerable questions), MPNet hybrid and E5 hybrid both achieved 8/9 Recall@5 hits (88.9%, Wilson 95% interval [0.565, 0.980]), and E5 BM25 also scored 8/9 hits. With n=9, confidence intervals are broad and dev results do not statistically separate the configurations. However, BM25 alone cannot match across English queries and Urdu or mixed-language statutory texts, which is a core project requirement. On the 3 unanswerable dev questions, E5 dense top-1 cosine scores separated negatives from positives with an optimal threshold of 0.8428 (tied range 0.842750 to 0.842938).
+
+**Decision:**
+1. Primary retrieval configuration: intfloat/multilingual-e5-base with hybrid retrieval (BM25 + Dense RRF, k=60, top 5). This is a principled design choice for cross-lingual coverage rather than an empirical dev win.
+2. Refusal gate: Questions whose E5 dense top-1 cosine similarity falls below 0.8428 are refused immediately before generation. This threshold rests on 3 negative dev examples. Downstream rule checks (citation membership, numeric/date claim fidelity, effective date presence) and the LLM grounding validator (compliance-grounding-v1) remain active.
+3. Test split retrieval evaluation: All six configurations (MPNet and E5 across dense, BM25, hybrid) will be evaluated once on the 14-question test split under strict guard enforcement (clean working tree for code, lock file, explicit --confirm-test-run flag). Test metrics will be recorded in retrieval.csv and retrieval_summary.csv but will never be used to alter configuration choices.
+4. End-to-end evaluation: Run exclusively for the primary configuration against a no-retrieval baseline (gemini-2.5-flash, temperature 0.0). Results are recorded in e2e.csv with human labels (citation_correct, unsupported_claim, date_correct) left for subsequent manual audit.
+
+**Why:** Pre-registering the primary configuration and locking test evaluation prevents post-hoc selection, overfitting to the test split, and metric p-hacking.
+
+**Follow-ups:** Enforced through rag/evaluation/guards.py in run_test_retrieval.py and run_e2e.py. Update docs/build-log.md, docs/pending-report-changes.md, and rag/evaluation/README.md.
+
+## 2026-11-20: BM25 score normalization fix and dev-12 re-run
+
+**Context:** The BM25 retriever in `rag/compliance/retrieve.py` is used in the hybrid retrieval pipeline and its top score drives abstention threshold tuning. The score feeds directly into the hybrid RRF signal and determines whether a question is abstained on.
+
+**What we tried:** Inspected the original `bm25()` function in `rag/compliance/retrieve.py`. The old normalization divided each BM25Plus raw score by `max(scores)`, which forces the top result of every query to score exactly 1.0 regardless of actual match quality.
+
+**What we found:** Scores normalized to the query-specific maximum are not comparable across queries. Every query's top result gets 1.0, so the abstention threshold cannot distinguish a strong match from a weak one. After the fix, the BM25 top score for a question like q017 (outside corpus) is visibly lower than for q001 (strong lexical match). The old retrieval results show all BM25 top scores as 1.0, confirming the bug.
+
+**Decision:** Replace the in-query maximum normalization with a theoretical upper bound: `sum(IDF(token) * (k1 + 1 + delta) for token in unique_query_tokens)`. This bound is the maximum score any single document could receive for the query given the corpus IDF values, so scores are calibrated and cross-query comparable. All returned scores are still clamped to [0, 1].
+
+**Why:** Cross-query comparable BM25 scores are required for the hybrid abstention threshold to generalize. With the old normalization the threshold had no signal from BM25 top scores.
+
+**Follow-ups:** Dev-12 re-run results (retrieval.csv, retrieval_summary.csv, abstention_tuning.csv) supersede the dev-6 results archived as `retrieval_dev6_superseded.csv`. The report must reflect the new BM25 normalization method and the tuned abstention threshold from the dev-12 run. Update pending-report-changes.md.
+
+## 2026-11-19: Expand the compliance evaluation development split
+
+**Context:** The compliance RAG evaluation uses a fixed development and test split. The first development retrieval run used 6 development questions and 14 held-out test questions.
+
+**What we tried:** We ran dense, BM25 and hybrid retrieval on the original 6-question development split using MPNet and multilingual E5. The test split was not run.
+
+**What we found:** Six new answerable questions were written after that first development run. Adding them grows the development split from 6 to 12 questions. The test split remains unchanged at 14 questions.
+
+**Decision:** Add the six new answerable questions to the development split only. Re-run the development retrieval evaluation and tune abstention thresholds again before relying on any development metrics. Do not change or run the test split.
+
+**Why:** The prior development metrics and tuned thresholds were based on six questions, so they do not measure the expanded development set. Preserving the test split protects its held-out status.
+
+**Follow-ups:** Confirm each proposed chunk mapping against its source PDF, re-run the development retrieval comparison without downloading models, regenerate the evaluation result files and RESULTS.md, and state in the report that the original development figures and thresholds were superseded.
+
 ## 2026-11-15: Social auth options (LinkedIn, Google, GitHub) and demographic field handling in /login and /register
 
 **Context:** The report specifies FR-22 (social sign in via LinkedIn and email) and omits Google and GitHub, while prototype reference screens show Google and GitHub options. Furthermore, the backend registration schema requires `full_name`, but the prototype and DESIGN.md v3.9 intentionally omit Full Name, Profession, and Age fields from the auth cards.
@@ -605,6 +783,56 @@ Dated entries, newest first. Each entry has the context, what was tried, what wa
 
 **Follow-ups:** Update the report's gateway description to specify sanitized metadata rather than prompt/evidence persistence and describe the 24-hour user-scoped cache and its deletion cleanup.
 
+## 2026-11-22: Verification score bands with manual SECP follow-up
+
+**Context:** The manual SECP checker always reports `pending_manual_review`, so requiring an SECP `verified` outcome made the high band unable to produce `auto_verified`. Defaults also needed to let a complete profile reach the high band without LinkedIn OAuth.
+
+**Decision:** Keep the SECP check manual and keep its pending result in the signal audit. A high aggregate score becomes `auto_verified`; reviewers retain the decision log and can revoke it later. Store the weights and thresholds in versioned `backend/app/verification_config.json` and include the version and active values in `threshold_version`. Talent has no SECP entity and records `not_provided` with score 0.0. Signal rows are copied from the scoring result so their weighted sum matches the saved total.
+
+**Why:** This makes FR-14's high/review/low bands reachable without claiming an automated legal-record check. The signal remains transparent, the manual review boundary remains explicit, and incomplete profiles can stay in the review band.
+
+**Follow-ups:** Update the report's verification decision flow and signal-score defaults; retain manual SECP review as a reviewer follow-up.
+
+## 2026-11-22: Profile block uses the FR-16 review lock
+
+**Context:** FR-16 requires blocked profiles to go to human review and stop rescoring, while existing report state transitions could overwrite appeal or rejected statuses.
+
+**Decision:** Add a public-role block operation recorded in the existing profile report table with `kind=block`. Only verified, auto-verified, and pending-review cases change to `pending_review`; appeal-pending and final rejected states remain visible. Every report or block locks rescoring and appends a decision-log row.
+
+**Why:** This keeps review state auditable and prevents user reports from hiding a final rejection or an appeal already in progress.
+
+**Follow-ups:** Update the report's FR-16 API and status transition description.
+
+## 2026-11-22: Founder startup verification review queue
+
+**Context:** The job board restricts posting to verified startups, but no current founder-facing process could set `Startup.is_verified`, leaving the FR-24 posting path unreachable outside direct database edits.
+
+**Decision:** Add an owner-only startup verification request and an admin-only review queue. Store each request and reviewer decision in `startup_verification_requests`; approval sets `Startup.is_verified`, while rejection leaves it false.
+
+**Why:** This closes the operational path required to use the already implemented verified-founder job board, while keeping the decision auditable and away from public registration or self-verification.
+
+**Follow-ups:** Update the report's FR-24 workflow and backend API description to include startup verification review.
+
+
+## 2026-11-22: Model-backed data dictionary (Option A)
+
+**Context:** The report schema diagram includes 37 FYP-1 concepts, while the active SQLAlchemy schema has fewer physical tables because several concepts are merged or stored as JSON.
+
+**Decision:** Generate `docs/data_dictionary.md` from the live SQLAlchemy models (Option A), and retain the complete 37-row FYP-1 comparison in `docs/schema_gap_report.md`. Unbuilt concepts remain marked as designed for FYP-2.
+
+**Why:** This keeps physical columns accurate without misrepresenting the report's conceptual schema.
+
+**Follow-ups:** Regenerate the dictionary when model metadata changes.
+
+## 2026-11-22: Idempotent embedding freshness tracking
+
+**Context:** Background profile embeddings could not distinguish unchanged source text from a profile requiring regeneration.
+
+**Decision:** Add nullable `ecosystem_profiles.source_hash` in migration 0015. Embedding tasks compare SHA-256 source text and encoder model before writing, and a batch task repairs missing, stale, or model-mismatched vectors.
+
+**Why:** A nullable migration keeps existing databases upgrade-safe; the batch task fills legacy hashes and is safe to rerun.
+
+**Follow-ups:** Track task outcomes without logging profile content or identifiers.
 ## 2026-11-17: Remove cohort metrics, stage label, and vetted-investor claim from Founder Dashboard
 
 **Context:** The Founder Dashboard prototype displayed a "Cohort target" stat, an "SME bookings" stat, a "Series Seed" stage label in the breadcrumb, and a "Visible to vetted investors" badge subline. None of these appears in DESIGN.md as a required element, and they all constitute either invented statistics or premature claims about investor access.
@@ -614,3 +842,21 @@ Dated entries, newest first. Each entry has the context, what was tried, what wa
 **Why:** DESIGN.md prohibits invented statistics, cohort labels, and vetted investor claims on the Founder Dashboard. Including them would misrepresent the platform state to the user and to any evaluator reading the report. The report's figure descriptions must match what the screen actually shows.
 
 **Follow-ups:** Update the report figure captions that reference a cohort stat block or a "Series Seed" breadcrumb label. See `docs/pending-report-changes.md` (2026-11-17 entry).
+
+## 2026-11-22: Corpus hashes are LF-normalized
+- Context: CI (Linux) failed with a SHA-256 mismatch on fbr_register_income_tax_2026-10-04.txt. Git stores the file with LF, while the Windows working copy is converted to CRLF, and the manifest held the CRLF hash.
+- Decision: the manifest stores the SHA-256 of the LF-normalized content. verify_corpus_file normalizes CRLF to LF before hashing, so Windows and Linux agree.
+- Scope: only rag/corpus_manifest.md changed (one hash). The text, chunks, question set and dev results are unchanged.
+- Note: run_metadata.csv and the constant in run_dev_retrieval.py keep the old CRLF hash as a historical record of the dev run.
+
+## 2026-11-22: Taha's migrations renumbered to 0014-0016
+- Context: Taha's backend branch and main both defined revision 0013 (compliance_chunk_metadata on main, startup_verification_requests on his branch), which gave Alembic two heads and failed 3 migration tests.
+- Decision: kept main's 0013 unchanged (it may already be applied) and renumbered Taha's unmerged migrations to 0014, 0015 and 0016. The history is now one line.
+- Also: his branch had committed merge-conflict markers in 14 files. They were resolved keeping his consent, rate-limit and verification code (HEAD side), the compliance_refusal_threshold setting, and both sides of the docs and .env.example.
+- Note: anyone who applied his old 0013 to a local database must reset it.
+
+## 2026-11-22: Answer output limit raised to 4096 tokens
+- Context: the first real dev e2e call on gemini-3.6-flash returned truncated JSON (EOF while parsing a string). It is a thinking model, and its hidden reasoning tokens count against max_output_tokens, so the 1200-token limit cut the answer off.
+- Decision: raised max_output_tokens from 1200 to 4096 on the shared JSON generation call (_generate_json), the path used for compliance answers. Nothing else changed: temperature stays 0, prompts and prompt versions are unchanged, and retrieval is untouched.
+- Scope: this only gives the model room to finish. It does not change what the evaluation measures. It is committed before the test split so that dev and test use the same gateway.
+- Open: the final model id is pinned after the dev e2e completes. The free tier allows 20 requests per day per model, so runs resume from the disk cache.

@@ -1,3 +1,6 @@
+import json
+import logging
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -5,11 +8,20 @@ from pydantic import AliasChoices, Field, SecretStr, field_validator, model_vali
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-_DEFAULT_EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-mpnet-base-v2"
+_DEFAULT_EMBEDDING_MODEL = "intfloat/multilingual-e5-base"
+_VERIFICATION_CONFIG = json.loads(Path(__file__).with_name("verification_config.json").read_text(encoding="utf-8"))
+logger = logging.getLogger(__name__)
 
 
 class Settings(BaseSettings):
     app_name: str = "Founders Carnet API"
+    app_env: str = Field(default="development", validation_alias="APP_ENV")
+    rate_limit_enabled: bool = Field(default=True, validation_alias="RATE_LIMIT_ENABLED")
+    rate_limit_storage_uri: str | None = Field(default=None, validation_alias="RATE_LIMIT_STORAGE_URI")
+    auth_rate_limit_per_minute: int = Field(default=10, ge=1, le=1000, validation_alias="AUTH_RATE_LIMIT_PER_MINUTE")
+    ai_rate_limit_per_minute: int = Field(default=20, ge=1, le=1000, validation_alias="AI_RATE_LIMIT_PER_MINUTE")
+    cors_allowed_origins: str = Field(default="http://localhost:3000", validation_alias="CORS_ALLOWED_ORIGINS")
+    linkedin_provider: str = Field(default="fake", validation_alias="LINKEDIN_PROVIDER")
     secret_key: str = Field(
         default="dev-secret-key-change-me",
         validation_alias=AliasChoices("JWT_SECRET", "SECRET_KEY"),
@@ -48,6 +60,22 @@ class Settings(BaseSettings):
         default=None,
         validation_alias="GEMINI_FALLBACK_MODEL",
     )
+    gemini_models_raw: str = Field(
+        default="gemini-3.1-flash-lite,gemini-3.8-flash",
+        validation_alias=AliasChoices("GEMINI_MODELS", "gemini_models_raw", "gemini_models"),
+    )
+
+    @property
+    def gemini_models(self) -> list[str]:
+        raw = (self.gemini_models_raw or "").strip()
+        if raw.startswith("[") and raw.endswith("]"):
+            try:
+                parsed = json.loads(raw)
+            except (ValueError, TypeError):
+                parsed = None
+            if isinstance(parsed, list):
+                return [str(m).strip() for m in parsed if str(m).strip()]
+        return [m.strip() for m in raw.split(",") if m.strip()]
     gemini_request_timeout_ms: int = Field(
         default=60_000,
         ge=10_000,
@@ -57,14 +85,20 @@ class Settings(BaseSettings):
     embedding_model_name: str = _DEFAULT_EMBEDDING_MODEL
     compliance_top_k: int = 5
     compliance_minimum_similarity: float = 0.4
-    verification_low_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
-    verification_high_threshold: float = Field(default=0.85, ge=0.0, le=1.0)
-    verification_rule_version: str = "profile-verification-v2"
-    verification_linkedin_weight: float = Field(default=0.15, ge=0.0, le=1.0)
-    verification_secp_weight: float = Field(default=0.25, ge=0.0, le=1.0)
-    verification_completeness_weight: float = Field(default=0.20, ge=0.0, le=1.0)
-    verification_github_weight: float = Field(default=0.15, ge=0.0, le=1.0)
-    verification_portfolio_weight: float = Field(default=0.25, ge=0.0, le=1.0)
+    compliance_refusal_threshold: float = Field(
+        default=0.8428,
+        ge=0.0,
+        le=1.0,
+        description="Dense top-1 cosine refusal threshold, tuned on 3 negative dev examples",
+    )
+    verification_low_threshold: float = Field(default=_VERIFICATION_CONFIG["thresholds"]["low"], ge=0.0, le=1.0)
+    verification_high_threshold: float = Field(default=_VERIFICATION_CONFIG["thresholds"]["high"], ge=0.0, le=1.0)
+    verification_rule_version: str = _VERIFICATION_CONFIG["version"]
+    verification_linkedin_weight: float = Field(default=_VERIFICATION_CONFIG["weights"]["linkedin"], ge=0.0, le=1.0)
+    verification_secp_weight: float = Field(default=_VERIFICATION_CONFIG["weights"]["secp"], ge=0.0, le=1.0)
+    verification_completeness_weight: float = Field(default=_VERIFICATION_CONFIG["weights"]["completeness"], ge=0.0, le=1.0)
+    verification_github_weight: float = Field(default=_VERIFICATION_CONFIG["weights"]["github"], ge=0.0, le=1.0)
+    verification_portfolio_weight: float = Field(default=_VERIFICATION_CONFIG["weights"]["portfolio"], ge=0.0, le=1.0)
 
     @model_validator(mode="after")
     def validate_verification_thresholds(self) -> "Settings":
@@ -81,6 +115,16 @@ class Settings(BaseSettings):
         )
         if abs(sum(weights) - 1.0) > 0.0001:
             raise ValueError("Verification signal weights must sum to 1")
+        if self.app_env.casefold() != "development" and (
+            self.secret_key == "dev-secret-key-change-me" or len(self.secret_key) < 32
+        ):
+            raise ValueError("JWT_SECRET must be at least 32 characters and not the built-in default outside development")
+        for model in (self.gemini_model, self.gemini_fallback_model):
+            if model and _gemini_model_version(model) > (2, 5):
+                logger.warning("Configured Gemini model %s is newer than the approved Gemini 2.5 tier", model)
+        for model in self.gemini_models:
+            if model and _gemini_model_version(model) > (2, 5):
+                logger.warning("Configured Gemini model %s is newer than the approved Gemini 2.5 tier", model)
         return self
 
     @field_validator("database_url", mode="before")
@@ -91,11 +135,35 @@ class Settings(BaseSettings):
             return value.replace("postgresql://", "postgresql+psycopg://", 1)
         return value
 
+    @field_validator("cors_allowed_origins")
+    @classmethod
+    def reject_wildcard_cors_origin(cls, value: str) -> str:
+        origins = [origin.strip() for origin in value.split(",") if origin.strip()]
+        if "*" in origins:
+            raise ValueError("CORS_ALLOWED_ORIGINS cannot contain '*' when credentials are enabled")
+        return value
+
+    @field_validator("gemini_model", mode="before")
+    @classmethod
+    def normalize_gemini_model(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or "gemini-2.5-flash"
+        return value
+
     @field_validator("gemini_fallback_model", mode="before")
     @classmethod
     def normalize_gemini_fallback_model(cls, value: object) -> object:
         if isinstance(value, str):
             return value.strip() or None
+        return value
+
+    @field_validator("gemini_models_raw", mode="before")
+    @classmethod
+    def normalize_gemini_models_raw(cls, value: object) -> object:
+        if isinstance(value, list):
+            return ",".join(str(m).strip() for m in value if str(m).strip())
+        if isinstance(value, str):
+            return value.strip()
         return value
 
     model_config = SettingsConfigDict(
@@ -109,3 +177,8 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def _gemini_model_version(model: str) -> tuple[int, int]:
+    match = re.search(r"gemini-(\d+)\.(\d+)", model.casefold())
+    return (int(match.group(1)), int(match.group(2))) if match else (0, 0)
