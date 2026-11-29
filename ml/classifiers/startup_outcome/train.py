@@ -1,24 +1,20 @@
 
-from pathlib import Path
 import json
 import time
+from pathlib import Path
 
 import joblib
-import numpy as np
-
+from ml.classifiers.startup_outcome.features import build_models
+from ml.classifiers.startup_outcome.load import load_data
 from sklearn.metrics import (
     accuracy_score,
+    average_precision_score,
+    balanced_accuracy_score,
+    classification_report,
+    f1_score,
     precision_score,
     recall_score,
-    f1_score,
-    balanced_accuracy_score,
-    average_precision_score,
-    classification_report
 )
-
-from ml.classifiers.startup_outcome.load import load_data
-from ml.classifiers.startup_outcome.features import build_models
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 

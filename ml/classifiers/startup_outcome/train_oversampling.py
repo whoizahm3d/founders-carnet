@@ -1,28 +1,22 @@
 
-from pathlib import Path
 import json
 import time
+from pathlib import Path
 
 import joblib
 import numpy as np
-
 from imblearn.over_sampling import RandomOverSampler
-
+from ml.classifiers.startup_outcome.load import load_data
 from sklearn.linear_model import LogisticRegression, SGDClassifier
-from sklearn.svm import LinearSVC
-
 from sklearn.metrics import (
     accuracy_score,
+    average_precision_score,
+    balanced_accuracy_score,
+    f1_score,
     precision_score,
     recall_score,
-    f1_score,
-    balanced_accuracy_score,
-    average_precision_score,
-    classification_report
 )
-
-from ml.classifiers.startup_outcome.load import load_data
-
+from sklearn.svm import LinearSVC
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 

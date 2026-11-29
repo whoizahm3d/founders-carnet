@@ -4,8 +4,8 @@ import time
 from pathlib import Path
 
 import joblib
-import numpy as np
-
+from ml.classifiers.funding_followon.features import get_models
+from ml.classifiers.funding_followon.load import load_data
 from sklearn.metrics import (
     accuracy_score,
     average_precision_score,
@@ -13,12 +13,7 @@ from sklearn.metrics import (
     f1_score,
     precision_score,
     recall_score,
-    classification_report,
 )
-
-from ml.classifiers.funding_followon.load import load_data
-from ml.classifiers.funding_followon.features import get_models
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 ARTIFACT_DIR = PROJECT_ROOT / "ml" / "classifiers" / "artifacts" / "funding_followon"

@@ -4,7 +4,6 @@ from pathlib import Path
 import pandas as pd
 from scipy.sparse import load_npz
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 DATA_DIR = (

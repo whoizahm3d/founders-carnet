@@ -1,9 +1,9 @@
 
 from pathlib import Path
-import joblib
-import scipy.sparse as sp
-import numpy as np
 
+import joblib
+import numpy as np
+import scipy.sparse as sp
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 

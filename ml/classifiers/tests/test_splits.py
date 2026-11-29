@@ -3,11 +3,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from ml.classifiers.common import training
 from ml.classifiers.common.splits import (
     make_stratified_kfold,
     stratified_train_test_split,
 )
-from ml.classifiers.common import training
 from ml.classifiers.common.training import prepare_model_input
 from ml.classifiers.resume_role.features import make_model_pipeline
 from sklearn.feature_extraction.text import TfidfVectorizer

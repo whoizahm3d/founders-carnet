@@ -1,18 +1,11 @@
 
-from pathlib import Path
 import json
+from pathlib import Path
+
 import joblib
-
-from sklearn.metrics import (
-    accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score
-)
-
-from ml.classifiers.resume_role.load import load_data
 from ml.classifiers.resume_role.features import build_models
-
+from ml.classifiers.resume_role.load import load_data
+from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
 
 # --------------------------------------------
 # PATHS

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
-
+from ml.classifiers.funding_followon.load import load_data
 from sklearn.metrics import (
     accuracy_score,
     average_precision_score,
@@ -15,9 +15,6 @@ from sklearn.metrics import (
     precision_score,
     recall_score,
 )
-
-from ml.classifiers.funding_followon.load import load_data
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 

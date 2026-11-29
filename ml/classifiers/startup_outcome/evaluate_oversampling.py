@@ -1,22 +1,20 @@
 
 import json
+from pathlib import Path
+
 import joblib
 import pandas as pd
-
-from pathlib import Path
+from ml.classifiers.startup_outcome.load import load_data
 from sklearn.metrics import (
     accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score,
+    average_precision_score,
+    balanced_accuracy_score,
     classification_report,
     confusion_matrix,
-    balanced_accuracy_score,
-    average_precision_score
+    f1_score,
+    precision_score,
+    recall_score,
 )
-
-from ml.classifiers.startup_outcome.load import load_data
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 

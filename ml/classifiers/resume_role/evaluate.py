@@ -1,23 +1,21 @@
 
-from pathlib import Path
 import json
+from pathlib import Path
+
 import joblib
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
-
+from ml.classifiers.resume_role.load import load_data
 from sklearn.metrics import (
+    ConfusionMatrixDisplay,
     accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score,
     classification_report,
     confusion_matrix,
-    ConfusionMatrixDisplay
+    f1_score,
+    precision_score,
+    recall_score,
 )
-
-from ml.classifiers.resume_role.load import load_data
-
 
 # --------------------------------------------
 # PATHS
