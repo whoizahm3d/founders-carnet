@@ -2,6 +2,23 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-11-29: Wire mentor/requests, investor/requests, investor/founders to real backend API (Step 2 of mentor/investor slice)
+
+- **Feature and IDs:** Mentor requests, investor requests, and investor founders feeds wired to live API, FR-6, FR-23, NFR-6.
+- **Built:**
+  - `frontend/src/components/ui/MatchRequestFeed.tsx`: New shared component (variant: `"mentor"` | `"investor"`) used by both request pages. Renders match cards from `MatchRead[]` with identical contact-privacy rules, action buttons (Request, Accept, Decline), optimistic update via state setter, and disabled states while a request is in flight. Reuses `MatchFeed.module.css` and `@/types/founder.MatchRead`. No fixture data, no mock branches.
+  - `frontend/src/app/(dashboard)/mentor/requests/page.tsx`: Replaced `PlaceholderPage`. Loads `GET /api/v1/matching/me`, shows all matches grouped by status (pending incoming = Accept/Decline; pending outgoing = Requested disabled; connected = contact revealed; declined = Declined disabled). Auth gating: `const { isLoading: authLoading } = useAuth()`.
+  - `frontend/src/app/(dashboard)/investor/requests/page.tsx`: Same pattern as mentor requests. Same endpoint, same card logic.
+  - `frontend/src/app/(dashboard)/investor/founders/page.tsx`: Replaced `PlaceholderPage`. Loads `GET /api/v1/matching/me`, filters client-side to startup/founder counterparties only (`startup_name` present OR `candidate_role === 'founder'`). Sector and stage dropdowns filter the visible list. Only "Request introduction" action (no Accept/Decline — investors initiate, don't respond here). Readable 429/502/503/409/422 messages.
+  - `frontend/tests/ft-mentor-requests.spec.ts`: 5 test cases — empty state; list with contact hidden; accept reveals contact; decline marks card; 429 readable.
+  - `frontend/tests/ft-investor-requests.spec.ts`: 5 test cases — same as mentor spec with investor stubs.
+  - `frontend/tests/ft-investor-founders.spec.ts`: 4 test cases — list loads (mentor entry filtered out); sector filter narrows cards; request sends POST; 502 readable.
+- **Tested:** Stubs only via `page.route`; no backend running. `await expect.poll(() => captured).toBe(true)` for all action assertions.
+- **Cut / deferred:** No dedicated startup-browse endpoint exists; investor/founders uses `/matching/me` feed filtered to startup entries only (noted in page JSDoc). Stage filter uses factor key inspection (`stage_*` keys); no dedicated stage field on `MatchRead`.
+- **Differs from report?** No.
+
+---
+
 ## 2026-11-29: Wire /mentor/profile and /investor/profile to real backend API (Step 1 of mentor/investor slice)
 
 - **Feature and IDs:** Mentor and investor ecosystem profile pages wired to live API, FR-23, NFR-4, NFR-6.

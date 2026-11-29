@@ -24,10 +24,13 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 | `/talent/*` | `src/app/(dashboard)/talent/` (dashboard, profile, resume, jobs, matches wired — talent slice complete) |
 | `/mentor/dashboard` | `src/app/(dashboard)/mentor/dashboard/page.tsx` |
 | `/mentor/profile` | `src/app/(dashboard)/mentor/profile/page.tsx` — wired; `GET`/`PUT /api/v1/matching/me/profile`; replaced `PlaceholderPage` |
-| `/mentor/*` | `src/app/(dashboard)/mentor/` (profile wired; sessions, startups, feedback are placeholder) |
+| `/mentor/requests` | `src/app/(dashboard)/mentor/requests/page.tsx` — wired; `GET /api/v1/matching/me`; replaced `PlaceholderPage` |
+| `/mentor/*` | `src/app/(dashboard)/mentor/` (profile + requests wired; sessions, startups, feedback are placeholder) |
 | `/investor/dashboard` | `src/app/(dashboard)/investor/dashboard/page.tsx` |
 | `/investor/profile` | `src/app/(dashboard)/investor/profile/page.tsx` — wired; `GET`/`PUT /api/v1/matching/me/profile`; replaced `PlaceholderPage`; adds ticket_min/max PKR |
-| `/investor/*` | `src/app/(dashboard)/investor/` (profile wired; pipeline, matches are placeholder) |
+| `/investor/requests` | `src/app/(dashboard)/investor/requests/page.tsx` — wired; `GET /api/v1/matching/me`; replaced `PlaceholderPage` |
+| `/investor/founders` | `src/app/(dashboard)/investor/founders/page.tsx` — wired; `GET /api/v1/matching/me` filtered to startup entries; replaced `PlaceholderPage` |
+| `/investor/*` | `src/app/(dashboard)/investor/` (profile + requests + founders wired; pipeline is placeholder) |
 | `/admin/*` | `src/app/(dashboard)/admin/` (dashboard, users, analytics) |
 
 ---
@@ -206,6 +209,57 @@ Desktop dashboard captures (1440px wide) used by `ProductPreview.tsx`:
 - Ticket amounts displayed with `toLocaleString('en-PK')` for readability; parsed back to float on save.
 - **Sidebar:** Accreditation status and Portfolio track record shown as "Not saved to your profile yet" (verification not wired — placeholder had no existing UI).
 - **Tests:** `frontend/tests/ft-investor-profile.spec.ts` — 6 cases: empty form on 404; loads+populates (ticket amounts); save sends PUT payload (ticket fields present); `ticket_max < ticket_min` rejected client-side (PUT not sent); 422 readable; 429 readable.
+
+---
+
+## Mentor Requests (`/mentor/requests`)
+
+**File:** `frontend/src/app/(dashboard)/mentor/requests/page.tsx`
+**API:** `GET /api/v1/matching/me`; `POST /matching/{id}/request`, `/accept`, `/decline`
+
+- Replaced `PlaceholderPage` (2026-11-29). Loads full `/matching/me` feed (all statuses).
+- **Card states:** recommended → "Request match" button; incoming pending (`founder_accepted && !candidate_accepted`) → Accept + Decline buttons; outgoing pending → "Requested" (disabled); connected / `mutual_acceptance` → contact email revealed + "Connected" (disabled); declined → "Declined" (disabled) + "Contact details hidden".
+- **Honesty:** "Contact details stay hidden until both sides accept." — contact email only shown after `mutual_acceptance`.
+- Similarity score labelled "% Profile similarity" on every card.
+- Readable 429/502/503/409/422 messages; action errors shown above card list.
+- Uses shared `MatchRequestFeed` component (variant `"mentor"`).
+- **Tests:** `frontend/tests/ft-mentor-requests.spec.ts` — 5 cases.
+
+---
+
+## Investor Requests (`/investor/requests`)
+
+**File:** `frontend/src/app/(dashboard)/investor/requests/page.tsx`
+**API:** `GET /api/v1/matching/me`; `POST /matching/{id}/request`, `/accept`, `/decline`
+
+- Replaced `PlaceholderPage` (2026-11-29). Identical structure and card-state logic to mentor/requests.
+- Uses shared `MatchRequestFeed` component (variant `"investor"`).
+- **Tests:** `frontend/tests/ft-investor-requests.spec.ts` — 5 cases.
+
+---
+
+## Investor Founders (`/investor/founders`)
+
+**File:** `frontend/src/app/(dashboard)/investor/founders/page.tsx`
+**API:** `GET /api/v1/matching/me` (no dedicated startup-browse endpoint exists)
+
+- Replaced `PlaceholderPage` (2026-11-29). Filters `/matching/me` client-side to startup/founder counterparties (`startup_name` present OR `candidate_role === 'founder'`; non-founder entries silently excluded).
+- **Filters:** Sector dropdown (derived from visible cards); Stage dropdown (derived from `stage_*` factor keys on each card). Both applied client-side; no additional network requests.
+- **Action:** "Request introduction" → `POST /matching/{id}/request`. No Accept/Decline (investors initiate introductions here; incoming responses handled on `/investor/requests`).
+- **Honesty:** "Contact details stay hidden until both sides accept." on every card.
+- Readable 429/502/503/409/422 messages.
+- **Tests:** `frontend/tests/ft-investor-founders.spec.ts` — 4 cases.
+
+---
+
+## Shared Component: MatchRequestFeed
+
+**File:** `frontend/src/components/ui/MatchRequestFeed.tsx`
+
+- Shared between `mentor/requests` and `investor/requests` (variant prop: `"mentor"` | `"investor"`).
+- Props: `variant`, `matches`, `fetchError`, `actionError`, `successMessage`, `actionLoadingId`, `onRequest`, `onAccept`, `onDecline`.
+- CSS: imports `@/app/(dashboard)/founder/matches/MatchFeed.module.css` (tokens only, no raw hex).
+- Empty state copy varies by variant; profile link directs to the correct role's profile page.
 
 ---
 
