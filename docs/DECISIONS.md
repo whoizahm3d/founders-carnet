@@ -1,5 +1,15 @@
 # Decisions log
 
+## 2026-11-29: Use expensive digests for OAuth state across batch branches
+
+**Context:** CodeQL found the OAuth state SHA-256 digest added in Batch 3 as a high-severity weak sensitive-data hash. Batch 2 already fixed the same flow, but its separate pull request had not been merged into `main`, so the Batch 3 branch retained the earlier implementation.
+
+**Decision:** Store and look up OAuth state with purpose-bound PBKDF2-HMAC-SHA256, 100,000 iterations, and the existing application secret as salt material. Keep the 256-bit random state, ten-minute expiry, provider binding, single-use consumption, database column, and route contract unchanged.
+
+**Why:** PBKDF2 addresses CodeQL's password-hashing finding and makes offline guessing expensive in the event of a database exposure. Applying the same implementation on both parallel batch branches prevents either pull request from reintroducing the finding before Batch 2 merges.
+
+**Follow-ups:** Keep the implementation aligned across `backend/batch3` and `batch2` until one of the branches is merged into `main`.
+
 ## 2026-11-29: Batch 3 readiness source, corpus allowlist, and performance evidence
 
 **Context:** Backend readiness used a separate embedded `startup-readiness-v2` prompt while `ml/readiness` defines the v1 prompt and rubric. The public backend schema names one dimension `business_model_coherence`, while the rubric calls it `business_model`. The source whitelist JSON was not read by the corpus indexer. Batch 3 also needs performance evidence for NFR-1, NFR-2, and NFR-3.

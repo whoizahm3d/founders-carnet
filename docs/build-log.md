@@ -2,6 +2,14 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-11-29: Resolve Batch 3 OAuth CodeQL finding (Codex)
+
+- **Feature and IDs:** OAuth state storage and Batch 3 security CI; FR-17, NFR-4.
+- **Built:** Replaced raw SHA-256 OAuth state digests with purpose-bound PBKDF2-HMAC-SHA256 using 100,000 iterations and the existing application secret. Updated state lookup tests. Route and database shapes are unchanged.
+- **Tested:** Full backend pytest passed (238 passed, 1 skipped). Ruff passed for the OAuth route and its tests.
+- **Cut or partial:** Full backend Ruff still reports 25 existing findings across the branched Batch 1 and Batch 2 files; they are outside this CodeQL fix.
+- **Differs from the report?** No.
+
 ## 2026-11-29: Batch 3 consistency and evidence (Codex)
 
 - **Feature and IDs:** Readiness scoring, corpus ingestion, and performance checks; FR-2, FR-8, NFR-1, NFR-2, NFR-3, NFR-12, NFR-13, NFR-14, NFR-15.
