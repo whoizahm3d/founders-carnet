@@ -127,6 +127,46 @@ class OAuthIdentity(Base):
     user: Mapped[User] = relationship(back_populates="oauth_identities")
 
 
+class PasswordResetToken(Base):
+    """Hashed, single-use password reset tokens (FR-22, NFR-4)."""
+
+    __tablename__ = "password_reset_tokens"
+    __table_args__ = (
+        UniqueConstraint("token_hash", name="uq_password_reset_tokens_hash"),
+        Index("ix_password_reset_tokens_expires_at", "expires_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=func.now(), nullable=False
+    )
+
+
+class OAuthLoginState(Base):
+    """Provider-bound, single-use OAuth state values (NFR-4, NFR-8)."""
+
+    __tablename__ = "oauth_login_states"
+    __table_args__ = (
+        UniqueConstraint("state_hash", name="uq_oauth_login_states_hash"),
+        Index("ix_oauth_login_states_provider_expires", "provider", "expires_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    state_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=func.now(), nullable=False
+    )
+
+
 class FounderProfile(Base):
     """Founder-owned profile data submitted after explicit profile consent (FR-1, FR-17)."""
 

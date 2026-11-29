@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -25,7 +26,16 @@ class Settings(BaseSettings):
     auth_rate_limit_per_minute: int = Field(default=10, ge=1, le=1000, validation_alias="AUTH_RATE_LIMIT_PER_MINUTE")
     ai_rate_limit_per_minute: int = Field(default=20, ge=1, le=1000, validation_alias="AI_RATE_LIMIT_PER_MINUTE")
     cors_allowed_origins: str = Field(default="http://localhost:3000", validation_alias="CORS_ALLOWED_ORIGINS")
-    linkedin_provider: str = Field(default="fake", validation_alias="LINKEDIN_PROVIDER")
+    password_reset_url: str | None = Field(default=None, validation_alias="PASSWORD_RESET_URL")
+    google_oauth_client_id: str | None = Field(default=None, validation_alias="GOOGLE_OAUTH_CLIENT_ID")
+    google_oauth_client_secret: SecretStr | None = Field(default=None, validation_alias="GOOGLE_OAUTH_CLIENT_SECRET")
+    google_oauth_redirect_uri: str | None = Field(default=None, validation_alias="GOOGLE_OAUTH_REDIRECT_URI")
+    github_oauth_client_id: str | None = Field(default=None, validation_alias="GITHUB_OAUTH_CLIENT_ID")
+    github_oauth_client_secret: SecretStr | None = Field(default=None, validation_alias="GITHUB_OAUTH_CLIENT_SECRET")
+    github_oauth_redirect_uri: str | None = Field(default=None, validation_alias="GITHUB_OAUTH_REDIRECT_URI")
+    linkedin_oauth_client_id: str | None = Field(default=None, validation_alias="LINKEDIN_OAUTH_CLIENT_ID")
+    linkedin_oauth_client_secret: SecretStr | None = Field(default=None, validation_alias="LINKEDIN_OAUTH_CLIENT_SECRET")
+    linkedin_oauth_redirect_uri: str | None = Field(default=None, validation_alias="LINKEDIN_OAUTH_REDIRECT_URI")
     secret_key: str = Field(
         default="dev-secret-key-change-me",
         validation_alias=AliasChoices("JWT_SECRET", "SECRET_KEY"),
@@ -191,7 +201,18 @@ class Settings(BaseSettings):
         return value
 
     @field_validator(
-        "admin_contact_email", "smtp_host", "smtp_from_email", "smtp_username", mode="before"
+        "admin_contact_email",
+        "smtp_host",
+        "smtp_from_email",
+        "smtp_username",
+        "password_reset_url",
+        "google_oauth_client_id",
+        "google_oauth_redirect_uri",
+        "github_oauth_client_id",
+        "github_oauth_redirect_uri",
+        "linkedin_oauth_client_id",
+        "linkedin_oauth_redirect_uri",
+        mode="before",
     )
     @classmethod
     def normalize_optional_contact_settings(cls, value: object) -> object:
@@ -240,7 +261,9 @@ class Settings(BaseSettings):
         return value
 
     model_config = SettingsConfigDict(
-        env_file=_REPOSITORY_ROOT / ".env",
+        env_file=None
+        if os.getenv("CARNET_DISABLE_DOTENV") == "1"
+        else _REPOSITORY_ROOT / ".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",

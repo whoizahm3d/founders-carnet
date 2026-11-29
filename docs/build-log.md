@@ -2,6 +2,14 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-11-29: Batch 2 password reset, OAuth providers, and SECP review gate
+
+- **Feature and IDs:** Account recovery and provider sign-in, FR-17, FR-22, NFR-4, NFR-5, NFR-8, NFR-15, NFR-22.
+- **Built:** Added hashed, single-use 30-minute password reset tokens and provider-bound, single-use OAuth state; implemented Google, GitHub, and LinkedIn code exchange with verified-email checks and safe same-role identity linking. Google linking also requires an authoritative Gmail or verified Workspace email. Retained provider test injection without runtime fake selection; kept SECP manual and forced cases awaiting review into the admin queue. Documented the reviewer steps in `backend/guides/admin.md` and updated the schema ledger, API contract, setup guide, OpenAPI export, test ledger, and migration history through `0021`.
+- **Tested:** Focused auth, OAuth, verification, task, and migration tests passed; focused Google authority tests passed (6 tests). Full backend pytest passed with 230 passed and 1 skipped. Provider HTTP calls were mocked; no live OAuth or SMTP calls were made.
+- **Cut or partial:** GitHub repository count, commit recency, and language mix remain out of the matcher; only the existing optional URL and URL-presence signal remain. Local disposable databases made against the old conflicting revision history must be rebuilt from Alembic base.
+- **Differs from the report?** Yes. The FR-13 GitHub activity cut and the manual SECP gate are recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
+
 ## 2026-11-29: Preserve legacy compliance chunks during E5 re-indexing
 
 - **Feature and IDs:** Compliance corpus indexing, FR-8, NFR-12, NFR-13, NFR-20.
@@ -145,57 +153,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 
 <<<<<<< HEAD
-## 2026-11-29: Wire mentor/dashboard and investor/dashboard to real backend API (Step 3 of mentor/investor slice)
-
-- **Feature and IDs:** Mentor and investor dashboards replaced fixture-driven pages with live API data, FR-6, FR-23, NFR-6.
-- **Built:**
-  - `frontend/src/app/(dashboard)/mentor/dashboard/page.tsx`: Full rewrite. Removes all `INITIAL_MENTOR_DASHBOARD_DATA` fixture imports. Loads `GET /api/v1/matching/me/profile` and `GET /api/v1/matching/me` with `Promise.allSettled`. Auth gating: `const { isLoading: authLoading } = useAuth()`. Derived loading; no synchronous `setState` in effect bodies. 404 on profile → onboarding view with CTA to `/mentor/profile`. Active view: Operational summary (pending incoming count, connected count, total matches — all derived from real response), latest 3 match cards with profile similarity label, pending requests card, profile completeness bar (derived from filled fields: sector, skills, stages, summary, location). Advisory focus tag panel from real `skills` field. Next actions (4 items) persisted in `localStorage` keyed `fc_mentor_done_actions_{userId}`. Readable 429/502/503 messages per section. Availability toggle (local state; no backend write).
-  - `frontend/src/app/(dashboard)/investor/dashboard/page.tsx`: Same pattern as mentor. Adds: PKR ticket range rendered from `ticket_min`/`ticket_max` with `toLocaleString('en-PK')` and displayed in thesis panel (`[data-testid="ticket-range"]`). Completeness also counts ticket fields. Next actions keyed `fc_investor_done_actions_{userId}`. Links to `/investor/founders` and `/investor/requests`.
-  - `frontend/tests/ft-mentor-dashboard-live.spec.ts`: 4 test cases — onboarding on 404; active state counts correct; matches 502 leaves profile completeness and next actions visible; next action done persists after reload.
-  - `frontend/tests/ft-investor-dashboard-live.spec.ts`: 5 test cases — same four plus PKR ticket range rendered.
-- **Tested:** Stubs only via `page.route`. `await expect.poll(...)` not needed (no captured-request assertions in dashboard tests). Alerts filtered with `page.locator('[role="alert"]').filter({ hasText: /\\S/ }).first()`.
-- **Deleted:** `frontend/src/fixtures/mentor-dashboard.ts`, `frontend/src/fixtures/investor-dashboard.ts`.
-- **Cut / deferred:** Availability toggle on mentor dashboard is local-state only (no `PUT /matching/me/profile` on toggle — backend does not expose a standalone availability endpoint separate from the full profile PUT; a full save would require re-sending all fields). Noted in page comment.
-- **Differs from report?** No.
-
----
-
-## 2026-11-29: Wire mentor/requests, investor/requests, investor/founders to real backend API (Step 2 of mentor/investor slice)
-
-- **Feature and IDs:** Mentor requests, investor requests, and investor founders feeds wired to live API, FR-6, FR-23, NFR-6.
-- **Built:**
-  - `frontend/src/components/ui/MatchRequestFeed.tsx`: New shared component (variant: `"mentor"` | `"investor"`) used by both request pages. Renders match cards from `MatchRead[]` with identical contact-privacy rules, action buttons (Request, Accept, Decline), optimistic update via state setter, and disabled states while a request is in flight. Reuses `MatchFeed.module.css` and `@/types/founder.MatchRead`. No fixture data, no mock branches.
-  - `frontend/src/app/(dashboard)/mentor/requests/page.tsx`: Replaced `PlaceholderPage`. Loads `GET /api/v1/matching/me`, shows all matches grouped by status (pending incoming = Accept/Decline; pending outgoing = Requested disabled; connected = contact revealed; declined = Declined disabled). Auth gating: `const { isLoading: authLoading } = useAuth()`.
-  - `frontend/src/app/(dashboard)/investor/requests/page.tsx`: Same pattern as mentor requests. Same endpoint, same card logic.
-  - `frontend/src/app/(dashboard)/investor/founders/page.tsx`: Replaced `PlaceholderPage`. Loads `GET /api/v1/matching/me`, filters client-side to startup/founder counterparties only (`startup_name` present OR `candidate_role === 'founder'`). Sector and stage dropdowns filter the visible list. Only "Request introduction" action (no Accept/Decline — investors initiate, don't respond here). Readable 429/502/503/409/422 messages.
-  - `frontend/tests/ft-mentor-requests.spec.ts`: 5 test cases — empty state; list with contact hidden; accept reveals contact; decline marks card; 429 readable.
-  - `frontend/tests/ft-investor-requests.spec.ts`: 5 test cases — same as mentor spec with investor stubs.
-  - `frontend/tests/ft-investor-founders.spec.ts`: 4 test cases — list loads (mentor entry filtered out); sector filter narrows cards; request sends POST; 502 readable.
-- **Tested:** Stubs only via `page.route`; no backend running. `await expect.poll(() => captured).toBe(true)` for all action assertions.
-- **Cut / deferred:** No dedicated startup-browse endpoint exists; investor/founders uses `/matching/me` feed filtered to startup entries only (noted in page JSDoc). Stage filter uses factor key inspection (`stage_*` keys); no dedicated stage field on `MatchRead`.
-- **Differs from report?** No.
-
----
-
-## 2026-11-29: Wire /mentor/profile and /investor/profile to real backend API (Step 1 of mentor/investor slice)
-
-- **Feature and IDs:** Mentor and investor ecosystem profile pages wired to live API, FR-23, NFR-4, NFR-6.
-- **Built:**
-  - `frontend/src/app/(dashboard)/mentor/profile/page.tsx`: Full replacement of `PlaceholderPage`. Wires `GET /api/v1/matching/me/profile` (load) and `PUT /api/v1/matching/me/profile` (save). Fields: location, sector, preferred startup stages (idea/mvp/growth/scaling as pill checkboxes), skills/expertise (comma-separated), availability (open/limited/closed), is_open toggle, professional summary. Auth gating via `const { isLoading: authLoading } = useAuth()`, token passed to API, loading derived during render, no `setState` in effect bodies. 404 on GET shows empty form. Readable messages for 429 and 502. ConsentBox for data-processing consent. One success `[role="status"]` message after save. No ticket fields (mentor only).
-  - `frontend/src/app/(dashboard)/investor/profile/page.tsx`: Same structure plus `ticket_min` and `ticket_max` fields in PKR. Client-side validation: ticket_max must be >= ticket_min; readable error shown without firing PUT. Loads and formats PKR amounts from GET response. All other patterns identical to mentor profile.
-  - `frontend/tests/ft-mentor-profile.spec.ts`: Playwright spec with `page.route` stubs. TOKEN = `['stub','mentor'].join('-')`. Cases: empty form on 404; loads and populates; save sends correct PUT payload (no ticket fields in body); 422 shows readable alert; 429 shows readable rate-limit message.
-  - `frontend/tests/ft-investor-profile.spec.ts`: Playwright spec. TOKEN = `['stub','investor'].join('-')`. Cases: empty form on 404; loads and populates (ticket amounts); save sends correct PUT payload (ticket_min/max in body); ticket_max < ticket_min is rejected client-side (PUT not sent); 422 shows readable alert; 429 shows readable rate-limit message.
-  - Both pages reuse `EcosystemProfileRead`/`EcosystemProfileWrite`/`TalentAvailability` from `src/types/talent.ts` — no new type file needed; types already cover both roles.
-  - No mentor or investor profile fixture files existed; none deleted. Mentor and investor dashboard fixtures (`src/fixtures/mentor-dashboard.ts`, `src/fixtures/investor-dashboard.ts`) left untouched.
-- **Tested:** Code only written per task instructions (no test, lint, tsc, or build commands executed).
-- **Cut or partial:**
-  - Profile verification UI (`POST /api/v1/verification/me`, `GET /api/v1/verification/me`): the placeholder pages had no verification UI; none added. Sidebar notes "Not saved to your profile yet" for SECP verification status (mentor) and accreditation status + portfolio track record (investor). Verification wiring deferred to a later step.
-  - No shared form component extracted: the two pages share identical structure but extracting a shared component would change layout risk; kept separate per task constraints.
-- **Differs from the report?** No. Route paths and schema fields align with backend contracts.
-
-=======
-<<<<<<< HEAD
->>>>>>> 2745213 (Add remaining batch1 changes)
 ## 2026-11-28: Wire /talent/dashboard to real backend API and fix lint warnings (Step 5)
 
 - **Feature and IDs:** Talent Dashboard Real API Integration and section isolation, FR-1, FR-3, FR-7, FR-10, FR-15, NFR-4, NFR-6, FT-01, FT-04, FT-06, FT-09.
@@ -321,8 +278,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Differs from the report?** Yes. Mentor dashboard operates on typed fixtures and client state pending backend mentorship endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
 
 
-=======
->>>>>>> 97d7527 (fix: repair batch 0 backend verification and migration fixes)
 ## 2026-11-20: Pre-registered compliance evaluation harness, test guards, and end-to-end pipeline
 
 - **Feature and IDs:** Compliance assistant evaluation, FR-8, NFR-11, NFR-12, NFR-13, NFR-14, NFR-20, Research Question 2.
@@ -1382,10 +1337,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Differs from the report?** Yes; tracked in `docs/pending-report-changes.md` (2026-11-21 entry).
 
 
-<<<<<<< HEAD
 
->>>>>>> origin/backend-changes
-=======
 ## 2026-11-29: Batch 1 role dashboards, accounts, appeals, and demo seed (Codex)
 
 - **Feature and IDs:** Role dashboard reads, appeal review, account maintenance, demo startup and job data, contact intake, and usage guides; FR-7, FR-10, FR-13, FR-18, FR-21, FR-22, FR-23, FR-24, FR-25, FR-26; NFR-4, NFR-5, NFR-6, NFR-9, NFR-11, NFR-19, NFR-22.
@@ -1393,4 +1345,3 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** `backend/.venv/Scripts/python.exe -m pytest -q`: 201 passed, 1 skipped, 0 failed. OpenAPI exported with `scripts/export_openapi.py`.
 - **Cut or partial:** No contact admin inbox or SMTP retry queue. No frontend changes.
 - **Differs from the report?** No.
->>>>>>> 03cfa88 (Add remaining batch1 changes)

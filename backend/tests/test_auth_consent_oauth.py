@@ -119,13 +119,29 @@ def test_deletion_request_disables_account_invalidates_token_and_clears_llm_cach
     )
 
 
-def test_fake_linkedin_provider_creates_identity_and_reuses_it():
+def test_fake_linkedin_provider_creates_identity_and_reuses_it(monkeypatch):
+    from app.routes import oauth as oauth_routes
+    from app.services.oauth import FakeLinkedInProvider
+
+    monkeypatch.setattr(
+        oauth_routes, "get_oauth_provider", lambda _provider: FakeLinkedInProvider()
+    )
     payload = {
         "authorization_code": "fake-linkedin-code",
         "consent_accepted": True,
     }
-    first = client.post("/api/v1/auth/linkedin/talent", json=payload)
-    second = client.post("/api/v1/auth/linkedin/talent", json=payload)
+    first_state = client.get("/api/v1/auth/linkedin/state")
+    first = client.post(
+        "/api/v1/auth/linkedin/talent",
+        json=payload,
+        headers={"X-OAuth-State": first_state.json()["state"]},
+    )
+    second_state = client.get("/api/v1/auth/linkedin/state")
+    second = client.post(
+        "/api/v1/auth/linkedin/talent",
+        json=payload,
+        headers={"X-OAuth-State": second_state.json()["state"]},
+    )
 
     assert first.status_code == 201, first.text
     assert second.status_code == 200, second.text
@@ -135,17 +151,15 @@ def test_fake_linkedin_provider_creates_identity_and_reuses_it():
     assert first.json()["token_type"] == "bearer"
 
 
-def test_linkedin_provider_configuration_rejects_unavailable_provider(monkeypatch):
-    import app.main as main_module
-
-    monkeypatch.setattr(main_module, "get_settings", lambda: type("Settings", (), {"linkedin_provider": "real"})())
+def test_linkedin_provider_configuration_rejects_unavailable_provider():
     response = client.post(
         "/api/v1/auth/linkedin/founder",
         json={"authorization_code": "fake-linkedin-code", "consent_accepted": True},
+        headers={"X-OAuth-State": "unused-state"},
     )
 
     assert response.status_code == 503
-    assert response.json() == {"detail": "Configured LinkedIn provider is unavailable"}
+    assert response.json() == {"detail": "OAuth provider is not configured"}
 
 
 def test_consent_withdrawal_backfills_missing_record_as_withdrawn():

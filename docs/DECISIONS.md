@@ -1,5 +1,15 @@
 # Decisions log
 
+## 2026-11-29: Batch 2 auth, migration chain, and manual verification
+
+**Context:** Batch 2 adds password reset and Google, GitHub, and LinkedIn sign-in (FR-17, FR-22, NFR-4), and closes the SECP reviewer-path issue in the profile verification design (FR-12, FR-14, FR-15, FR-19). The report's FR-13 and Section 13.8 also describe GitHub activity features that are not implemented.
+
+**Decision:** Keep provider and reset tokens hashed or transient, require single-use OAuth state and verified provider email, and allow public OAuth registration only for founder, talent, mentor, and investor. For Google same-email account linking, additionally require a verified Gmail address or verified Workspace `hd` claim; verified third-party Google addresses may create a new account but cannot link an existing one. Keep SECP checks manual and force every non-talent case awaiting that check into `pending_review`, regardless of aggregate score. Defer GitHub repository count, commit recency, and language mix; retain the existing optional URL and URL-presence signal. Preserve the source-hash migration at revision `0017`, shift its dependent revisions to `0018` through `0020`, and add Batch 2 tables in revision `0021`.
+
+**Why:** The earlier migration files used the same revision ID for the source-hash and talent-profile changes, making the chain ambiguous. A manual-only checker cannot support automatic verification, even when the aggregate score is high. [Google's backend authentication guidance](https://developers.google.com/identity/sign-in/web/backend-auth) says verified third-party email ownership may have changed, so it is not sufficient to link an existing account. GitHub metadata needs a separate freshness and matching evaluation design before it can safely affect rankings.
+
+**Follow-ups:** Rebuild local disposable databases from Alembic base before applying the repaired chain; do not try to reinterpret their old revision numbers. Update the report's FR-13, FR-19 and Section 13.8 verification wording to reflect the GitHub cut and manual SECP gate. These report differences are listed in `docs/pending-report-changes.md`.
+
 ## 2026-11-29: Explain the implemented schema count against the report
 
 **Context:** The report's database design specifies 41 planned tables across

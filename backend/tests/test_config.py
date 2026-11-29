@@ -6,12 +6,8 @@ import pytest
 from app.config import Settings
 
 
-def test_settings_load_repository_root_env_and_use_documented_embedding_default() -> (
-    None
-):
-    repository_root = Path(__file__).resolve().parents[2]
-
-    assert Settings.model_config["env_file"] == repository_root / ".env"
+def test_settings_use_documented_embedding_default_without_loading_dotenv() -> None:
+    assert Settings.model_config["env_file"] is None
     assert (
         Settings().embedding_model_name
         == "intfloat/multilingual-e5-base"

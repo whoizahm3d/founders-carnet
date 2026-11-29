@@ -65,8 +65,8 @@ def score_profile_verification(
             score=secp_result.score,
             outcome=secp_result.outcome,
             input_snapshot={
-                "entity_name": "submitted",
-                "registration_number": "submitted",
+                "entity_name": secp_entity_name,
+                "registration_number": secp_registration_number,
             },
             reason=secp_result.reason,
         ),
@@ -121,8 +121,6 @@ def score_profile_verification(
         else "review"
     )
 
-    # A high aggregate band is an automatic profile result; the manual SECP signal remains
-    # visible in the immutable log so a reviewer can revoke an incorrect result (FR-12, FR-14).
     status = "auto_rejected" if band == "low" else "auto_verified" if band == "high" else "pending_review"
     if band == "low":
         reason = (
@@ -138,6 +136,13 @@ def score_profile_verification(
     else:
         reason = "The collected signals need human review. " + "; ".join(
             value.reason for value in signal_values.values()
+        )
+
+    if role != "talent" and secp_result.outcome == "pending_manual_review":
+        status = "pending_review"
+        reason = (
+            "A manual SECP cross-check is required before a final verification decision. "
+            + "; ".join(value.reason for value in signal_values.values())
         )
 
     threshold_version = (

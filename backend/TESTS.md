@@ -1,6 +1,6 @@
 # Backend test ledger
 
-Every collected pytest test function is listed below. BT-01..BT-12 identify the representative guide coverage requested for this implementation; each ID points to an executable test. Feature-step numbers follow the coding plan. Full backend result on 2026-11-29: 201 passed, 1 skipped, 0 failed. The skips are real-weight E5 parity when weights are not cached under `rag/cache/models` and PostgreSQL parity when `DATABASE_URL` is unset. RAG regression: 11 passed, 0 failed.
+Every collected pytest test function is listed below. BT-01..BT-12 identify the representative guide coverage requested for this implementation; each ID points to an executable test. Feature-step numbers follow the coding plan. Full backend result on 2026-11-29 after Batch 2: 230 passed, 1 skipped, 0 failed, with one existing Starlette/AnyIO deprecation warning. The single skip is an optional environment- or model-cache-gated check. The RAG suite was not rerun for Batch 2.
 
 | BT ID | Test | Requirement | Feature step | Result |
 |---|---|---|---:|---|
@@ -178,3 +178,20 @@ Every collected pytest test function is listed below. BT-01..BT-12 identify the 
 | BT-169 | `tests/test_background_tasks.py::test_contact_message_purge_uses_ninety_day_retention` | FR-22, NFR-9 | 5 | PASS (full backend suite, 2026-11-29) |
 | BT-170 | `tests/test_seed_demo.py::test_seed_cli_fails_when_password_is_missing` | FR-22, NFR-4, NFR-5 | 1 | PASS (full backend suite, 2026-11-29) |
 | BT-171 | `tests/test_config.py::test_optional_smtp_settings_allow_blanks_and_validate_enabled_configuration` | FR-22, NFR-9 | 1 | PASS (full backend suite, 2026-11-29) |
+| BT-172 | `tests/test_password_reset.py::test_forgot_password_is_generic_and_reset_invalidates_old_session` | FR-22, NFR-4, NFR-5 | 6 | PASS (full backend suite, 2026-11-29) |
+| BT-173 | `tests/test_password_reset.py::test_forgot_password_replaces_unused_token_and_smtp_failure_is_generic` | FR-22, NFR-4, NFR-9 | 6 | PASS (full backend suite, 2026-11-29) |
+| BT-174 | `tests/test_password_reset.py::test_forgot_password_requires_email_configuration_before_lookup` | FR-22, NFR-4 | 6 | PASS (full backend suite, 2026-11-29) |
+| BT-175 | `tests/test_oauth_routes.py::test_oauth_state_is_provider_bound_single_use_and_returns_existing_response_shape` | FR-17, FR-22, NFR-4 | 6 | PASS (full backend suite, 2026-11-29) |
+| BT-176 | `tests/test_oauth_routes.py::test_oauth_requires_verified_email_and_rejects_cross_role_link` | FR-17, FR-22, NFR-4 | 6 | PASS (full backend suite, 2026-11-29) |
+| BT-177 | `tests/test_oauth_routes.py::test_oauth_links_same_role_email_and_reuses_identity` | FR-17, FR-22, NFR-4 | 6 | PASS (full backend suite, 2026-11-29) |
+| BT-178 | `tests/test_oauth_routes.py::test_oauth_rejects_expired_state_without_calling_provider` | FR-17, FR-22, NFR-4 | 6 | PASS (full backend suite, 2026-11-29) |
+| BT-179 | `tests/test_oauth_routes.py::test_oauth_never_links_an_admin_account` | FR-17, FR-22, NFR-4 | 6 | PASS (full backend suite, 2026-11-29) |
+| BT-180 | `tests/test_oauth_routes.py::test_public_oauth_routes_reject_admin_role` | FR-17, FR-22, NFR-4 | 6 | PASS (full backend suite, 2026-11-29) |
+| BT-181 | `tests/test_oauth_routes.py::test_oauth_provider_failure_is_sanitized` | FR-17, FR-22, NFR-4 | 6 | PASS (full backend suite, 2026-11-29) |
+| BT-182 | `tests/test_oauth_providers.py::test_google_exchanges_code_and_requires_verified_email` | FR-17, FR-22, NFR-4 | 6 | PASS (full backend suite, 2026-11-29) |
+| BT-183 | `tests/test_oauth_providers.py::test_github_uses_only_verified_primary_email` | FR-17, FR-22, NFR-4 | 6 | PASS (full backend suite, 2026-11-29) |
+| BT-184 | `tests/test_oauth_providers.py::test_oidc_providers_mark_unverified_or_missing_email_claim` | FR-17, FR-22, NFR-4 | 6 | PASS (full backend suite, 2026-11-29) |
+| BT-185 | `tests/test_verification.py::test_complete_high_band_profile_waits_for_manual_secp_review` | FR-12, FR-14, FR-15, FR-19, NFR-15 | 6 | PASS (full backend suite, 2026-11-29) |
+| BT-186 | `tests/test_background_tasks.py::test_expired_password_reset_and_oauth_state_rows_are_purged` | FR-22, NFR-4, NFR-22 | 5 | PASS (full backend suite, 2026-11-29) |
+| BT-187 | `tests/test_oauth_providers.py::test_google_marks_only_gmail_or_workspace_email_authoritative_for_linking` | FR-17, FR-22, NFR-4 | 6 | PASS (full backend suite, 2026-11-29) |
+| BT-188 | `tests/test_oauth_routes.py::test_google_does_not_link_third_party_email_without_google_authority` | FR-17, FR-22, NFR-4 | 6 | PASS (full backend suite, 2026-11-29) |

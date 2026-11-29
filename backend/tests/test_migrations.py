@@ -44,6 +44,8 @@ def test_migrations_build_user_schema_from_empty_database():
             "consent_records",
             "contact_messages",
             "oauth_identities",
+            "oauth_login_states",
+            "password_reset_tokens",
             "talent_profiles",
             "verification_signals",
             "llm_gateway_call_logs",
@@ -52,6 +54,12 @@ def test_migrations_build_user_schema_from_empty_database():
         assert "alembic_version" in tables
         assert {"id", "name", "email", "message", "created_at"}.issubset(
             {column["name"] for column in inspect(connection).get_columns("contact_messages")}
+        )
+        assert {"provider", "state_hash", "expires_at", "used_at"}.issubset(
+            {column["name"] for column in inspect(connection).get_columns("oauth_login_states")}
+        )
+        assert {"user_id", "token_hash", "expires_at", "used_at"}.issubset(
+            {column["name"] for column in inspect(connection).get_columns("password_reset_tokens")}
         )
         assert len(set(tables) - {"alembic_version"}) == _documented_table_count()
         assert {"consent_version", "consented_at", "embedding"}.issubset(
