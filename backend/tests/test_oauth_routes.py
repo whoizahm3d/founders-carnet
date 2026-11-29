@@ -1,12 +1,12 @@
-import hashlib
 from datetime import UTC, datetime, timedelta
 
+from conftest import TestSessionLocal
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from conftest import TestSessionLocal
 from app.main import app
 from app.models import OAuthLoginState, User
+from app.routes.oauth import oauth_state_digest
 from app.services.oauth import OAuthAuthenticationError, OAuthProfile
 
 client = TestClient(app)
@@ -53,6 +53,13 @@ def test_oauth_state_is_provider_bound_single_use_and_returns_existing_response_
     provider = FakeProvider()
     _install_provider(monkeypatch, provider)
     state = _state("google")
+    state_hash = oauth_state_digest(state)
+    assert state_hash != state
+    with TestSessionLocal() as session:
+        record = session.scalar(
+            select(OAuthLoginState).where(OAuthLoginState.state_hash == state_hash)
+        )
+        assert record is not None
 
     wrong_provider = _sign_in("github", "founder", state)
     assert wrong_provider.status_code == 400
@@ -165,7 +172,7 @@ def test_oauth_rejects_expired_state_without_calling_provider(monkeypatch):
     provider = FakeProvider()
     _install_provider(monkeypatch, provider)
     state = _state("linkedin")
-    state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
+    state_hash = oauth_state_digest(state)
     with TestSessionLocal() as session:
         record = session.scalar(
             select(OAuthLoginState).where(OAuthLoginState.state_hash == state_hash)

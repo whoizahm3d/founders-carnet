@@ -1,6 +1,7 @@
 """Provider sign-in endpoints with provider-bound, single-use state (FR-17, NFR-4)."""
 
 import hashlib
+import hmac
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -11,6 +12,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db
 from app.models import ConsentRecord, OAuthIdentity, OAuthLoginState, User
 from app.oauth_schemas import OAuthStateRead
@@ -28,6 +30,13 @@ from app.services.oauth import (
 router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
 SessionDep = Annotated[Session, Depends(get_db)]
 STATE_LIFETIME = timedelta(minutes=10)
+
+
+def oauth_state_digest(raw_state: str) -> str:
+    """Store OAuth state as a keyed digest, not as a reusable bearer value."""
+    key = get_settings().secret_key.encode("utf-8")
+    message = b"founders-carnet:oauth-state:v1:" + raw_state.encode("utf-8")
+    return hmac.new(key, message, hashlib.sha256).hexdigest()
 
 
 def _provider(provider_name: str) -> OAuthProvider:
@@ -53,7 +62,7 @@ def create_oauth_state(
     session.add(
         OAuthLoginState(
             provider=provider,
-            state_hash=hashlib.sha256(raw_state.encode("utf-8")).hexdigest(),
+            state_hash=oauth_state_digest(raw_state),
             expires_at=expires_at,
         )
     )
@@ -117,7 +126,7 @@ def _sign_in(
     if not payload.consent_accepted:
         raise HTTPException(status_code=400, detail="Consent is required before registration")
     provider = _provider(provider_name)
-    state_hash = hashlib.sha256(oauth_state.encode("utf-8")).hexdigest()
+    state_hash = oauth_state_digest(oauth_state)
     now = datetime.now(UTC).replace(tzinfo=None)
     consumed = session.execute(
         update(OAuthLoginState)
