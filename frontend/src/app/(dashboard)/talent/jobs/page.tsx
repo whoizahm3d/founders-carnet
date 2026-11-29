@@ -11,7 +11,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Textarea, Dialog, Spinner } from '@/components/ui';
+import { Button, Textarea, Dialog, Spinner, DossierStrip } from '@/components/ui';
 import { AlertCircleIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -39,7 +39,7 @@ function formatApiError(err: unknown, fallback: string): string {
 }
 
 export default function TalentJobBoardPage() {
-  const { isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
 
   // Data states
   const [jobs, setJobs] = useState<JobListingRead[] | null>(null);
@@ -264,8 +264,22 @@ export default function TalentJobBoardPage() {
     );
   }
 
+  const userInitials = user?.fullName
+    ? user.fullName
+        .split(' ')
+        .map((n: string) => n[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase()
+    : 'TC';
+
   return (
     <div className={styles.container}>
+      <DossierStrip
+        label="Talent Workspace"
+        context="Startup roles & internships"
+        initials={userInitials}
+      />
       <PageHeader
         title="Startup tech jobs and internships"
         subtitle="Curated tech roles at verified Pakistani startups."

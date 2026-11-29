@@ -13,7 +13,7 @@ import { AlertCircleIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type { MatchRead } from '@/types/founder';
-import styles from '@/app/(dashboard)/founder/matches/MatchFeed.module.css';
+import styles from './MatchRequestFeed.module.css';
 
 export type MatchRequestFeedVariant = 'mentor' | 'investor';
 

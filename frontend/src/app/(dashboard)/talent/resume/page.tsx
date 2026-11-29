@@ -11,18 +11,18 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Input, Button, Spinner, ConsentBox } from '@/components/ui';
+import { Input, Button, Spinner, ConsentBox, DossierStrip } from '@/components/ui';
 import { AlertCircleIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type { ResumeOptimizationRead, ResumeSuggestion } from '@/types/talent';
-import styles from '../../founder/profile/FounderProfile.module.css';
+import styles from './TalentResume.module.css';
 
 // 5 MiB upload limit matching backend MAX_RESUME_BYTES in app.services.resume_optimizer
 const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 
 export default function TalentResumePage() {
-  const { isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
 
   // Form states
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -243,8 +243,22 @@ export default function TalentResumePage() {
     targetRole.trim().length < 2 ||
     !consentAccepted;
 
+  const userInitials = user?.fullName
+    ? user.fullName
+        .split(' ')
+        .map((n: string) => n[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase()
+    : 'TC';
+
   return (
     <div className={styles.container}>
+      <DossierStrip
+        label="Talent Workspace"
+        context={targetRole ? `Target: ${targetRole}` : undefined}
+        initials={userInitials}
+      />
       <PageHeader
         title="Resume optimizer"
         subtitle="Upload and optimize your CV with line-by-line AI recommendations tailored to your target startup role."
@@ -559,10 +573,6 @@ export default function TalentResumePage() {
             </div>
 
             <div className="pt-3 border-t border-hairline-subtle flex flex-col gap-2 text-xs text-text-muted">
-              <div className="flex items-center gap-2">
-                <span className="text-accent">✓</span>
-                <span>Zero OCR Truncation • Instant Hash Seal</span>
-              </div>
               <div className="flex items-center gap-2">
                 <span className="text-accent">✓</span>
                 <span>Phone numbers and direct emails quarantined until mutual acceptance</span>

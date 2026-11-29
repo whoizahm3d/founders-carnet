@@ -14,7 +14,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Spinner } from '@/components/ui';
+import { Button, Spinner, DossierStrip } from '@/components/ui';
 import { AlertCircleIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -207,7 +207,7 @@ export default function PitchPracticePage() {
           title="Pitch practice"
           subtitle="Practice your investor pitch with a simulated conversation and live rubric feedback."
         />
-        <div className="p-8 rounded-card border border-hairline bg-card text-center max-w-xl mx-auto my-8 space-y-4">
+        <div className="p-8 rounded-card border border-row-line bg-card text-center max-w-xl mx-auto my-8 space-y-4 shadow-sm">
           <p className="text-base text-text-secondary">
             Add your startup profile first.
           </p>
@@ -226,6 +226,14 @@ export default function PitchPracticePage() {
 
   return (
     <div className={styles.container}>
+      {/* 1. Dossier Context Strip */}
+      <DossierStrip
+        label={startup.location ? `Founder Workspace · ${startup.location} Hub` : 'Founder Workspace'}
+        context={`${startup.name.toUpperCase()} · AI PITCH SIMULATION`}
+        noticeLabel="Simulation Standard"
+        noticeText="A practice guide, not a funding prediction"
+      />
+
       <PageHeader
         title="Pitch practice"
         subtitle="Practice your investor pitch with a simulated conversation and live rubric feedback."
@@ -261,13 +269,7 @@ export default function PitchPracticePage() {
               value={persona}
               onChange={(e) => setPersona(e.target.value)}
               disabled={Boolean(session && session.status === 'active')}
-              style={{
-                padding: '6px 12px',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-md)',
-                fontSize: 'var(--font-size-xs)',
-                backgroundColor: '#ffffff',
-              }}
+              className={styles.selectControl}
             >
               {PERSONA_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
@@ -282,13 +284,7 @@ export default function PitchPracticePage() {
             <select
               value={startup.name}
               disabled
-              style={{
-                padding: '6px 12px',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-md)',
-                fontSize: 'var(--font-size-xs)',
-                backgroundColor: '#ffffff',
-              }}
+              className={styles.selectControl}
             >
               <option value={startup.name}>{startup.name}</option>
             </select>

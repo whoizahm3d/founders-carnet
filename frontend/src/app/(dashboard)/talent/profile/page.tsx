@@ -11,7 +11,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Input, Textarea, Select, Button, Spinner, ConsentBox } from '@/components/ui';
+import { Input, Textarea, Select, Button, Spinner, ConsentBox, DossierStrip } from '@/components/ui';
 import { AlertCircleIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -24,7 +24,7 @@ import type {
   ExperienceEntry,
   EducationEntry,
 } from '@/types/talent';
-import styles from '../../founder/profile/FounderProfile.module.css';
+import styles from './TalentProfile.module.css';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -311,7 +311,7 @@ function EducationRow({ entry, index, disabled, onChange, onRemove }: EduRowProp
 // ---------------------------------------------------------------------------
 
 export default function TalentProfilePage() {
-  const { isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
 
   // Loaded data
   const [talentProfile, setTalentProfile] = useState<TalentProfileRead | null>(null);
@@ -539,8 +539,22 @@ export default function TalentProfilePage() {
     );
   }
 
+  const userInitials = user?.fullName
+    ? user.fullName
+        .split(' ')
+        .map((n: string) => n[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase()
+    : 'TC';
+
   return (
     <div className={styles.container}>
+      <DossierStrip
+        label="Talent Workspace"
+        context={location ? `${location} hub` : undefined}
+        initials={userInitials}
+      />
       <PageHeader
         title="Talent profile"
         subtitle="Manage your skills, availability, and startup preferences for ecosystem introductions."
