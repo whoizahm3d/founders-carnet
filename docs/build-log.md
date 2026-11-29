@@ -2,6 +2,26 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-11-29: Wire profile verification on mentor/profile and investor/profile, report and block on MatchRequestFeed (Step 5 of mentor/investor slice)
+
+- **Feature and IDs:** Profile verification on mentor and investor profiles, appeals workflow, and report/block actions on counterparty match feed, FR-12, FR-15, FR-16, FR-19, FR-20, FR-21, FR-23, NFR-6.
+- **Built:**
+  - `frontend/src/types/verification.ts`: TypeScript contracts matching backend schemas (`ProfileVerificationWrite`, `ProfileVerificationRead`, `VerificationAppealWrite`, `ProfileReportWrite`, `ProfileReportRead`). Re-exported from `frontend/src/types/index.ts`.
+  - `frontend/src/components/ui/ProfileVerificationCard.tsx`: Shared sidebar component wiring `POST /api/v1/verification/me` and `POST /api/v1/verification/me/appeals`. Real status badges (Not submitted, Pending review, Verified, Rejected, Appeal pending), rejection reason display, single appeal form with required reason, exact finality wording ("Rejection after an appeal is final. The user cannot appeal."), and readable 409, 422, 429, 502, 503 error messages.
+  - `frontend/src/app/(dashboard)/mentor/profile/page.tsx`: Loads `GET /api/v1/verification/me` via `Promise.allSettled` alongside `GET /matching/me/profile`. Renders `ProfileVerificationCard` for "SECP verification status".
+  - `frontend/src/app/(dashboard)/investor/profile/page.tsx`: Loads `GET /api/v1/verification/me` via `Promise.allSettled`. Renders `ProfileVerificationCard` for "Accreditation status".
+  - `frontend/src/components/ui/MatchRequestFeed.tsx`: Added Report button (opens Dialog, requires non-blank reason, calls `POST /api/v1/verification/profiles/{id}/reports`) and Block button (confirmation Dialog, calls `POST /api/v1/verification/profiles/{id}/block`, and immediately removes card from visible list). Contact details remain protected until mutual acceptance.
+  - `frontend/tests/ft-mentor-verification.spec.ts`: 6 test cases (not-submitted state, submit sends expected payload, pending and approved badges, rejected shows reason and appeal form, 409 readable message, 502 leaves profile form usable).
+  - `frontend/tests/ft-investor-verification.spec.ts`: 6 test cases for investor verification and accreditation status.
+  - `frontend/tests/ft-match-report-block.spec.ts`: 3 test cases (report requires reason with no request when empty, report posts expected payload, block asks for confirmation and removes card).
+  - `frontend/tests/ft-mentor-profile.spec.ts` & `frontend/tests/ft-investor-profile.spec.ts`: Added `/verification/me` fallback route in `stubUsersMe` so all existing profile test suites continue passing seamlessly.
+- **Blocks that still need a backend field:**
+  - Investor profile sidebar: "Portfolio track record" (the backend schema has no fields for prior investments or exit history; block is retained with its original heading and "Not saved to your profile yet." label).
+- **Cut / deferred:** None.
+- **Differs from report?** No.
+
+---
+
 ## 2026-11-29: Wire admin/dashboard to real backend API (Step 4 of mentor, investor, admin slice)
 
 - **Feature and IDs:** Admin dashboard replaced fixture-driven page with live API data, FR-16, FR-21, FR-23, FR-26, NFR-6.

@@ -188,55 +188,56 @@ Desktop dashboard captures (1440px wide) used by `ProductPreview.tsx`:
 ## Mentor Profile (`/mentor/profile`)
 
 **File:** `frontend/src/app/(dashboard)/mentor/profile/page.tsx`
-**API:** `GET` / `PUT /api/v1/matching/me/profile`
+**API:** `GET` / `PUT /api/v1/matching/me/profile`, `GET` / `POST /api/v1/verification/me`, `POST /api/v1/verification/me/appeals`
 
-- Replaced `PlaceholderPage` (2026-11-29). Wires live ecosystem profile endpoint.
+- Wires live ecosystem profile endpoint and profile verification via `Promise.allSettled`.
 - **Fields saved:** `location` (1–255), `sector` (select, 1–100), `stages` pill checkboxes (`"idea"` / `"mvp"` / `"growth"` / `"scaling"`; 1–4 items), `skills` comma-separated (max 50), `availability` select (`"open"` / `"limited"` / `"closed"`), `is_open` toggle (hidden when `availability === "closed"`), `summary` textarea (up to 3000 chars). `consent_accepted` required.
 - No ticket fields (mentor role).
 - **404 on GET** → empty form (not-created state). **429 / 502** → readable error alert. **422** → `formatValidationMessage` per-field. **Success** → `[role="status"]` alert.
-- **Sidebar:** SECP verification status shown as "Not saved to your profile yet" (verification not wired — placeholder had no existing UI).
+- **Sidebar SECP verification card:** Wires `ProfileVerificationCard` displaying live verification status Badge (Not submitted, Pending review, Verified, Rejected, Appeal pending). Supports submitting verification (`portfolio_url`, `secp_entity_name`, `secp_registration_number`, consent) and appeal submission if rejected.
 - **Shared CSS:** imports `../../founder/profile/FounderProfile.module.css`.
 - Auth gating: `const { isLoading: authLoading } = useAuth()`.
-- **Tests:** `frontend/tests/ft-mentor-profile.spec.ts` — 5 cases: empty form on 404; loads+populates; save sends PUT payload (no ticket fields); 422 readable; 429 readable.
+- **Tests:** `frontend/tests/ft-mentor-profile.spec.ts`, `frontend/tests/ft-mentor-verification.spec.ts` (6 cases).
 
 ---
 
 ## Investor Profile (`/investor/profile`)
 
 **File:** `frontend/src/app/(dashboard)/investor/profile/page.tsx`
-**API:** `GET` / `PUT /api/v1/matching/me/profile`
+**API:** `GET` / `PUT /api/v1/matching/me/profile`, `GET` / `POST /api/v1/verification/me`, `POST /api/v1/verification/me/appeals`
 
-- Replaced `PlaceholderPage` (2026-11-29). Same structure as mentor profile plus PKR ticket fields.
+- Wires live ecosystem profile endpoint and profile verification via `Promise.allSettled`. Same structure as mentor profile plus PKR ticket fields.
 - **Fields saved:** all mentor fields + `ticket_min` / `ticket_max` (PKR floats; `ticket_max >= ticket_min` enforced client-side — PUT not sent if invalid).
 - Ticket amounts displayed with `toLocaleString('en-PK')` for readability; parsed back to float on save.
-- **Sidebar:** Accreditation status and Portfolio track record shown as "Not saved to your profile yet" (verification not wired — placeholder had no existing UI).
-- **Tests:** `frontend/tests/ft-investor-profile.spec.ts` — 6 cases: empty form on 404; loads+populates (ticket amounts); save sends PUT payload (ticket fields present); `ticket_max < ticket_min` rejected client-side (PUT not sent); 422 readable; 429 readable.
+- **Sidebar Accreditation card:** Wires `ProfileVerificationCard` displaying live verification status Badge and submission/appeal forms.
+- **Sidebar Portfolio track record:** Kept with honest "Not saved to your profile yet" note (schema has no backend fields for historical deals/exits).
+- **Tests:** `frontend/tests/ft-investor-profile.spec.ts`, `frontend/tests/ft-investor-verification.spec.ts` (6 cases).
 
 ---
 
 ## Mentor Requests (`/mentor/requests`)
 
 **File:** `frontend/src/app/(dashboard)/mentor/requests/page.tsx`
-**API:** `GET /api/v1/matching/me`; `POST /matching/{id}/request`, `/accept`, `/decline`
+**API:** `GET /api/v1/matching/me`; `POST /matching/{id}/request`, `/accept`, `/decline`, `POST /verification/profiles/{id}/reports`, `POST /verification/profiles/{id}/block`
 
 - Replaced `PlaceholderPage` (2026-11-29). Loads full `/matching/me` feed (all statuses).
 - **Card states:** recommended → "Request match" button; incoming pending (`founder_accepted && !candidate_accepted`) → Accept + Decline buttons; outgoing pending → "Requested" (disabled); connected / `mutual_acceptance` → contact email revealed + "Connected" (disabled); declined → "Declined" (disabled) + "Contact details hidden".
 - **Honesty:** "Contact details stay hidden until both sides accept." — contact email only shown after `mutual_acceptance`.
 - Similarity score labelled "% Profile similarity" on every card.
 - Readable 429/502/503/409/422 messages; action errors shown above card list.
-- Uses shared `MatchRequestFeed` component (variant `"mentor"`).
-- **Tests:** `frontend/tests/ft-mentor-requests.spec.ts` — 5 cases.
+- Uses shared `MatchRequestFeed` component (variant `"mentor"`). Supports Report and Block actions.
+- **Tests:** `frontend/tests/ft-mentor-requests.spec.ts`, `frontend/tests/ft-match-report-block.spec.ts`.
 
 ---
 
 ## Investor Requests (`/investor/requests`)
 
 **File:** `frontend/src/app/(dashboard)/investor/requests/page.tsx`
-**API:** `GET /api/v1/matching/me`; `POST /matching/{id}/request`, `/accept`, `/decline`
+**API:** `GET /api/v1/matching/me`; `POST /matching/{id}/request`, `/accept`, `/decline`, `POST /verification/profiles/{id}/reports`, `POST /verification/profiles/{id}/block`
 
 - Replaced `PlaceholderPage` (2026-11-29). Identical structure and card-state logic to mentor/requests.
-- Uses shared `MatchRequestFeed` component (variant `"investor"`).
-- **Tests:** `frontend/tests/ft-investor-requests.spec.ts` — 5 cases.
+- Uses shared `MatchRequestFeed` component (variant `"investor"`). Supports Report and Block actions.
+- **Tests:** `frontend/tests/ft-investor-requests.spec.ts`, `frontend/tests/ft-match-report-block.spec.ts`.
 
 ---
 
@@ -259,8 +260,12 @@ Desktop dashboard captures (1440px wide) used by `ProductPreview.tsx`:
 **File:** `frontend/src/components/ui/MatchRequestFeed.tsx`
 
 - Shared between `mentor/requests` and `investor/requests` (variant prop: `"mentor"` | `"investor"`).
-- Props: `variant`, `matches`, `fetchError`, `actionError`, `successMessage`, `actionLoadingId`, `onRequest`, `onAccept`, `onDecline`.
+- Props: `variant`, `matches`, `fetchError`, `actionError`, `successMessage`, `actionLoadingId`, `onRequest`, `onAccept`, `onDecline`, `onBlock`.
 - CSS: imports `@/app/(dashboard)/founder/matches/MatchFeed.module.css` (tokens only, no raw hex).
+- Actions:
+  - **Request / Accept / Decline:** matching lifecycle management.
+  - **Report:** opens dialog requiring reason (min 10 chars), calls `POST /api/v1/verification/profiles/{id}/reports`.
+  - **Block:** confirmation dialog, calls `POST /api/v1/verification/profiles/{id}/block`, immediately removes card from view.
 - Empty state copy varies by variant; profile link directs to the correct role's profile page.
 
 ---

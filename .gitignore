@@ -306,3 +306,5 @@ ml/notebooks/dataset_inventory.csv
 # Generated classifier preprocessing data
 classifier_data/
 backend/app.db
+
+frontend/screenshots.zip
