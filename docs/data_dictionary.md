@@ -1,10 +1,10 @@
 # Data dictionary
 
-Generated from SQLAlchemy `Base.metadata` on 2026-11-22. Physical table and column names below are model-backed. The 37-table FYP-1 design comparison is in `schema_gap_report.md`; unbuilt design concepts remain designed for FYP-2.
+Generated from SQLAlchemy `Base.metadata` on 2026-11-29. Physical table and column names below are model-backed. The 37-table FYP-1 design comparison is in `schema_gap_report.md`; unbuilt design concepts remain designed for FYP-2.
 
 Implementation choice: Option A, regenerate this dictionary from real models; the report schema is tracked separately in the schema gap report.
 
-Physical SQLAlchemy tables: 27
+Physical SQLAlchemy tables: 28
 
 | Physical table | Columns (name: type; nullable; foreign key) |
 |---|---|
@@ -12,6 +12,7 @@ Physical SQLAlchemy tables: 27
 | `compliance_citations` | `id`: INTEGER; required; `query_id`: INTEGER; required; FK `compliance_queries.id`; `chunk_id`: INTEGER; required; FK `compliance_chunks.id`; `rank`: INTEGER; required |
 | `compliance_documents` | `id`: INTEGER; required; `file_name`: VARCHAR(255); required; `title`: VARCHAR(255); required; `issuing_body`: VARCHAR(100); required; `document_type`: VARCHAR(50); required; `source_url`: TEXT; required; `effective_date`: VARCHAR(32); nullable; `consolidation_date`: VARCHAR(32); nullable; `retrieved_at`: VARCHAR(32); nullable; `content_sha256`: VARCHAR(64); required; `scope_note`: TEXT; required; `is_active`: BOOLEAN; required |
 | `compliance_queries` | `id`: INTEGER; required; `user_id`: INTEGER; required; FK `users.id`; `question`: TEXT; required; `answer_text`: TEXT; nullable; `outcome`: VARCHAR(20); required; `abstention_reason`: VARCHAR(100); nullable; `passage_count`: INTEGER; required; `latency_ms`: INTEGER; required; `prompt_version`: VARCHAR(100); nullable; `created_at`: DATETIME; required |
+| `contact_messages` | `id`: INTEGER; required; `name`: VARCHAR(120); required; `email`: VARCHAR(254); required; `message`: TEXT; required; `created_at`: DATETIME; required |
 | `consent_records` | `id`: INTEGER; required; `user_id`: INTEGER; required; FK `users.id`; `consent_type`: VARCHAR(80); required; `consent_version`: VARCHAR(80); required; `accepted_at`: DATETIME; required; `withdrawn_at`: DATETIME; nullable; `source`: VARCHAR(30); required |
 | `ecosystem_profiles` | `id`: INTEGER; required; `user_id`: INTEGER; required; FK `users.id`; `sector`: VARCHAR(100); required; `stages`: JSON; required; `skills`: JSON; required; `availability`: VARCHAR(30); required; `ticket_min`: FLOAT; nullable; `ticket_max`: FLOAT; nullable; `location`: VARCHAR(255); required; `summary`: TEXT; required; `consent_version`: VARCHAR(50); required; `consented_at`: DATETIME; required; `is_open`: BOOLEAN; required; `embedding`: VECTOR; nullable; `embedding_model`: VARCHAR(255); nullable; `source_hash`: VARCHAR(64); nullable; `updated_at`: DATETIME; required |
 | `founder_profiles` | `id`: INTEGER; required; `user_id`: INTEGER; required; FK `users.id`; `bio`: TEXT; nullable; `location`: VARCHAR(255); nullable; `consent_version`: VARCHAR(50); required; `consented_at`: DATETIME; required; `created_at`: DATETIME; required; `updated_at`: DATETIME; required |

@@ -2,6 +2,30 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-11-29: Preserve legacy compliance chunks during E5 re-indexing
+
+- **Feature and IDs:** Compliance corpus indexing, FR-8, NFR-12, NFR-13, NFR-20.
+- **Built:** Let the indexer add a model-versioned chunk when a verified source now uses the same chunk ID for different text. Older chunks remain unchanged for their existing citations, and stale chunk IDs no longer prevent an E5 re-index.
+- **Tested:** Python syntax compilation passed. The actual SQLite re-index could not run because Docker Desktop reported that it was unable to start. No pytest suite was run.
+- **Cut or partial:** The local `backend/app.db` still needs the E5 re-index. The running Compose PostgreSQL database has 301 E5 chunks, but it is separate from this SQLite database.
+- **Differs from the report?** No.
+
+## 2026-11-29: Fix E5 corpus indexing token overflow
+
+- **Feature and IDs:** Compliance corpus indexing and retrieval, FR-8, NFR-12, NFR-14, NFR-20, NFR-22, NFR-23.
+- **Built:** Reserved the tokenizer-measured E5 `passage: ` prefix budget when splitting indexed chunks, without storing the prefix in citation text. Added regression test BT-154.
+- **Tested:** Backend pytest passed with 182 passed, 2 skipped, and 1 existing Starlette/AnyIO deprecation warning. The skips are real-weight E5 parity without weights in `rag/cache/models` and the opt-in PostgreSQL test without `DATABASE_URL`; PostgreSQL parity had already passed against an isolated database. All 15 manifest hashes matched, and indexing stored 11 active documents with 301 chunks. The normal local Compose database was also migrated and indexed. Deployed retrieval for "what is secp?" returned 5 passages; top dense similarity was 0.8603 against the 0.8428 threshold. The rebuilt API returned HTTP 200. One out-of-scope API question was refused without an answer or citations.
+- **Cut or partial:** Two supported live questions returned HTTP 503, so dated citations could not be verified. After the user updated the key, a supported recheck still failed: Gemini 2.5 Flash returned HTTP 404 because it is unavailable to new users, and the API recorded the query as failed. The waiting client timed out before the API finished. Gemini 2.5 Flash Lite and 2.5 Pro also returned HTTP 404. The out-of-scope question returned HTTP 200 with a refusal and no citations. No newer or paid model was tried. CI was not rerun, and Ruff is not installed.
+- **Differs from the report?** No.
+
+## 2026-11-29: Verify Batch 0 backend fixes
+
+- **Feature and IDs:** Compliance retrieval and backend maintenance, FR-8, NFR-20, NFR-22, NFR-23.
+- **Built:** Applied the CI-reported import fixes in two routes, changed natural-language compliance instructions to say "refuse" while preserving API and database fields, added PostgreSQL retrieval parity coverage, corrected compliance test tags, and documented the 27 current tables versus 41 planned tables with a report follow-up.
+- **Tested:** Backend pytest passed with 181 passed, 2 skipped, and 1 existing Starlette/AnyIO deprecation warning. The dense retrieval parity test passed against isolated PostgreSQL. All 15 corpus manifest hashes matched. The generated OpenAPI schema matched `backend/openapi.json` at 49 paths and 59 operations. `docker compose build api` passed and resolved the editable RAG package from `/app/rag`. `docker compose up -d api` started the API, PostgreSQL, and Redis; PostgreSQL and Redis became healthy, and `GET /` returned HTTP 200 with `status=ok`. The isolated services were stopped after the check.
+- **Cut or partial:** Corpus indexing and live compliance requests were not run because the E5 model is not cached and its download was not authorized. The configured Gemini model list exceeds the approved 2.5 tier, so no provider call was made. Ruff was unavailable locally, and CI has not rerun with these uncommitted changes.
+- **Differs from the report?** The current 27-table implementation versus the report's 41 planned tables is recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`. The report itself was not changed.
+
 ## 2026-11-29: Recover backend merge-conflict damage
 
 - **Feature and IDs:** Backend maintenance only, no FR or NFR behavior change.
@@ -746,23 +770,23 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Built:** Made repeated indexing repair missing chunks and null or stale-model embeddings without duplicating rows. Added a PostgreSQL vector-dimension filter and retrieval regression coverage for incompatible dimensions.
 - **Tested:** Backend suite: 46 passed; RAG suite: 11 passed; git diff --check passed. The indexer was run against the configured SQLite database but stopped before writing because the model cache lacks required files and outbound Hugging Face access is blocked. A read-only follow-up confirmed database counts remain 0 documents, 0 chunks, and 0 embeddings. Real retrieval is not verified.
 - **Cut or partial:** Real corpus ingestion and the SECP question retrieval remain pending a complete local model download. No PostgreSQL service is configured for this run.
-- **Differs from the report?** No; the work preserves the report's source-grounded citations and abstention behavior.
+- **Differs from the report?** No; the work preserves the report's source-grounded citations and refusal behavior.
 
 ## 2026-10-17: Compliance corpus diagnostics (Codex)
 
 - **Feature and IDs:** Compliance assistant, FR-8, NFR-12, NFR-13, NFR-14, NFR-20.
-- **Built:** Added content-free index and retrieval counts to compliance server logs. Added tests for zero-index abstention and the SECP question using an exact excerpt from the manifest-listed position paper.
+- **Built:** Added content-free index and retrieval counts to compliance server logs. Added tests for zero-index refusal and the SECP question using an exact excerpt from the manifest-listed position paper.
 - **Tested:** Backend suite: 45 passed; RAG suite: 11 passed; one existing Starlette/AnyIO deprecation warning. Read-only check found 0 documents, chunks, embeddings, or model-compatible chunks in the configured database (SQLite). No ingestion or model download was run.
 - **Cut or partial:** Corpus ingestion remains required; the existing command is `python -m app.services.corpus_indexer`. PostgreSQL/pgvector is defined in migrations and Compose but is not the database currently configured by the local `.env`.
-- **Differs from the report?** No; this improves diagnostics for the report's required retrieval and abstention flow.
+- **Differs from the report?** No; this improves diagnostics for the report's required retrieval and refusal flow.
 
-## 2026-10-17: Compliance failure visibility and safe abstention (Codex)
+## 2026-10-17: Compliance failure visibility and safe refusal wording (Codex)
 
 - **Feature and IDs:** Compliance assistant, FR-8, NFR-8, NFR-11, NFR-12, NFR-13, NFR-14, NFR-20.
 - **Built:** Added traceback logging for retrieval and answer-generation failures; made failed-query persistence best-effort so it cannot mask the primary error; bounded Gemini requests to 30 seconds with SDK retries disabled; replaced a non-placeholder Gemini value in `.env.example`.
 - **Tested:** Backend suite: 43 passed; RAG suite: 11 passed; one existing Starlette/AnyIO deprecation warning. Verified settings without printing credentials, confirmed the local database has zero active documents and zero embedded chunks, and checked the example key remains a placeholder. No live Gemini request or corpus indexing.
 - **Cut or partial:** The local SQLite database currently has no active compliance documents or embedded chunks. Indexing still requires an embedding model download; live provider behavior still requires the user's own key and quota.
-- **Differs from the report?** No. Grounded answers, citations, and abstention remain unchanged.
+- **Differs from the report?** No. Grounded answers, citations, and refusal behavior remain unchanged.
 
 ## 2026-10-17: Local pgvector database setup (Codex)
 
@@ -831,7 +855,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 ## 2026-10-17: Compliance assistant foundation (GitHub Copilot)
 
 - **Feature and IDs:** Compliance assistant, FR-8, NFR-12, NFR-13, NFR-14.
-- **Built:** Added manifest/hash verification, PDF page extraction, section-aware citation chunks, configurable SentenceTransformer encoding, pgvector retrieval, compliance document/chunk/query/citation models, Alembic migrations, a grounded Gemini gateway, answer validation/abstention, query logging, and the founder-only `POST /api/v1/compliance/questions` endpoint. Backend tests now use in-memory SQLite and do not modify `app.db`.
+- **Built:** Added manifest/hash verification, PDF page extraction, section-aware citation chunks, configurable SentenceTransformer encoding, pgvector retrieval, compliance document/chunk/query/citation models, Alembic migrations, a grounded Gemini gateway, answer validation and refusal behavior, query logging, and the founder-only `POST /api/v1/compliance/questions` endpoint. Backend tests now use in-memory SQLite and do not modify `app.db`.
 - **Tested:** Full backend suite: 18 passed. Full RAG suite: 11 passed. All 12 manifest entries matched their SHA-256 hashes. Indexing and Gemini tests use fakes; no live provider call, embedding-weight download, or PostgreSQL/pgvector database test was run.
 - **Cut or partial:** No corpus was indexed. `EMBEDDING_MODEL_NAME` is not selected/configured. The Companies Act and Income Tax Ordinance are skipped until their report-defined section filters are implemented; VOSS needs OCR or reviewed transcription; the report-designated dated PSEB HTML snapshot is absent, so the mismatched PDF remains unindexed. The gold-question evaluation remains to do.
 - **Differs from the report?** No difference introduced. The existing PSEB source mismatch remains unresolved. Alembic was selected by team approval; see `docs/DECISIONS.md` (2026-10-17, "Use Alembic for backend migrations").
@@ -1348,7 +1372,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 
 
-- **Feature and IDs:** Compliance Assistant retrieval and abstention, FR-8, NFR-11, NFR-12, NFR-13, NFR-14.
+- **Feature and IDs:** Compliance Assistant retrieval and refusal, FR-8, NFR-11, NFR-12, NFR-13, NFR-14.
 - **Built:**
   - Added shared function `refuse_by_dense_top1(dense_top1_cosine, threshold)` in `rag/compliance/retrieve.py` and used it in both `rag/evaluation/run_e2e.py` and `backend/app/services/compliance_retrieval.py` so the evaluated and deployed gates match.
   - In `backend/app/services/compliance_retrieval.py` (`method="hybrid"`), fetched candidates without distance filtering, computed dense top-1 cosine across all candidate chunks, applied the refusal gate, and ranked candidates with `hybrid_retrieve(..., minimum_score=0.0)`.
@@ -1358,5 +1382,15 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Differs from the report?** Yes; tracked in `docs/pending-report-changes.md` (2026-11-21 entry).
 
 
+<<<<<<< HEAD
 
 >>>>>>> origin/backend-changes
+=======
+## 2026-11-29: Batch 1 role dashboards, accounts, appeals, and demo seed (Codex)
+
+- **Feature and IDs:** Role dashboard reads, appeal review, account maintenance, demo startup and job data, contact intake, and usage guides; FR-7, FR-10, FR-13, FR-18, FR-21, FR-22, FR-23, FR-24, FR-25, FR-26; NFR-4, NFR-5, NFR-6, NFR-9, NFR-11, NFR-19, NFR-22.
+- **Built:** Added mentor, investor, and talent read endpoints; admin appeal list and final decision routes; account name and password maintenance; accepted job application status and migration `0018`; an idempotent fictional seed CLI requiring `DEMO_SEED_PASSWORD`; public contact intake with optional SMTP delivery, a 90-day purge task, and authenticated role-filtered Markdown guides. Exported the updated OpenAPI contract and documented the routes.
+- **Tested:** `backend/.venv/Scripts/python.exe -m pytest -q`: 201 passed, 1 skipped, 0 failed. OpenAPI exported with `scripts/export_openapi.py`.
+- **Cut or partial:** No contact admin inbox or SMTP retry queue. No frontend changes.
+- **Differs from the report?** No.
+>>>>>>> 03cfa88 (Add remaining batch1 changes)

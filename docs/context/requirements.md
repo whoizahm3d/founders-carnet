@@ -92,7 +92,7 @@ Source: report Chapter 4 (Functional Requirements, Non-Functional Requirements, 
 ## Risks worth remembering while coding
 
 - R-1 (High): too few labeled pairs for the re-ranker. Fallback is a pilot result against the baseline.
-- R-2, R-3: unsupported or outdated compliance answers. Cite and date every answer. Abstain when unsure.
+- R-2, R-3: unsupported or outdated compliance answers. Cite and date every answer. Refuse when unsure.
 - R-4: answers read as legal or tax advice. Never say whether a license applies to a case.
 - R-5: free-tier LLM limits. Queue and keep provider in config.
 - R-7: fake profiles. Claim only that rules raise the cost of casual fakery; doubtful profiles go to a reviewer.

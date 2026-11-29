@@ -46,10 +46,10 @@ Owners are proposals: Ali (AI/ML), Shahzeb (frontend), Taha (backend). Every fea
 ### 1. Compliance assistant (FR-8, NFR-12, NFR-13, NFR-14, NFR-11, NFR-20; R-2, R-3, R-4)
 
 - Slice: ingest the 11 corpus documents (`docs/context/corpus.md`), section-aware chunks, embeddings in pgvector, retrieval, a Gemini answer through the LLM Gateway built only from retrieved passages, citations with document title and effective date, a validation step, "no supported answer" when nothing supports it, query logging.
-- Evaluation: hand-verified gold question set (the sprint plan says 20 to 22 questions). Measure citation correctness, retrieval recall, and correct abstention. RAGAS is supporting only. Out-of-scope questions are tagged with the six Peng et al. categories. English only.
-- Checkpoint: if it cannot give cited answers and abstain correctly on a held-out set, no lower item is extended in FYP-2 until it can.
+- Evaluation: hand-verified gold question set (the sprint plan says 20 to 22 questions). Measure citation correctness, retrieval recall, and correct refusal. RAGAS is supporting only. Out-of-scope questions are tagged with the six Peng et al. categories. English only.
+- Checkpoint: if it cannot give cited answers and refuse correctly on a held-out set, no lower item is extended in FYP-2 until it can.
 - Never: answer tax from PSEB pages; say whether a licence applies to a case (R-4); index a superseded version.
-- Cut: query log view for admins. Never cut abstention or citations.
+- Cut: query log view for admins. Never cut refusal handling or citations.
 - Risk: medium (the VOSS circular is a scanned page and needs OCR or hand transcription). Protected, do not cut.
 
 ### 2. Ecosystem matching, FYP-1 baseline (FR-7, FR-10, FR-13, FR-29, NFR-3, NFR-6, NFR-15, NFR-20)

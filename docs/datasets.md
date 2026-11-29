@@ -40,7 +40,7 @@ Three FINAL datasets also train small supervised classifiers that support the pl
 | Startup Success/Fail (Crunchbase) | Startup outcome classifier (R4) | Closed against survived or exited (operating, acquired, ipo) | Filter founded_at to 1990-2015; drop funding columns and any field recorded after the outcome (for example a closing date); macro-F1 because ipo is small (429 tech rows). |
 | StartUp Investments (Crunchbase) | Follow-on funding classifier (R4) | Raised a follow-on round | Drop round-count and total-funding columns from the features; check how many rows keep the label (funding_total_usd is missing for about 24.7% of rows). |
 
-Not trained on external data: the compliance assistant (RAG over 11 official documents with citations and abstention), resume rewriting, pitch feedback and readiness explanations (prompted LLM calls), and the matching re-ranker (own labeled pairs, FYP-2; cosine-similarity baseline in FYP-1). Optional FYP-2 only: fine-tune a Roman Urdu embedding on Roman-Urdu-Parl if the R5 benchmark shows a gap.
+Not trained on external data: the compliance assistant (RAG over 11 official documents with citations and refusal handling), resume rewriting, pitch feedback and readiness explanations (prompted LLM calls), and the matching re-ranker (own labeled pairs, FYP-2; cosine-similarity baseline in FYP-1). Optional FYP-2 only: fine-tune a Roman Urdu embedding on Roman-Urdu-Parl if the R5 benchmark shows a gap.
 
 Exact column names, split ratios and the Investments label rule are fixed when the training scripts are written, and logged in `docs/DECISIONS.md`. Ranking metrics for the FYP-2 re-ranker are NDCG@K, Precision@K and Recall@K.
 
