@@ -1,7 +1,6 @@
 """Provider sign-in endpoints with provider-bound, single-use state (FR-17, NFR-4)."""
 
 import hashlib
-import hmac
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -30,15 +29,16 @@ from app.services.oauth import (
 router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
 SessionDep = Annotated[Session, Depends(get_db)]
 STATE_LIFETIME = timedelta(minutes=10)
+OAUTH_STATE_HASH_ITERATIONS = 100_000
 
 
 def oauth_state_digest(raw_state: str) -> str:
-    """Store OAuth state as a keyed digest, not as a reusable bearer value."""
-    key = get_settings().secret_key.encode("utf-8")
+    """Store OAuth state using a purpose-bound, expensive digest."""
+    secret = get_settings().secret_key.encode("utf-8")
     message = b"founders-carnet:oauth-state:v1:" + raw_state.encode("utf-8")
-    # codeql[py/weak-sensitive-data-hashing]
-    # OAuth state is a 256-bit random nonce, not a human-chosen password.
-    return hmac.new(key, message, hashlib.sha256).hexdigest()
+    return hashlib.pbkdf2_hmac(
+        "sha256", message, secret, OAUTH_STATE_HASH_ITERATIONS
+    ).hex()
 
 
 def _provider(provider_name: str) -> OAuthProvider:
