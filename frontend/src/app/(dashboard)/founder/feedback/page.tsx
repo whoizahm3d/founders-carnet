@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button } from '@/components/ui';
+import { Button, DossierStrip } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type { PitchSessionRead, StartupRead } from '@/types/founder';
@@ -127,16 +127,9 @@ function PitchFeedbackContent() {
         <PageHeader title="Session feedback" subtitle="Practice guide" />
         <div
           role="alert"
-          style={{
-            padding: 'var(--space-4)',
-            backgroundColor: 'var(--color-status-error-wash, #fef2f2)',
-            border: '1px solid var(--color-status-error-border, #fecaca)',
-            borderRadius: 'var(--radius-md)',
-            color: 'var(--color-status-error-text, #991b1b)',
-            fontSize: 'var(--font-size-sm)',
-          }}
+          className="flex items-start gap-2.5 px-4 py-3 rounded-control bg-status-error-wash border border-status-error/20 text-sm text-status-error"
         >
-          {errorMsg}
+          <span>{errorMsg}</span>
         </div>
         <div style={{ marginTop: 'var(--space-4)' }}>
           <Button variant="secondary" onClick={() => router.push('/founder/pitch')}>
@@ -151,11 +144,11 @@ function PitchFeedbackContent() {
     return (
       <div className={styles.container}>
         <PageHeader title="Session feedback" subtitle="Practice guide" />
-        <div className={styles.card} style={{ textAlign: 'center', padding: 'var(--space-8)' }}>
-          <h2 style={{ fontSize: 'var(--font-size-base)', fontWeight: 'var(--font-weight-bold)', marginBottom: 'var(--space-2)' }}>
+        <div className="p-8 rounded-card border border-row-line bg-card text-center max-w-xl mx-auto my-8 space-y-4 shadow-sm">
+          <h2 className="text-base font-bold text-ink">
             Add your startup profile first
           </h2>
-          <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)', marginBottom: 'var(--space-4)' }}>
+          <p className="text-sm text-text-secondary leading-relaxed">
             To view pitch simulation feedback and practice runs, create your startup profile.
           </p>
           <Link href="/founder/profile">
@@ -170,11 +163,11 @@ function PitchFeedbackContent() {
     return (
       <div className={styles.container}>
         <PageHeader title="Session feedback" subtitle="Practice guide" />
-        <div className={styles.card} style={{ textAlign: 'center', padding: 'var(--space-8)' }}>
-          <h2 style={{ fontSize: 'var(--font-size-base)', fontWeight: 'var(--font-weight-bold)', marginBottom: 'var(--space-2)' }}>
+        <div className="p-8 rounded-card border border-row-line bg-card text-center max-w-xl mx-auto my-8 space-y-4 shadow-sm">
+          <h2 className="text-base font-bold text-ink">
             No pitch sessions found
           </h2>
-          <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)', marginBottom: 'var(--space-4)' }}>
+          <p className="text-sm text-text-secondary leading-relaxed">
             Complete a practice pitch session to receive rubric feedback and actionable suggestions.
           </p>
           <Link href="/founder/pitch">
@@ -228,23 +221,20 @@ function PitchFeedbackContent() {
 
   return (
     <div className={styles.container}>
+      {/* 1. Dossier Context Strip */}
+      <DossierStrip
+        label={startup.location ? `Founder Workspace · ${startup.location} Hub` : 'Founder Workspace'}
+        context={`${startup.name.toUpperCase()} · PITCH DIAGNOSTICS & LOGS`}
+      />
+
       <PageHeader
         title="Session feedback"
         subtitle={`Investor persona: ${selectedSession.persona} | Session status: ${selectedSession.status}`}
       />
 
       {/* Honest simulation disclaimer */}
-      <div
-        style={{
-          padding: 'var(--space-3) var(--space-4)',
-          backgroundColor: 'var(--color-surface-subtle, #f9fafb)',
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-md)',
-          fontSize: 'var(--font-size-xs)',
-          color: 'var(--color-text-secondary)',
-        }}
-      >
-        Written by a language model simulation. This is a practice guide, not a funding prediction.
+      <div className={styles.simulationNotice}>
+        <span>Written by a language model simulation. This is a practice guide, not a funding prediction.</span>
       </div>
 
       <div className={styles.mainLayout}>
@@ -270,7 +260,7 @@ function PitchFeedbackContent() {
               <div className={styles.rubricItem}>
                 <div className={styles.itemHeader}>
                   <span>Clarity</span>
-                  <span style={{ fontWeight: 'var(--font-weight-bold)' }}>
+                  <span className={styles.itemScore}>
                     {clarityScore !== null ? `${clarityScore} / 5` : 'N/A'}
                   </span>
                 </div>
@@ -289,7 +279,7 @@ function PitchFeedbackContent() {
               <div className={styles.rubricItem}>
                 <div className={styles.itemHeader}>
                   <span>Confidence</span>
-                  <span style={{ fontWeight: 'var(--font-weight-bold)' }}>
+                  <span className={styles.itemScore}>
                     {confidenceScore !== null ? `${confidenceScore} / 5` : 'N/A'}
                   </span>
                 </div>
@@ -308,7 +298,7 @@ function PitchFeedbackContent() {
               <div className={styles.rubricItem}>
                 <div className={styles.itemHeader}>
                   <span>Content</span>
-                  <span style={{ fontWeight: 'var(--font-weight-bold)' }}>
+                  <span className={styles.itemScore}>
                     {contentScore !== null ? `${contentScore} / 5` : 'N/A'}
                   </span>
                 </div>
@@ -354,7 +344,6 @@ function PitchFeedbackContent() {
                 type="button"
                 className={styles.transcriptLink}
                 onClick={() => setShowFullTranscript((prev) => !prev)}
-                style={{ background: 'none', border: 'none', padding: 0 }}
               >
                 {showFullTranscript ? 'Hide transcript' : 'View full transcript'}
               </button>
@@ -367,7 +356,7 @@ function PitchFeedbackContent() {
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 'var(--space-3)',
-                  borderTop: '1px solid var(--color-border)',
+                  borderTop: '1px solid var(--color-row-line)',
                   paddingTop: 'var(--space-3)',
                 }}
               >

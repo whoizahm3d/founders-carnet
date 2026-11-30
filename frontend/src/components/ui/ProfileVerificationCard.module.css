@@ -1,0 +1,27 @@
+/* ProfileVerificationCard.module.css — Shared verification card for mentor/investor sidebars */
+
+.sidebarCard {
+  background-color: var(--color-card);
+  border: 1px solid var(--color-row-line);
+  border-radius: var(--radius-card);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sidebarHeading {
+  font-family: var(--font-hanken);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-ink);
+  margin: 0;
+}
+
+.sidebarText {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-normal);
+  margin: 0;
+}

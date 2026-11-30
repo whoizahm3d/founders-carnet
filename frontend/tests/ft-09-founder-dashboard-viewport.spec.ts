@@ -397,7 +397,7 @@ test.describe('FT-09 (Dashboard): Mobile and Desktop Viewport Overflow (Usabilit
     await expect(page.locator('text=Munshi Books').first()).toBeVisible();
 
     // Check greeting company line
-    await expect(page.locator('text=Munshi Books · Fintech (MVP), Karachi')).toBeVisible();
+    await expect(page.getByText('Fintech · (MVP) · Karachi')).toBeVisible();
 
     // Check readiness section
     await expect(page.getByText('Readiness rubric · Updated today')).toBeVisible();

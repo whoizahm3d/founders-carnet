@@ -12,7 +12,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Input, Textarea, Select, Button, Spinner, ConsentBox } from '@/components/ui';
+import { Input, Textarea, Select, Button, Spinner, ConsentBox, ProfileVerificationCard, DossierStrip } from '@/components/ui';
 import { AlertCircleIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -21,7 +21,8 @@ import type {
   EcosystemProfileWrite,
   TalentAvailability,
 } from '@/types/talent';
-import styles from '../../founder/profile/FounderProfile.module.css';
+import type { ProfileVerificationRead } from '@/types/verification';
+import styles from './InvestorProfile.module.css';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -76,6 +77,7 @@ export default function InvestorProfilePage() {
 
   // Loaded data
   const [ecosystemProfile, setEcosystemProfile] = useState<EcosystemProfileRead | null>(null);
+  const [verification, setVerification] = useState<ProfileVerificationRead | null>(null);
 
   // Form fields
   const [sector, setSector] = useState('fintech');
@@ -96,6 +98,7 @@ export default function InvestorProfilePage() {
   // UI states
   const [loaded, setLoaded] = useState(false);
   const [fetchError, setFetchError] = useState('');
+  const [verificationError, setVerificationError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [savedMessage, setSavedMessage] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -114,31 +117,54 @@ export default function InvestorProfilePage() {
 
     async function loadData() {
       try {
-        const ep = await api.get<EcosystemProfileRead>('/matching/me/profile', { token });
+        const [profileRes, verifRes] = await Promise.allSettled([
+          api.get<EcosystemProfileRead>('/matching/me/profile', { token }),
+          api.get<ProfileVerificationRead>('/verification/me', { token }),
+        ]);
         if (cancelled) return;
-        setEcosystemProfile(ep);
-        setSector(ep.sector || 'fintech');
-        setStages(ep.stages ?? []);
-        setSkillsText((ep.skills ?? []).join(', '));
-        setAvailability(ep.availability ?? 'open');
-        setIsOpen(ep.is_open ?? true);
-        setLocation(ep.location ?? '');
-        setSummary(ep.summary ?? '');
-        setTicketMinText(formatPkrDisplay(ep.ticket_min));
-        setTicketMaxText(formatPkrDisplay(ep.ticket_max));
-        setConsentAccepted(true);
-      } catch (err) {
-        if (cancelled) return;
-        if (err instanceof ApiError && err.status === 404) {
-          // No profile yet — show empty form
+
+        if (profileRes.status === 'fulfilled') {
+          const ep = profileRes.value;
+          setEcosystemProfile(ep);
+          setSector(ep.sector || 'fintech');
+          setStages(ep.stages ?? []);
+          setSkillsText((ep.skills ?? []).join(', '));
+          setAvailability(ep.availability ?? 'open');
+          setIsOpen(ep.is_open ?? true);
+          setLocation(ep.location ?? '');
+          setSummary(ep.summary ?? '');
+          setTicketMinText(formatPkrDisplay(ep.ticket_min));
+          setTicketMaxText(formatPkrDisplay(ep.ticket_max));
+          setConsentAccepted(true);
         } else {
-          setFetchError(
-            err instanceof ApiError
-              ? err.detail
-              : err instanceof Error
-                ? err.message
-                : 'Failed to load profile.'
-          );
+          const err = profileRes.reason;
+          if (err instanceof ApiError && err.status === 404) {
+            // No profile yet — show empty form
+          } else {
+            setFetchError(
+              err instanceof ApiError
+                ? err.detail
+                : err instanceof Error
+                  ? err.message
+                  : 'Failed to load profile.'
+            );
+          }
+        }
+
+        if (verifRes.status === 'fulfilled') {
+          setVerification(verifRes.value);
+          setVerificationError('');
+        } else {
+          const err = verifRes.reason;
+          if (err instanceof ApiError && err.status === 404) {
+            // Not submitted yet
+            setVerification(null);
+            setVerificationError('');
+          } else {
+            setVerificationError(
+              err instanceof ApiError ? (err.status === 502 || err.status === 503 ? 'Verification is temporarily unavailable. You can still edit and save your profile.' : err.status === 429 ? 'Too many requests. Please wait a moment and try again.' : err.detail) : err instanceof Error ? err.message : 'Failed to load verification status.'
+            );
+          }
         }
       } finally {
         if (!cancelled) setLoaded(true);
@@ -251,6 +277,15 @@ export default function InvestorProfilePage() {
 
   return (
     <div className={styles.container}>
+      <DossierStrip
+        label="Investor Workspace"
+        context={location ? `${location} hub` : undefined}
+        initials={
+          ecosystemProfile?.location
+            ? ecosystemProfile.location.slice(0, 2).toUpperCase()
+            : 'IV'
+        }
+      />
       <PageHeader
         title="Investor profile"
         subtitle="Define your investment thesis, stage preferences, ticket sizes, and accreditation status."
@@ -511,17 +546,13 @@ export default function InvestorProfilePage() {
             </p>
           </div>
 
-          {/* Accreditation status — no backend field on this page yet */}
-          <div className={styles.sidebarCard}>
-            <h3 className={styles.sidebarHeading}>Accreditation status</h3>
-            <p className={styles.sidebarText}>
-              <span className="text-text-muted italic">Not saved to your profile yet.</span>
-            </p>
-            <p className={styles.sidebarText + ' mt-2'}>
-              SECP-accredited investor badge requires a portfolio URL and SECP registration
-              details. Submit via the verification flow once your ecosystem profile is saved.
-            </p>
-          </div>
+          {/* Accreditation / SECP verification card */}
+          <ProfileVerificationCard
+            title="Accreditation status"
+            verification={verification}
+            verificationError={verificationError}
+            onVerificationChange={(v) => setVerification(v)}
+          />
 
           {/* Portfolio track record — no backend field on this page yet */}
           <div className={styles.sidebarCard}>

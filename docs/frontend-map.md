@@ -14,22 +14,25 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 | `/privacy` | `src/app/(public)/privacy/page.tsx` |
 | `/terms` | `src/app/(public)/terms/page.tsx` |
 | `/founder/dashboard` | `src/app/(dashboard)/founder/dashboard/page.tsx` |
-| `/founder/profile` | `src/app/(dashboard)/founder/profile/page.tsx` |
-| `/founder/readiness` | `src/app/(dashboard)/founder/readiness/page.tsx` |
-| `/founder/pitch` | `src/app/(dashboard)/founder/pitch/page.tsx` |
-| `/founder/feedback` | `src/app/(dashboard)/founder/feedback/page.tsx` |
-| `/founder/matches` | `src/app/(dashboard)/founder/matches/page.tsx` |
-| `/talent/dashboard` | `src/app/(dashboard)/talent/dashboard/page.tsx` |
-| `/talent/profile` | `src/app/(dashboard)/talent/profile/page.tsx` — wired; GETs `/talent/me/profile` + `/matching/me/profile` with `Promise.allSettled`; PUTs matching first, talent second |
-| `/talent/*` | `src/app/(dashboard)/talent/` (dashboard, profile, resume, jobs, matches wired — talent slice complete) |
+| `/founder/profile` | `src/app/(dashboard)/founder/profile/page.tsx` — restyled to Stitch `founder_profile_bilal_ahmed` reference; hero identity deck, 2-column layout, verification status checklist, enterprise summary card; retains all form field locators |
+| `/founder/readiness` | `src/app/(dashboard)/founder/readiness/page.tsx` — restyled to Stitch `readiness_score_founder_workspace` reference; hero ink monolith card with oversized score numeral and 1-5 ruler gauge, 7-vector ledger list, zero gap chips |
+| `/founder/pitch` | `src/app/(dashboard)/founder/pitch/page.tsx` — restyled to Stitch `pitch_practice` reference; dossier context strip, persona selector bar, 2-column chat layout with styled bubbles, rubric guidance and session status cards |
+| `/founder/feedback` | `src/app/(dashboard)/founder/feedback/page.tsx` — restyled to Stitch `session_feedback_founder_workspace_1`/`_2` references; dossier context strip, simulation notice, rubric scores with progress bars, question list, transcript toggle, session history |
+| `/founder/matches` | `src/app/(dashboard)/founder/matches/page.tsx` — restyled to Stitch `matches_founder_workspace` reference; dossier context strip, filter bar with role pills and sector dropdown, match cards with similarity score pills and contact disclosure protection |
+| `/talent/dashboard` | `src/app/(dashboard)/talent/dashboard/page.tsx` — wired; unswallowed `profileError` alert with 429/502/503 readable messages |
+| `/talent/profile` | `src/app/(dashboard)/talent/profile/page.tsx` — restyled to Stitch `talent_profile_hamza_iqbal` reference; `TalentProfile.module.css`, DossierStrip, 2-column layout, dynamic experience & education rows, all field locators preserved |
+| `/talent/resume` | `src/app/(dashboard)/talent/resume/page.tsx` — restyled to Stitch `talent_resume_hamza_iqbal` reference; `TalentResume.module.css`, DossierStrip, PDF uploader, line-level suggestion diff cards, simulation notice, marketing claims removed |
+| `/talent/jobs` | `src/app/(dashboard)/talent/jobs/page.tsx` — restyled to Stitch `startup_tech_jobs_internships_the_founder_s_carnet` reference; upgraded `JobBoard.module.css`, DossierStrip, search & filter controls, optimistic save/unsave, application dialog |
+| `/talent/matches` | `src/app/(dashboard)/talent/matches/page.tsx` — restyled to Stitch `talent_matches_hamza_iqbal` reference; `TalentMatches.module.css`, DossierStrip, role/sector filter bar, profile similarity scores, contact privacy guard |
+| `/talent/*` | `src/app/(dashboard)/talent/` (dashboard, profile, resume, jobs, matches wired and restyled — talent slice complete) |
 | `/mentor/dashboard` | `src/app/(dashboard)/mentor/dashboard/page.tsx` |
-| `/mentor/profile` | `src/app/(dashboard)/mentor/profile/page.tsx` — wired; `GET`/`PUT /api/v1/matching/me/profile`; replaced `PlaceholderPage` |
-| `/mentor/requests` | `src/app/(dashboard)/mentor/requests/page.tsx` — wired; `GET /api/v1/matching/me`; replaced `PlaceholderPage` |
-| `/mentor/*` | `src/app/(dashboard)/mentor/` (profile + requests wired; sessions, startups, feedback are placeholder) |
+| `/mentor/profile` | `src/app/(dashboard)/mentor/profile/page.tsx` — restyled to Stitch `mentor_profile_asad_khan` reference; `MentorProfile.module.css`, DossierStrip, 2-column layout, SECP verification card, stage checkboxes, all field locators preserved |
+| `/mentor/requests` | `src/app/(dashboard)/mentor/requests/page.tsx` — restyled to Stitch `mentor_requests_asad_khan` reference; `MentorRequests.module.css`, DossierStrip, shared `MatchRequestFeed` with report/block and privacy notice |
+| `/mentor/*` | `src/app/(dashboard)/mentor/` (profile + requests restyled & wired; sessions, startups, feedback are placeholder) |
 | `/investor/dashboard` | `src/app/(dashboard)/investor/dashboard/page.tsx` |
-| `/investor/profile` | `src/app/(dashboard)/investor/profile/page.tsx` — wired; `GET`/`PUT /api/v1/matching/me/profile`; replaced `PlaceholderPage`; adds ticket_min/max PKR |
-| `/investor/requests` | `src/app/(dashboard)/investor/requests/page.tsx` — wired; `GET /api/v1/matching/me`; replaced `PlaceholderPage` |
-| `/investor/founders` | `src/app/(dashboard)/investor/founders/page.tsx` — wired; `GET /api/v1/matching/me` filtered to startup entries; replaced `PlaceholderPage` |
+| `/investor/profile` | `src/app/(dashboard)/investor/profile/page.tsx` — restyled to Stitch `investor_profile_sana_rauf_1` reference; `InvestorProfile.module.css`, DossierStrip, PKR ticket sizes, accreditation card, all field locators preserved |
+| `/investor/requests` | `src/app/(dashboard)/investor/requests/page.tsx` — restyled to Stitch `investor_requests_sana_rauf` reference; `InvestorRequests.module.css`, DossierStrip, shared `MatchRequestFeed` |
+| `/investor/founders` | `src/app/(dashboard)/investor/founders/page.tsx` — restyled to Stitch `founders_the_founder_s_carnet` reference; `InvestorFounders.module.css`, DossierStrip, sector/stage dropdowns with test-contract IDs, similarity score pills |
 | `/investor/*` | `src/app/(dashboard)/investor/` (profile + requests + founders wired; pipeline is placeholder) |
 | `/admin/*` | `src/app/(dashboard)/admin/` (dashboard, users, analytics) |
 
@@ -52,6 +55,9 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 - **Tabs** `Tabs.tsx`: props: `items` (`{id, label, count}[]`) `activeId` `onChange`
 - **Spinner** `Spinner.tsx`: variants: `default` `white`; sizes: `small` `medium` `large`
 - **ConsentBox** `ConsentBox.tsx`: props: `checked` `onChange` `label` `error` `disabled`
+- **DossierStrip** `DossierStrip.tsx`: props: `label` `context` `noticeLabel` `noticeText` `initials` `className`; shared context strip for workspace headers
+- **MatchRequestFeed** `MatchRequestFeed.tsx`: props: `variant` `matches` `fetchError` `actionError` `successMessage` `actionLoadingId` `onRequest` `onAccept` `onDecline` `onBlock`; shared requests feed with report/block modals and contact protection notices
+- **ProfileVerificationCard** `ProfileVerificationCard.tsx`: props: `title` `verification` `verificationError` `onVerificationChange` `className`; SECP and accreditation verification card with status badges and appeal flow
 - **Logo** `Logo.tsx`: props: `size` `inverted` `showWordmark` `href`
 - **Icons** `icons/index.tsx`: ArrowRight, ArrowLeft, ArrowUpRight, Check, Close, ChevronDown, ChevronUp, ChevronRight, Clock, User, LogOut, Menu, Search, Filter, AlertCircle, Info, Lock, Eye, EyeOff, LinkedIn, Google, GitHub, Document
 
@@ -188,55 +194,56 @@ Desktop dashboard captures (1440px wide) used by `ProductPreview.tsx`:
 ## Mentor Profile (`/mentor/profile`)
 
 **File:** `frontend/src/app/(dashboard)/mentor/profile/page.tsx`
-**API:** `GET` / `PUT /api/v1/matching/me/profile`
+**API:** `GET` / `PUT /api/v1/matching/me/profile`, `GET` / `POST /api/v1/verification/me`, `POST /api/v1/verification/me/appeals`
 
-- Replaced `PlaceholderPage` (2026-11-29). Wires live ecosystem profile endpoint.
+- Wires live ecosystem profile endpoint and profile verification via `Promise.allSettled`.
 - **Fields saved:** `location` (1–255), `sector` (select, 1–100), `stages` pill checkboxes (`"idea"` / `"mvp"` / `"growth"` / `"scaling"`; 1–4 items), `skills` comma-separated (max 50), `availability` select (`"open"` / `"limited"` / `"closed"`), `is_open` toggle (hidden when `availability === "closed"`), `summary` textarea (up to 3000 chars). `consent_accepted` required.
 - No ticket fields (mentor role).
 - **404 on GET** → empty form (not-created state). **429 / 502** → readable error alert. **422** → `formatValidationMessage` per-field. **Success** → `[role="status"]` alert.
-- **Sidebar:** SECP verification status shown as "Not saved to your profile yet" (verification not wired — placeholder had no existing UI).
+- **Sidebar SECP verification card:** Wires `ProfileVerificationCard` displaying live verification status Badge (Not submitted, Pending review, Verified, Rejected, Appeal pending). Supports submitting verification (`portfolio_url`, `secp_entity_name`, `secp_registration_number`, consent) and appeal submission if rejected.
 - **Shared CSS:** imports `../../founder/profile/FounderProfile.module.css`.
 - Auth gating: `const { isLoading: authLoading } = useAuth()`.
-- **Tests:** `frontend/tests/ft-mentor-profile.spec.ts` — 5 cases: empty form on 404; loads+populates; save sends PUT payload (no ticket fields); 422 readable; 429 readable.
+- **Tests:** `frontend/tests/ft-mentor-profile.spec.ts`, `frontend/tests/ft-mentor-verification.spec.ts` (6 cases).
 
 ---
 
 ## Investor Profile (`/investor/profile`)
 
 **File:** `frontend/src/app/(dashboard)/investor/profile/page.tsx`
-**API:** `GET` / `PUT /api/v1/matching/me/profile`
+**API:** `GET` / `PUT /api/v1/matching/me/profile`, `GET` / `POST /api/v1/verification/me`, `POST /api/v1/verification/me/appeals`
 
-- Replaced `PlaceholderPage` (2026-11-29). Same structure as mentor profile plus PKR ticket fields.
+- Wires live ecosystem profile endpoint and profile verification via `Promise.allSettled`. Same structure as mentor profile plus PKR ticket fields.
 - **Fields saved:** all mentor fields + `ticket_min` / `ticket_max` (PKR floats; `ticket_max >= ticket_min` enforced client-side — PUT not sent if invalid).
 - Ticket amounts displayed with `toLocaleString('en-PK')` for readability; parsed back to float on save.
-- **Sidebar:** Accreditation status and Portfolio track record shown as "Not saved to your profile yet" (verification not wired — placeholder had no existing UI).
-- **Tests:** `frontend/tests/ft-investor-profile.spec.ts` — 6 cases: empty form on 404; loads+populates (ticket amounts); save sends PUT payload (ticket fields present); `ticket_max < ticket_min` rejected client-side (PUT not sent); 422 readable; 429 readable.
+- **Sidebar Accreditation card:** Wires `ProfileVerificationCard` displaying live verification status Badge and submission/appeal forms.
+- **Sidebar Portfolio track record:** Kept with honest "Not saved to your profile yet" note (schema has no backend fields for historical deals/exits).
+- **Tests:** `frontend/tests/ft-investor-profile.spec.ts`, `frontend/tests/ft-investor-verification.spec.ts` (6 cases).
 
 ---
 
 ## Mentor Requests (`/mentor/requests`)
 
 **File:** `frontend/src/app/(dashboard)/mentor/requests/page.tsx`
-**API:** `GET /api/v1/matching/me`; `POST /matching/{id}/request`, `/accept`, `/decline`
+**API:** `GET /api/v1/matching/me`; `POST /matching/{id}/request`, `/accept`, `/decline`, `POST /verification/profiles/{id}/reports`, `POST /verification/profiles/{id}/block`
 
 - Replaced `PlaceholderPage` (2026-11-29). Loads full `/matching/me` feed (all statuses).
 - **Card states:** recommended → "Request match" button; incoming pending (`founder_accepted && !candidate_accepted`) → Accept + Decline buttons; outgoing pending → "Requested" (disabled); connected / `mutual_acceptance` → contact email revealed + "Connected" (disabled); declined → "Declined" (disabled) + "Contact details hidden".
 - **Honesty:** "Contact details stay hidden until both sides accept." — contact email only shown after `mutual_acceptance`.
 - Similarity score labelled "% Profile similarity" on every card.
 - Readable 429/502/503/409/422 messages; action errors shown above card list.
-- Uses shared `MatchRequestFeed` component (variant `"mentor"`).
-- **Tests:** `frontend/tests/ft-mentor-requests.spec.ts` — 5 cases.
+- Uses shared `MatchRequestFeed` component (variant `"mentor"`). Supports Report and Block actions.
+- **Tests:** `frontend/tests/ft-mentor-requests.spec.ts`, `frontend/tests/ft-match-report-block.spec.ts`.
 
 ---
 
 ## Investor Requests (`/investor/requests`)
 
 **File:** `frontend/src/app/(dashboard)/investor/requests/page.tsx`
-**API:** `GET /api/v1/matching/me`; `POST /matching/{id}/request`, `/accept`, `/decline`
+**API:** `GET /api/v1/matching/me`; `POST /matching/{id}/request`, `/accept`, `/decline`, `POST /verification/profiles/{id}/reports`, `POST /verification/profiles/{id}/block`
 
 - Replaced `PlaceholderPage` (2026-11-29). Identical structure and card-state logic to mentor/requests.
-- Uses shared `MatchRequestFeed` component (variant `"investor"`).
-- **Tests:** `frontend/tests/ft-investor-requests.spec.ts` — 5 cases.
+- Uses shared `MatchRequestFeed` component (variant `"investor"`). Supports Report and Block actions.
+- **Tests:** `frontend/tests/ft-investor-requests.spec.ts`, `frontend/tests/ft-match-report-block.spec.ts`.
 
 ---
 
@@ -259,8 +266,12 @@ Desktop dashboard captures (1440px wide) used by `ProductPreview.tsx`:
 **File:** `frontend/src/components/ui/MatchRequestFeed.tsx`
 
 - Shared between `mentor/requests` and `investor/requests` (variant prop: `"mentor"` | `"investor"`).
-- Props: `variant`, `matches`, `fetchError`, `actionError`, `successMessage`, `actionLoadingId`, `onRequest`, `onAccept`, `onDecline`.
+- Props: `variant`, `matches`, `fetchError`, `actionError`, `successMessage`, `actionLoadingId`, `onRequest`, `onAccept`, `onDecline`, `onBlock`.
 - CSS: imports `@/app/(dashboard)/founder/matches/MatchFeed.module.css` (tokens only, no raw hex).
+- Actions:
+  - **Request / Accept / Decline:** matching lifecycle management.
+  - **Report:** opens dialog requiring reason (min 10 chars), calls `POST /api/v1/verification/profiles/{id}/reports`.
+  - **Block:** confirmation dialog, calls `POST /api/v1/verification/profiles/{id}/block`, immediately removes card from view.
 - Empty state copy varies by variant; profile link directs to the correct role's profile page.
 
 ---
@@ -291,20 +302,34 @@ Desktop dashboard captures (1440px wide) used by `ProductPreview.tsx`:
 ## Admin Dashboard (`/admin/dashboard`)
 
 **File:** `frontend/src/app/(dashboard)/admin/dashboard/page.tsx`
-**Reference:** `frontend/design_reference/admin_console/`
+**API:** `GET /api/v1/admin/startups/verification-queue`, `POST /api/v1/admin/startups/{id}/decision`, `GET /api/v1/admin/verification/review-queue`, `POST /api/v1/admin/verification/{id}/decision`, `GET /api/v1/admin/verification/decisions`
+**Fixture deleted:** `frontend/src/fixtures/admin-dashboard.ts`
 **Legacy CSS Modules:** `frontend/src/app/(dashboard)/admin/dashboard/AdminQueue.module.css`, `frontend/src/components/layout/Dashboard.module.css` (retained on disk, unimported)
 
-**Key architecture and features (2026-11-25):**
-- Breadcrumb: single white/95 glass pill "Admin / Dashboard" with `text-text` and `text-ink` labels.
-- View mode switcher: `Active queue` vs `Appeals review` (persists state locally without backend dependency).
-- Hero section: "Admin console" badge, "Welcome back, *Maryam*" with Instrument Serif italic on `Maryam` in `text-carnet-yellow` (`#F5C842`). Subtitle: "Platform Administrator · Karachi · Review escalated profiles and appeals. Rejection is final."
-- Ink Monolith Card: "Operational summary", plain counts derived strictly from fixture arrays (Escalated profiles, Appeals, Decided today), with a review protocol panel stating review rules strictly from existing page.
-- Escalation cards: "Active human *escalations*", cards for Munshi Books (Bilal Ahmed) and Chenab Pay (Daniyal Shah) with signals (LinkedIn, Link check, Completeness, SECP registration with plain Provided label), readiness score with caption "A rubric guide, not a funding probability", simulation notice *"Written by a language model simulation"*, reason input, inspect details dialog, and reject/approve actions with confirmation dialog.
-- Appeals adjudication: "Appeals *adjudication*", single appeal review for Nida Farooq (Talent profile, Karachi) with appeal statement, evidence files, signals, reason input, and uphold/approve actions.
-- Recent determinations: "Recent determinations", audit log of decisions made today.
-- Finality wording: strictly consistent ("Rejection is final." and "Rejection is final. The user cannot appeal.").
-- Privacy disclosure: "Contact details stay hidden until both sides accept." on all review cards, dialogs, and sections. Zero contact details exposed.
-- State handling: Local confirmation dialog for determinations, inspect details modal.
+**Key architecture and features (2026-11-29 — wired to live API):**
+- Auth gating: `const { isLoading: authLoading } = useAuth()`. `Promise.allSettled` over the 3 endpoints; one failure never blanks other sections.
+- Derived loading: no synchronous `setState` in effect bodies.
+- **Operational summary (ink card):** plain counts derived strictly from live response lengths:
+  - Pending startup verifications (`[data-testid="startup-queue-count"]`)
+  - Pending profile reviews (`[data-testid="profile-queue-count"]`)
+  - Recent determinations (`[data-testid="decisions-count"]`)
+- **Startup verification queue:**
+  - Lists pending startup verification requests from `GET /admin/startups/verification-queue`.
+  - Displays Startup ID, submission note, submission date, status badge.
+  - Reason textarea with client-side validation: reject requires a non-blank reason.
+  - Approve triggers `POST /admin/startups/{id}/decision` with `{ decision: "approve", reason }` (defaults non-blank reason if omitted on approve).
+  - Optimistic update: decided item removed from pending queue.
+  - Buttons disabled while in flight. Readable 409, 429, 502, 503 error alerts in `role="alert"`.
+- **Profile verification review queue:**
+  - Lists flagged profiles from `GET /admin/verification/review-queue`.
+  - Displays user ID, role, band, signals (`signal_details`), readiness score (`Readiness ${(score * 5).toFixed(1)} / 5`) with caption *"A rubric guide, not a funding probability"*.
+  - Reason textarea and inspect details dialog modal.
+  - Approve / Reject triggers `POST /admin/verification/{id}/decision`.
+- **Appeals adjudication view:** View mode switcher (`Active queue` vs `Appeals review`). When `viewMode === 'appeals'`, displays heading and `EmptyState` *"Not available yet"* (no backend appeals list endpoint exists).
+- **Recent determinations:** audit log of decisions from `GET /admin/verification/decisions`.
+- **Platform statistics:** displays heading and `EmptyState` *"Not available yet"* (no stats endpoint exists).
+- Attributions & disclosures: *"Written by a language model simulation"*, *"Contact details stay hidden until both sides accept."*, *"Rejection is final. The user cannot appeal."* Zero raw contact details exposed.
+- **Tests:** `frontend/tests/ft-admin-dashboard.spec.ts` (updated to wait on `h1` and stubs admin endpoints), `frontend/tests/ft-admin-dashboard-live.spec.ts` (5 integration test cases).
 
 ---
 
@@ -320,6 +345,19 @@ Backdrop: `backdrop-blur-glass`
 
 ## Decisions
 
+- **Design Batch 3 (Talent Screens & Clean-up)**:
+  - Eliminated all remaining cross-page CSS module imports in `src/app`: created isolated `TalentProfile.module.css`, `TalentResume.module.css`, `TalentMatches.module.css`, and upgraded `JobBoard.module.css` with DESIGN.md tokens.
+  - Applied shared `DossierStrip` across all 4 talent screens with label "Talent Workspace" and real candidate initials/context.
+  - Cleaned up ungrounded marketing claims ("Zero OCR Truncation • Instant Hash Seal") from `talent/resume` while preserving honest simulation notices and contact privacy guarantees.
+  - Exposed unswallowed `profileError` in `talent/dashboard` with readable 429/502/503 alert presentation.
+  - Cleaned up intro headline formatting in `founder/dashboard` to avoid double dots when location/stage/sector are omitted.
+- **Design Batch 2 (Mentor & Investor Screens)**:
+  - Extracted shared `DossierStrip` (`src/components/ui/DossierStrip.tsx`) applied across all 10 workspace screens (founder, mentor, investor). Security clearances/level badges removed; shows location context and initials badge only.
+  - Eliminated hardcoded founder fallbacks ('Bilal Ahmed', 'Munshi Books', 'Karachi', 'Fintech', 'MVP') in `founder/dashboard` and `founder/profile`.
+  - Extracted standalone CSS module `MatchRequestFeed.module.css` for `MatchRequestFeed`, eliminating cross-page CSS module imports.
+  - Extracted standalone CSS module `ProfileVerificationCard.module.css` for `ProfileVerificationCard`.
+  - Created isolated CSS modules for mentor and investor pages: `MentorProfile.module.css`, `MentorRequests.module.css`, `InvestorProfile.module.css`, `InvestorFounders.module.css`, `InvestorRequests.module.css`.
+  - Added CSS variables `--color-navy-dark` (`#0F172A`) and `--color-white` (`#FFFFFF`) to `globals.css`.
 - **Real backend authentication**: login and registration connect directly to FastAPI backend (`/api/v1/auth/login`, `/api/v1/auth/register/{role}`, `/api/v1/auth/logout`, `/api/v1/users/me`). Mock mode completely removed
 - **Session storage and Remember me**: Remember me checked stores token in `localStorage`; unchecked stores token in `sessionStorage`. Session validated on initial load against `/users/me`
 - **Registration Full name**: required input field added to Register form, sending `full_name` directly to backend schema

@@ -12,4 +12,7 @@ export * from './Logo';
 export * from './Dialog';
 export * from './Drawer';
 export * from './Tabs';
+export * from './ProfileVerificationCard';
+export * from './MatchRequestFeed';
+export * from './DossierStrip';
 export * from './icons';
