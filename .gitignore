@@ -309,3 +309,7 @@ classifier_data/
 backend/app.db
 
 frontend/screenshots.zip
+
+# local databases
+*.db
+*.sqlite3
