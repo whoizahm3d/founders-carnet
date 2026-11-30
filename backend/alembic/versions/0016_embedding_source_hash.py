@@ -11,7 +11,15 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("ecosystem_profiles", sa.Column("source_hash", sa.String(length=64), nullable=True))
+    columns = {
+        column["name"]
+        for column in sa.inspect(op.get_bind()).get_columns("ecosystem_profiles")
+    }
+    if "source_hash" not in columns:
+        op.add_column(
+            "ecosystem_profiles",
+            sa.Column("source_hash", sa.String(length=64), nullable=True),
+        )
 
 
 def downgrade() -> None:

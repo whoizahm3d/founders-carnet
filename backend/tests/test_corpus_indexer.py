@@ -12,9 +12,10 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.models import Base, ComplianceChunk, ComplianceDocument
+from app.services.compliance_retrieval import retrieve_top_chunks
 from app.services.corpus_indexer import (
-    _IndexingSentenceTransformerEncoder,
     SourceNotWhitelistedError,
+    _IndexingSentenceTransformerEncoder,
     _load_source_whitelist,
     _validate_active_sources,
     index_corpus,
@@ -203,6 +204,109 @@ def test_indexer_verifies_and_persists_text_source_chunks(tmp_path: Path):
         assert chunks[0].heading_path == ["Section 1 - Procedure"]
         assert chunks[0].effective_date == "2026-06-30"
         assert len(chunks[0].corpus_version) == 64
+
+    engine.dispose()
+
+
+def test_changed_source_is_versioned_without_replacing_historical_chunks(
+    tmp_path: Path,
+):
+    corpus_dir = tmp_path / "data"
+    corpus_dir.mkdir()
+    source_path = corpus_dir / "sample.txt"
+    manifest_path = tmp_path / "corpus_manifest.md"
+    engine = create_engine("sqlite://", poolclass=StaticPool)
+    Base.metadata.create_all(bind=engine)
+
+    def write_manifest(source_hash: str) -> None:
+        manifest_path.write_text(
+            """| file | title | issuing_body | document_type | source_url | effective_date | consolidation_date | retrieved_at | content_sha256 | scope_note | is_active |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `sample.txt` | Sample Guide | FBR | guide | <https://example.test/source> | 2026-06-30 |  | 2026-10-04 | `"""
+            + source_hash
+            + "` | Procedure only. | true |\n",
+            encoding="utf-8",
+        )
+
+    with Session(engine) as session:
+        old_text = "Section 1. Procedure\nPrior published steps."
+        source_path.write_text(old_text, encoding="utf-8")
+        old_hash = hashlib.sha256(source_path.read_bytes()).hexdigest()
+        write_manifest(old_hash)
+        index_corpus(
+            session,
+            manifest_path=manifest_path,
+            corpus_dir=corpus_dir,
+            encoder=FakeEncoder(),
+            embedding_model="candidate-v1",
+            whitelist_path=_test_whitelist(tmp_path),
+        )
+        old_document = session.scalar(select(ComplianceDocument))
+        assert old_document is not None
+        old_chunks = session.scalars(
+            select(ComplianceChunk).where(
+                ComplianceChunk.document_id == old_document.id
+            )
+        ).all()
+        old_chunk_ids = {chunk.chunk_id for chunk in old_chunks}
+
+        new_text = "Section 1. Procedure\nCurrent published steps."
+        source_path.write_text(new_text, encoding="utf-8")
+        new_hash = hashlib.sha256(source_path.read_bytes()).hexdigest()
+        write_manifest(new_hash)
+        summary = index_corpus(
+            session,
+            manifest_path=manifest_path,
+            corpus_dir=corpus_dir,
+            encoder=FakeEncoder(),
+            embedding_model="candidate-v1",
+            whitelist_path=_test_whitelist(tmp_path),
+        )
+
+        documents = session.scalars(
+            select(ComplianceDocument).order_by(ComplianceDocument.id)
+        ).all()
+        active_document = session.scalar(
+            select(ComplianceDocument).where(ComplianceDocument.is_active.is_(True))
+        )
+        all_chunks = session.scalars(
+            select(ComplianceChunk).order_by(ComplianceChunk.id)
+        ).all()
+        retrieved = retrieve_top_chunks(
+            session,
+            query_embedding=(1.0, 0.0),
+            embedding_model="candidate-v1",
+            top_k=10,
+        )
+
+        assert summary.indexed_files == ("sample.txt",)
+        assert len(documents) == 2
+        assert documents[0].content_sha256 == old_hash
+        assert documents[0].is_active is False
+        assert active_document is not None
+        assert active_document.content_sha256 == new_hash
+        assert active_document.id != old_document.id
+        assert old_chunk_ids.issubset({chunk.chunk_id for chunk in all_chunks})
+        active_chunks = [
+            chunk for chunk in all_chunks if chunk.document_id == active_document.id
+        ]
+        assert active_chunks
+        assert all(f":source-{new_hash}" in chunk.chunk_id for chunk in active_chunks)
+        assert {item.chunk.text for item in retrieved} == {
+            "Section 1 - Procedure\nCurrent published steps."
+        }
+
+        repeated = index_corpus(
+            session,
+            manifest_path=manifest_path,
+            corpus_dir=corpus_dir,
+            encoder=FakeEncoder(),
+            embedding_model="candidate-v1",
+            whitelist_path=_test_whitelist(tmp_path),
+        )
+        assert repeated.indexed_files == ()
+        assert len(session.scalars(select(ComplianceDocument)).all()) == 2
+        assert len(session.scalars(select(ComplianceChunk)).all()) == len(all_chunks)
 
     engine.dispose()
 

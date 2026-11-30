@@ -1,9 +1,7 @@
 """Allow founders to mark job applications as accepted (FR-25)."""
 
-import sqlalchemy as sa
 
 from alembic import op
-
 
 revision = "0019"
 down_revision = "0018"

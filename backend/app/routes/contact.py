@@ -46,7 +46,7 @@ def create_contact_message(
                 message=payload.message,
                 recipient=settings.admin_contact_email,
             )
-        except Exception as exc:  # Stored message remains available if SMTP is down.
+        except Exception as exc:  # noqa: BLE001 — keep saved messages if notification fails.
             logger.warning(
                 "contact_notification_failed error_type=%s", type(exc).__name__
             )

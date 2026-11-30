@@ -16,6 +16,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -259,10 +260,22 @@ class Startup(Base):
 
 class ComplianceDocument(Base):
     __tablename__ = "compliance_documents"
-    __table_args__ = (Index("ix_compliance_documents_active", "is_active"),)
+    __table_args__ = (
+        UniqueConstraint(
+            "file_name", "content_sha256", name="uq_compliance_documents_file_hash"
+        ),
+        Index("ix_compliance_documents_active", "is_active"),
+        Index(
+            "uq_compliance_documents_active_file",
+            "file_name",
+            unique=True,
+            postgresql_where=text("is_active IS TRUE"),
+            sqlite_where=text("is_active IS TRUE"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    file_name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    file_name: Mapped[str] = mapped_column(String(255), nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     issuing_body: Mapped[str] = mapped_column(String(100), nullable=False)
     document_type: Mapped[str] = mapped_column(String(50), nullable=False)

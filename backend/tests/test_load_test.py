@@ -1,6 +1,6 @@
 import pytest
 
-import scripts.load_test as load_test
+from scripts import load_test
 from scripts.load_test import _percentile, run_load
 
 

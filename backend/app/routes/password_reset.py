@@ -71,7 +71,7 @@ def request_password_reset(
         session.commit()
         try:
             _send_reset_email(email, raw_token)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 — preserve the generic response if email fails.
             logger.warning(
                 "password_reset_email_failed error_type=%s", type(exc).__name__
             )

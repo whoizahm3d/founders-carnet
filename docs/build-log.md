@@ -2,6 +2,14 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-11-29: Preserve and version changed compliance sources
+
+- **Feature and IDs:** Compliance corpus refresh and migration recovery; FR-8, NFR-12, NFR-13, NFR-20.
+- **Built:** Added Alembic revision `0022` to retain multiple hashes for one corpus filename while allowing only one active version. The indexer now marks replaced sources inactive, inserts the new version, and uses source-hash-qualified chunk IDs so retrieval returns current passages while historical citations remain valid. Made the existing `0017` source-hash migration tolerate the legacy local database state that already has that column while still marked at `0016`.
+- **Tested:** Corpus-indexer and migration tests passed (12 passed). Full backend pytest passed (248 passed, 1 skipped). Upgraded the local SQLite database and the configured PostgreSQL database to `0022`; PostgreSQL has 11 active sources and refreshed 718 chunks for its configured MPNet model. The SQLite run indexed 301 current E5 chunks, preserved all 25 compliance query records and previous source chunks, and confirmed a repeat adds 0 documents and 0 chunks. PostgreSQL-backed founder registration returned `201` during a temporary integration check; the test account was removed. The temporary local API returned OpenAPI `200`.
+- **Cut or partial:** A generated compliance answer was not tested against live Gemini. The 868-token warning is emitted while the indexer tokenizes before passage splitting; the PostgreSQL indexing run completed.
+- **Differs from the report?** No. Source versioning preserves the documented citations and corpus behavior.
+
 ## 2026-11-29: Demo seed, matching cache, and local limiter fallback (Codex)
 ## 2026-11-29: Design batch 1 - Restyle five founder screens to match Stitch references
 

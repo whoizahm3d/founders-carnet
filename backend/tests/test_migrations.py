@@ -1,7 +1,9 @@
 from pathlib import Path
 
+import pytest
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import StaticPool
 
 from alembic import command
@@ -52,6 +54,56 @@ def test_migrations_build_user_schema_from_empty_database():
             "startup_verification_requests",
         }.issubset(tables)
         assert "alembic_version" in tables
+        document_constraints = inspect(connection).get_unique_constraints(
+            "compliance_documents"
+        )
+        assert any(
+            item["column_names"] == ["file_name", "content_sha256"]
+            for item in document_constraints
+        )
+        active_document_index = next(
+            item
+            for item in inspect(connection).get_indexes("compliance_documents")
+            if item["name"] == "uq_compliance_documents_active_file"
+        )
+        assert active_document_index["unique"]
+        connection.execute(
+            text(
+                "INSERT INTO compliance_documents "
+                "(file_name, title, issuing_body, document_type, source_url, "
+                "content_sha256, scope_note, is_active) VALUES "
+                "('sample.txt', 'Old source', 'FBR', 'guide', "
+                "'https://example.test', :old_hash, 'test', 1)"
+            ),
+            {"old_hash": "a" * 64},
+        )
+        connection.execute(
+            text(
+                "UPDATE compliance_documents SET is_active = 0 "
+                "WHERE file_name = 'sample.txt'"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO compliance_documents "
+                "(file_name, title, issuing_body, document_type, source_url, "
+                "content_sha256, scope_note, is_active) VALUES "
+                "('sample.txt', 'Current source', 'FBR', 'guide', "
+                "'https://example.test', :new_hash, 'test', 1)"
+            ),
+            {"new_hash": "b" * 64},
+        )
+        with pytest.raises(IntegrityError):
+            connection.execute(
+                text(
+                    "INSERT INTO compliance_documents "
+                    "(file_name, title, issuing_body, document_type, source_url, "
+                    "content_sha256, scope_note, is_active) VALUES "
+                    "('sample.txt', 'Another active source', 'FBR', 'guide', "
+                    "'https://example.test', :other_hash, 'test', 1)"
+                ),
+                {"other_hash": "c" * 64},
+            )
         assert {"id", "name", "email", "message", "created_at"}.issubset(
             {column["name"] for column in inspect(connection).get_columns("contact_messages")}
         )
@@ -240,6 +292,32 @@ def test_migrations_build_user_schema_from_empty_database():
                 for column in inspect(connection).get_columns("verification_decisions")
             }
         )
+
+    engine.dispose()
+
+
+def test_migration_repairs_legacy_0016_with_existing_profile_source_hash():
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_ROOT / "alembic"))
+    engine = create_engine("sqlite://", poolclass=StaticPool)
+
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0016")
+        connection.execute(
+            text("ALTER TABLE ecosystem_profiles ADD COLUMN source_hash VARCHAR(64)")
+        )
+        command.upgrade(config, "head")
+
+        assert connection.execute(
+            text("SELECT version_num FROM alembic_version")
+        ).scalar_one() == "0022"
+        source_hash_columns = [
+            column["name"]
+            for column in inspect(connection).get_columns("ecosystem_profiles")
+        ]
+        assert source_hash_columns.count("source_hash") == 1
+        assert inspect(connection).get_table_names().count("contact_messages") == 1
 
     engine.dispose()
 

@@ -1,8 +1,8 @@
 import pytest
+from conftest import TestSessionLocal
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from conftest import TestSessionLocal
 from app.main import app
 from app.models import User
 from app.services.feature_ai import get_encoder, get_gateway
