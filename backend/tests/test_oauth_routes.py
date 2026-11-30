@@ -53,6 +53,13 @@ def test_oauth_state_is_provider_bound_single_use_and_returns_existing_response_
     provider = FakeProvider()
     _install_provider(monkeypatch, provider)
     state = _state("google")
+    state_hash = oauth_state_digest(state)
+    assert state_hash != state
+    with TestSessionLocal() as session:
+        record = session.scalar(
+            select(OAuthLoginState).where(OAuthLoginState.state_hash == state_hash)
+        )
+        assert record is not None
 
     wrong_provider = _sign_in("github", "founder", state)
     assert wrong_provider.status_code == 400

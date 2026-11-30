@@ -1,4 +1,5 @@
 import logging
+import smtplib
 
 from conftest import TestSessionLocal
 from fastapi.testclient import TestClient
@@ -39,7 +40,7 @@ def test_contact_notification_failure_keeps_message_and_logs_no_submission_data(
     monkeypatch.setattr("app.routes.contact.get_settings", lambda: settings)
 
     def fail_notification(**_kwargs):
-        raise RuntimeError("submitted PII must not be logged")
+        raise smtplib.SMTPException("submitted PII must not be logged")
 
     monkeypatch.setattr("app.routes.contact._send_notification", fail_notification)
     submitted_email = "private-person@example.com"
