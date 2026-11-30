@@ -1,5 +1,6 @@
 # Byte-compiled / optimized / DLL files
 __pycache__/
+*.pyc
 *.py[codz]
 *$py.class
 
@@ -308,3 +309,7 @@ classifier_data/
 backend/app.db
 
 frontend/screenshots.zip
+
+# local databases
+*.db
+*.sqlite3

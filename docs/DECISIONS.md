@@ -1,55 +1,14 @@
 # Decisions log
 
-## 2026-11-29: Use expensive digests for OAuth state across batch branches
+## 2026-11-29: Bound Redis rate limiter waits and use local fallback
 
-**Context:** CodeQL found the OAuth state SHA-256 digest added in Batch 3 as a high-severity weak sensitive-data hash. Batch 2 already fixed the same flow, but its separate pull request had not been merged into `main`, so the Batch 3 branch retained the earlier implementation.
+**Context:** When Redis was stopped, rate-limited login and registration requests waited for the Redis client's default connection timeout before SlowAPI used its existing in-memory fallback. Backend settings load the repository-root `.env`; a backend-local `.env` therefore needs to be passed to Uvicorn explicitly.
 
-**Decision:** Store and look up OAuth state with purpose-bound PBKDF2-HMAC-SHA256, 100,000 iterations, and the existing application secret as salt material. Keep the 256-bit random state, ten-minute expiry, provider binding, single-use consumption, database column, and route contract unchanged.
+**Decision:** Probe configured Redis at API startup with 100 ms connection and socket timeouts. Select in-memory storage when Redis is unavailable; keep SlowAPI's in-memory fallback enabled for a later Redis outage and apply the same timeouts to Redis requests. Log the selected startup backend. Document the exact Uvicorn `--env-file .env` command for a backend-local environment file.
 
-**Why:** PBKDF2 addresses CodeQL's password-hashing finding and makes offline guessing expensive in the event of a database exposure. Applying the same implementation on both parallel batch branches prevents either pull request from reintroducing the finding before Batch 2 merges.
+**Why:** Authentication requests fail promptly rather than waiting on Redis retries. When Redis is down, rate limits remain active in each API process, though they are no longer shared across processes. The request and response contracts do not change.
 
-**Follow-ups:** Keep the implementation aligned across `backend/batch3` and `batch2` until one of the branches is merged into `main`.
-
-## 2026-11-29: Batch 3 readiness source, corpus allowlist, and performance evidence
-
-**Context:** Backend readiness used a separate embedded `startup-readiness-v2` prompt while `ml/readiness` defines the v1 prompt and rubric. The public backend schema names one dimension `business_model_coherence`, while the rubric calls it `business_model`. The source whitelist JSON was not read by the corpus indexer. Batch 3 also needs performance evidence for NFR-1, NFR-2, and NFR-3.
-
-**Decision:** Backend readiness loads the existing v1 prompt and rubric from `ml/readiness` at runtime, including in the API image. It maps `business_model` to `business_model_coherence` internally and retains the public response and stored `readiness-v1` value. The indexer accepts only HTTPS sources whose host is listed for their issuing body, and continues to index local files without network fetching. Add a standard-library authenticated route load harness and a five-slot queue stress test.
-
-**Why:** This makes the deployed prompt and rubric the same source used for ML evaluation without editing the ML tree or changing existing API contracts. The adapter preserves the backend's existing persisted data shape. A hostname allowlist fails closed while avoiding scraping. The evaluation sample contains no human-labeled rows, and no live Gemini load was authorized, so neither Spearman agreement nor provider latency can be claimed.
-
-**Follow-ups:** Ali should confirm the readiness source choice. Run the route harness against a disposable seeded PostgreSQL database with 50 distinct user tokens and record results before reporting NFR-1/NFR-3 as measured. Run any provider latency test only with explicit quota approval. Update the report to describe the v1 rubric source and its uncalibrated status.
-
-## 2026-11-29: Batch 2 auth, migration chain, and manual verification
-
-**Context:** Batch 2 adds password reset and Google, GitHub, and LinkedIn sign-in (FR-17, FR-22, NFR-4), and closes the SECP reviewer-path issue in the profile verification design (FR-12, FR-14, FR-15, FR-19). The report's FR-13 and Section 13.8 also describe GitHub activity features that are not implemented.
-
-**Decision:** Keep provider and reset tokens hashed or transient, require single-use OAuth state and verified provider email, and allow public OAuth registration only for founder, talent, mentor, and investor. For Google same-email account linking, additionally require a verified Gmail address or verified Workspace `hd` claim; verified third-party Google addresses may create a new account but cannot link an existing one. Keep SECP checks manual and force every non-talent case awaiting that check into `pending_review`, regardless of aggregate score. Defer GitHub repository count, commit recency, and language mix; retain the existing optional URL and URL-presence signal. Preserve the source-hash migration at revision `0017`, shift its dependent revisions to `0018` through `0020`, and add Batch 2 tables in revision `0021`.
-
-**Why:** The earlier migration files used the same revision ID for the source-hash and talent-profile changes, making the chain ambiguous. A manual-only checker cannot support automatic verification, even when the aggregate score is high. [Google's backend authentication guidance](https://developers.google.com/identity/sign-in/web/backend-auth) says verified third-party email ownership may have changed, so it is not sufficient to link an existing account. GitHub metadata needs a separate freshness and matching evaluation design before it can safely affect rankings.
-
-**Follow-ups:** Rebuild local disposable databases from Alembic base before applying the repaired chain; do not try to reinterpret their old revision numbers. Update the report's FR-13, FR-19 and Section 13.8 verification wording to reflect the GitHub cut and manual SECP gate. These report differences are listed in `docs/pending-report-changes.md`.
-
-## 2026-11-29: Explain the implemented schema count against the report
-
-**Context:** The report's database design specifies 41 planned tables across
-FYP-1 and FYP-2, with later-phase tables created when those features are built.
-The backend currently materializes 27 physical SQLAlchemy tables. The schema
-gap report maps the 37 FYP-1 table concepts to the current implementation,
-including concepts represented by shared tables or JSON fields and concepts
-that remain design-only.
-
-**Decision:** Treat 41 as the planned schema count and 27 as the current
-physical table count. Do not add tables solely to match the design total.
-Maintain the current table inventory in `docs/data_dictionary.md` and the
-concept mapping in `docs/schema_gap_report.md`.
-
-**Why:** The planned schema is broader than the implemented FYP-1 slice.
-Preserving the current feature-specific representations avoids creating
-unused tables while making the difference visible for future report updates.
-
-**Follow-ups:** Update the report's database design and ERD to distinguish the
-planned 41-table schema from the current 27-table implementation.
+**Follow-ups:** Start Redis before the API to use shared rate limits. Restart the API after Redis becomes available if it selected memory at startup.
 
 ## 2026-11-28: Add full required startup fields to Founder Profile form
 
