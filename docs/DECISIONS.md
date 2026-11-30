@@ -1,14 +1,24 @@
 # Decisions log
 
-## 2026-11-29: Correct Batch 1 migration chain after CI test run
+## 2026-11-29: Key OAuth state digests and clear Batch 2 CI findings
 
-**Context:** The Batch 1 CI run first stopped at Ruff. Once lint passed, three migration tests failed because the source-hash migration and talent-profile migration both declared revision `0017`. The prior migration recovery note incorrectly described the duplicate as `0016`.
+**Context:** PR 62 failed Ruff on 22 findings and CodeQL flagged SHA-256 hashing of OAuth state as password hashing. OAuth state is generated with `secrets.token_urlsafe(32)`, so it has high entropy and is not a user password. However, a plain digest would still let a database-only attacker test candidate state values.
 
-**Decision:** Keep the source-hash revision at `0017`, move talent profile fields to `0018`, accepted job applications to `0019`, and contact messages to `0020`. The migration operations are unchanged. The contact notification handler catches SMTP and OS transport failures only; its regression test now raises an SMTP exception.
+**Decision:** Store and look up OAuth state using purpose-bound PBKDF2-HMAC-SHA256 with 100,000 iterations and the existing `JWT_SECRET` or `SECRET_KEY` as salt material. Keep password reset token hashing unchanged because its tokens are also generated from 32 random bytes and CodeQL did not flag that path. Replace the three Ruff findings that need manual fixes, and let Ruff 0.17.1 fix the reported import ordering and unused imports.
 
-**Why:** The duplicate revision caused Alembic to see multiple heads and prevented clean-database upgrades. The more specific notification exceptions preserve the saved contact submission when email delivery fails while allowing unrelated programming errors to surface.
+**Why:** PBKDF2 makes offline guessing expensive even if a database is exposed, and using the existing secret as salt material binds stored state to this application without adding dependencies or environment variables. The 256-bit random token remains single-use and expires after ten minutes. State records created before a secret rotation expire naturally and cannot be consumed after the rotation.
 
-**Follow-ups:** Rebuild disposable local databases from Alembic base. No shared database migration was run.
+**Follow-ups:** Re-run CodeQL on PR 62 to verify the expensive digest is recognized. No API response shape changes.
+
+## 2026-11-29: Batch 2 auth, migration chain, and manual verification
+
+**Context:** Batch 2 adds password reset and Google, GitHub, and LinkedIn sign-in (FR-17, FR-22, NFR-4), and closes the SECP reviewer-path issue in the profile verification design (FR-12, FR-14, FR-15, FR-19). The report's FR-13 and Section 13.8 also describe GitHub activity features that are not implemented.
+
+**Decision:** Keep provider and reset tokens hashed or transient, require single-use OAuth state and verified provider email, and allow public OAuth registration only for founder, talent, mentor, and investor. For Google same-email account linking, additionally require a verified Gmail address or verified Workspace `hd` claim; verified third-party Google addresses may create a new account but cannot link an existing one. Keep SECP checks manual and force every non-talent case awaiting that check into `pending_review`, regardless of aggregate score. Defer GitHub repository count, commit recency, and language mix; retain the existing optional URL and URL-presence signal. Preserve the source-hash migration at revision `0017`, shift its dependent revisions to `0018` through `0020`, and add Batch 2 tables in revision `0021`.
+
+**Why:** The earlier migration files used the same revision ID for the source-hash and talent-profile changes, making the chain ambiguous. A manual-only checker cannot support automatic verification, even when the aggregate score is high. [Google's backend authentication guidance](https://developers.google.com/identity/sign-in/web/backend-auth) says verified third-party email ownership may have changed, so it is not sufficient to link an existing account. GitHub metadata needs a separate freshness and matching evaluation design before it can safely affect rankings.
+
+**Follow-ups:** Rebuild local disposable databases from Alembic base before applying the repaired chain; do not try to reinterpret their old revision numbers. Update the report's FR-13, FR-19 and Section 13.8 verification wording to reflect the GitHub cut and manual SECP gate. These report differences are listed in `docs/pending-report-changes.md`.
 
 ## 2026-11-29: Explain the implemented schema count against the report
 

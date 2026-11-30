@@ -1,7 +1,10 @@
 import pytest
+from conftest import TestSessionLocal
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app.main import app
+from app.models import User
 from app.services.feature_ai import get_encoder, get_gateway
 from app.services.portfolio_verification import get_portfolio_fetcher
 
@@ -113,10 +116,35 @@ def test_profile_flow_scores_saves_status_and_requires_manual_secp_review():
     assert submitted.status_code == 201, submitted.text
     body = submitted.json()
     assert body["band"] == "high"
-    assert body["status"] == "auto_verified"
+    assert body["status"] == "pending_review"
     assert body["score"] == 0.96
     assert body["signals"]["secp_cross_check"] == "pending_manual_review"
     assert body["signals"]["portfolio_link"] == "consistent"
+
+    create_user("verify-admin@example.com", "founder")
+    with TestSessionLocal() as session:
+        admin = session.scalar(
+            select(User).where(User.email == "verify-admin@example.com")
+        )
+        admin.role = "admin"
+        session.commit()
+    admin_token = client.post(
+        "/api/v1/auth/login",
+        json={"email": "verify-admin@example.com", "password": "SecurePass123!"},
+    ).json()["access_token"]
+    queue = client.get(
+        "/api/v1/admin/verification/review-queue",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert queue.status_code == 200
+    case = next(item for item in queue.json() if item["verification_id"] == body["id"])
+    secp_signal = next(
+        item for item in case["signal_details"] if item["signal_name"] == "secp_cross_check"
+    )
+    assert secp_signal["input_snapshot"] == {
+        "entity_name": "Example Technologies (Private) Limited",
+        "registration_number": "0123456",
+    }
 
     history = client.get("/api/v1/verification/me", headers=headers)
     assert history.status_code == 200
@@ -133,11 +161,23 @@ def test_profile_flow_scores_saves_status_and_requires_manual_secp_review():
     assert appeal.status_code == 409
 
 
-def test_auto_rejected_profile_can_appeal_once_and_report_locks_rescoring():
+def test_auto_rejected_profile_can_appeal_once_and_report_locks_rescoring(monkeypatch):
+    import app.routes.verification as verification_routes
+    from app.config import Settings
+
+    monkeypatch.setattr(
+        verification_routes,
+        "get_settings",
+        lambda: Settings(
+            _env_file=None,
+            verification_low_threshold=0.9,
+            verification_high_threshold=0.95,
+        ),
+    )
     install_verification_fakes(
         {"result": "inconsistent", "reason": "The page describes a different business."}
     )
-    headers = create_user("verify-mentor@example.com", "mentor")
+    headers = create_user("verify-talent-appeal@example.com", "talent")
     create_match_profile(headers)
     submitted = submit_verification(headers)
     assert submitted.status_code == 201, submitted.text
@@ -327,13 +367,14 @@ def test_stored_signal_rows_reproduce_total_score_for_mentor_investor_and_talent
             pass
 
 
-def test_complete_consistent_profile_auto_verifies_without_linkedin_and_incomplete_stays_pending():
+def test_complete_high_band_profile_waits_for_manual_secp_review():
     install_verification_fakes({"result": "consistent", "reason": "The portfolio supports the submitted profile."})
     complete = create_user("verify-complete@example.com", "mentor")
     create_match_profile(complete)
     submitted = submit_verification(complete)
     assert submitted.status_code == 201, submitted.text
-    assert submitted.json()["status"] == "auto_verified"
+    assert submitted.json()["band"] == "high"
+    assert submitted.json()["status"] == "pending_review"
     assert submitted.json()["signals"]["secp_cross_check"] == "pending_manual_review"
 
     incomplete = create_user("verify-incomplete@example.com", "mentor")
@@ -346,7 +387,7 @@ def test_complete_consistent_profile_auto_verifies_without_linkedin_and_incomple
     assert response.json()["status"] == "pending_review"
 
 
-def test_report_and_block_preserve_rejected_and_appeal_pending_states():
+def test_report_and_block_preserve_manual_review_state():
     install_verification_fakes({"result": "inconsistent", "reason": "The page describes a different business."})
     target = create_user("verify-block-target@example.com", "mentor")
     create_match_profile(target)
@@ -359,7 +400,7 @@ def test_report_and_block_preserve_rejected_and_appeal_pending_states():
         json={"reason": "This profile needs an identity review."},
     )
     assert block.status_code == 201, block.text
-    assert client.get("/api/v1/verification/me", headers=target).json()["status"] == "auto_rejected"
+    assert client.get("/api/v1/verification/me", headers=target).json()["status"] == "pending_review"
     duplicate = client.post(
         f"/api/v1/verification/profiles/{target_id}/block", headers=reporter,
         json={"reason": "This profile needs another review."},

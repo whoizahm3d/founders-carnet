@@ -928,6 +928,118 @@
         "title": "EcosystemProfileWrite",
         "type": "object"
       },
+      "EducationEntry": {
+        "additionalProperties": false,
+        "description": "One entry in the talent's education history.",
+        "properties": {
+          "degree": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Degree",
+            "type": "string"
+          },
+          "end_year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1950.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Year"
+          },
+          "field_of_study": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Of Study"
+          },
+          "institution": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Institution",
+            "type": "string"
+          },
+          "start_year": {
+            "maximum": 2100.0,
+            "minimum": 1950.0,
+            "title": "Start Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "institution",
+          "degree",
+          "start_year"
+        ],
+        "title": "EducationEntry",
+        "type": "object"
+      },
+      "ExperienceEntry": {
+        "additionalProperties": false,
+        "description": "One entry in the talent's work-history list.",
+        "properties": {
+          "company": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Company",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "end_year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1950.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Year"
+          },
+          "role": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Role",
+            "type": "string"
+          },
+          "start_year": {
+            "maximum": 2100.0,
+            "minimum": 1950.0,
+            "title": "Start Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "company",
+          "role",
+          "start_year"
+        ],
+        "title": "ExperienceEntry",
+        "type": "object"
+      },
       "FounderJobApplicationRead": {
         "properties": {
           "candidate_email": {
@@ -1853,6 +1965,25 @@
         "title": "MentorRequestsRead",
         "type": "object"
       },
+      "OAuthStateRead": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "expires_at"
+        ],
+        "title": "OAuthStateRead",
+        "type": "object"
+      },
       "PasswordChangeWrite": {
         "additionalProperties": false,
         "properties": {
@@ -1874,6 +2005,57 @@
           "new_password"
         ],
         "title": "PasswordChangeWrite",
+        "type": "object"
+      },
+      "PasswordResetMessage": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "PasswordResetMessage",
+        "type": "object"
+      },
+      "PasswordResetRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "PasswordResetRequest",
+        "type": "object"
+      },
+      "PasswordResetWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "new_password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "New Password",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 256,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "new_password"
+        ],
+        "title": "PasswordResetWrite",
         "type": "object"
       },
       "PitchAnswer": {
@@ -3146,6 +3328,22 @@
             "title": "Consented At",
             "type": "string"
           },
+          "education": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Education",
+            "type": "array"
+          },
+          "experience": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Experience",
+            "type": "array"
+          },
           "github_url": {
             "anyOf": [
               {
@@ -3157,9 +3355,42 @@
             ],
             "title": "Github Url"
           },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "portfolio_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portfolio Url"
           },
           "user_id": {
             "title": "User Id",
@@ -3170,6 +3401,11 @@
           "id",
           "user_id",
           "github_url",
+          "headline",
+          "linkedin_url",
+          "portfolio_url",
+          "experience",
+          "education",
           "consent_version",
           "consented_at"
         ],
@@ -3183,6 +3419,22 @@
             "title": "Consent Accepted",
             "type": "boolean"
           },
+          "education": {
+            "items": {
+              "$ref": "#/components/schemas/EducationEntry"
+            },
+            "maxItems": 5,
+            "title": "Education",
+            "type": "array"
+          },
+          "experience": {
+            "items": {
+              "$ref": "#/components/schemas/ExperienceEntry"
+            },
+            "maxItems": 10,
+            "title": "Experience",
+            "type": "array"
+          },
           "github_url": {
             "anyOf": [
               {
@@ -3195,6 +3447,44 @@
               }
             ],
             "title": "Github Url"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "portfolio_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portfolio Url"
           }
         },
         "required": [
@@ -3916,10 +4206,50 @@
         ]
       }
     },
-    "/api/v1/auth/linkedin/{role}": {
+    "/api/v1/auth/forgot-password": {
       "post": {
-        "description": "Sign in through the provider boundary using the local fake provider (FR-17, FR-22).",
-        "operationId": "linkedin_sign_in_api_v1_auth_linkedin__role__post",
+        "operationId": "request_password_reset_api_v1_auth_forgot_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResetMessage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Password Reset",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/github/{role}": {
+      "post": {
+        "operationId": "github_sign_in_api_v1_auth_github__role__post",
         "parameters": [
           {
             "in": "path",
@@ -3933,6 +4263,15 @@
                 "investor"
               ],
               "title": "Role",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-OAuth-State",
+            "required": true,
+            "schema": {
+              "title": "X-Oauth-State",
               "type": "string"
             }
           }
@@ -3969,7 +4308,144 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Linkedin Sign In"
+        "summary": "Github Sign In",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/google/{role}": {
+      "post": {
+        "operationId": "google_sign_in_api_v1_auth_google__role__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "enum": [
+                "founder",
+                "talent",
+                "mentor",
+                "investor"
+              ],
+              "title": "Role",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-OAuth-State",
+            "required": true,
+            "schema": {
+              "title": "X-Oauth-State",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkedInSignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Google Sign In",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/linkedin/{role}": {
+      "post": {
+        "operationId": "linkedin_sign_in_api_v1_auth_linkedin__role__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "enum": [
+                "founder",
+                "talent",
+                "mentor",
+                "investor"
+              ],
+              "title": "Role",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-OAuth-State",
+            "required": true,
+            "schema": {
+              "title": "X-Oauth-State",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkedInSignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Linkedin Sign In",
+        "tags": [
+          "authentication"
+        ]
       }
     },
     "/api/v1/auth/login": {
@@ -4082,6 +4558,82 @@
           }
         },
         "summary": "Register User"
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "operationId": "reset_password_api_v1_auth_reset_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Password",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/{provider}/state": {
+      "get": {
+        "operationId": "create_oauth_state_api_v1_auth__provider__state_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthStateRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Oauth State",
+        "tags": [
+          "authentication"
+        ]
       }
     },
     "/api/v1/compliance/questions": {

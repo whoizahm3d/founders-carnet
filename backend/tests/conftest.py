@@ -3,6 +3,7 @@ from collections.abc import Generator
 
 os.environ["RATE_LIMIT_ENABLED"] = "false"
 os.environ["RATE_LIMIT_STORAGE_URI"] = "memory://"
+os.environ["CARNET_DISABLE_DOTENV"] = "1"
 
 import pytest
 from sqlalchemy import create_engine

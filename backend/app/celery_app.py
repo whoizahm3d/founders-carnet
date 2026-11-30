@@ -27,5 +27,9 @@ celery_app.conf.update(
             "task": "app.tasks.purge_expired_contact_messages",
             "schedule": crontab(hour=2, minute=0),
         },
+        "purge-expired-auth-tokens": {
+            "task": "app.tasks.purge_expired_auth_tokens",
+            "schedule": crontab(hour=2, minute=15),
+        },
     },
 )

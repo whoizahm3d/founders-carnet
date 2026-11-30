@@ -1,5 +1,6 @@
 """Allow founders to mark job applications as accepted (FR-25)."""
 
+
 from alembic import op
 
 revision = "0019"
