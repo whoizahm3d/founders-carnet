@@ -16,6 +16,7 @@ from pydantic import (
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+_BACKEND_DOTENV_PATH = _REPOSITORY_ROOT / "backend" / ".env"
 _DEFAULT_EMBEDDING_MODEL = "intfloat/multilingual-e5-base"
 _DEFAULT_COMPLIANCE_REFUSAL_THRESHOLDS = {
     "intfloat/multilingual-e5-base": 0.8428,
@@ -111,13 +112,13 @@ class Settings(BaseSettings):
         default=_REPOSITORY_ROOT / "backend" / ".private" / "llm-cache",
         validation_alias="LLM_CACHE_DIR",
     )
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.1-flash-lite"
     gemini_fallback_model: str | None = Field(
         default=None,
         validation_alias="GEMINI_FALLBACK_MODEL",
     )
     gemini_models_raw: str = Field(
-        default="gemini-3.1-flash-lite,gemini-3.8-flash",
+        default="gemini-3.1-flash-lite",
         validation_alias=AliasChoices("GEMINI_MODELS", "gemini_models_raw", "gemini_models"),
     )
 
@@ -133,7 +134,7 @@ class Settings(BaseSettings):
                 return [str(m).strip() for m in parsed if str(m).strip()]
         return [m.strip() for m in raw.split(",") if m.strip()]
     gemini_request_timeout_ms: int = Field(
-        default=60_000,
+        default=30_000,
         ge=10_000,
         le=120_000,
         validation_alias="GEMINI_REQUEST_TIMEOUT_MS",
@@ -184,11 +185,11 @@ class Settings(BaseSettings):
         ):
             raise ValueError("JWT_SECRET must be at least 32 characters and not the built-in default outside development")
         for model in (self.gemini_model, self.gemini_fallback_model):
-            if model and _gemini_model_version(model) > (2, 5):
-                logger.warning("Configured Gemini model %s is newer than the approved Gemini 2.5 tier", model)
+            if model and _gemini_model_version(model) > (3, 1):
+                logger.warning("Configured Gemini model %s is newer than the validated Gemini 3.1 tier", model)
         for model in self.gemini_models:
-            if model and _gemini_model_version(model) > (2, 5):
-                logger.warning("Configured Gemini model %s is newer than the approved Gemini 2.5 tier", model)
+            if model and _gemini_model_version(model) > (3, 1):
+                logger.warning("Configured Gemini model %s is newer than the validated Gemini 3.1 tier", model)
         return self
 
     @field_validator("database_url", mode="before")
@@ -248,7 +249,7 @@ class Settings(BaseSettings):
     @classmethod
     def normalize_gemini_model(cls, value: object) -> object:
         if isinstance(value, str):
-            return value.strip() or "gemini-2.5-flash"
+            return value.strip() or "gemini-3.1-flash-lite"
         return value
 
     @field_validator("gemini_fallback_model", mode="before")
@@ -270,7 +271,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=None
         if os.getenv("CARNET_DISABLE_DOTENV") == "1"
-        else _REPOSITORY_ROOT / ".env",
+        else _BACKEND_DOTENV_PATH,
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",

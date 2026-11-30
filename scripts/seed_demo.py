@@ -11,6 +11,7 @@ sys.path.insert(0, str(BACKEND))
 
 from app.database import SessionLocal  # noqa: E402
 from app.demo_seed import seed_demo  # noqa: E402
+from app.services.feature_ai import get_encoder  # noqa: E402
 
 
 def main() -> int:
@@ -24,7 +25,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Seed fictional demo accounts and dashboard data")
     parser.parse_args()
     with SessionLocal() as session:
-        seed_demo(session, password)
+        seed_demo(session, password, encoder=get_encoder())
     print("Demo data is ready.")
     return 0
 

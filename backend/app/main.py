@@ -20,7 +20,7 @@ from app.feature_models import (
     VerificationDecision,
 )
 from app.models import ConsentRecord, User
-from app.rate_limiter import AUTH_LIMIT, limiter
+from app.rate_limiter import AUTH_LIMIT, configure_rate_limiter_storage, limiter
 from app.routes.accounts import router as accounts_router
 from app.routes.admin_appeals import router as admin_appeals_router
 from app.routes.admin_verification import router as admin_verification_router
@@ -47,18 +47,22 @@ from app.schemas import (
     UserRole,
 )
 from app.security import create_access_token, hash_password, verify_password
-from app.services.feature_ai import clear_feature_clients
+from app.services.feature_ai import clear_feature_clients, warm_feature_encoder
 from app.services.llm_cache import clear_structured_response_cache
+from app.services.matching import clear_matching_embedding_caches
 from app.services.wiring import close_compliance_answer_service
 from app.verification_schemas import AdminStatsRead
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(application: FastAPI):
     try:
+        configure_rate_limiter_storage()
+        application.state.embedding_encoder = warm_feature_encoder()
         yield
     finally:
         close_compliance_answer_service()
+        clear_matching_embedding_caches()
         clear_feature_clients()
 
 

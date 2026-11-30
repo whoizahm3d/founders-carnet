@@ -2,7 +2,15 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
-## 2026-11-29: Fix Batch 2 backend lint and CodeQL findings (Codex)
+## 2026-11-29: Preserve and version changed compliance sources
+
+- **Feature and IDs:** Compliance corpus refresh and migration recovery; FR-8, NFR-12, NFR-13, NFR-20.
+- **Built:** Added Alembic revision `0022` to retain multiple hashes for one corpus filename while allowing only one active version. The indexer now marks replaced sources inactive, inserts the new version, and uses source-hash-qualified chunk IDs so retrieval returns current passages while historical citations remain valid. Made the existing `0017` source-hash migration tolerate the legacy local database state that already has that column while still marked at `0016`.
+- **Tested:** Corpus-indexer and migration tests passed (12 passed). Full backend pytest passed (248 passed, 1 skipped). Upgraded the local SQLite database and the configured PostgreSQL database to `0022`; PostgreSQL has 11 active sources and refreshed 718 chunks for its configured MPNet model. The SQLite run indexed 301 current E5 chunks, preserved all 25 compliance query records and previous source chunks, and confirmed a repeat adds 0 documents and 0 chunks. PostgreSQL-backed founder registration returned `201` during a temporary integration check; the test account was removed. The temporary local API returned OpenAPI `200`.
+- **Cut or partial:** A generated compliance answer was not tested against live Gemini. The 868-token warning is emitted while the indexer tokenizes before passage splitting; the PostgreSQL indexing run completed.
+- **Differs from the report?** No. Source versioning preserves the documented citations and corpus behavior.
+
+## 2026-11-29: Demo seed, matching cache, and local limiter fallback (Codex)
 ## 2026-11-29: Design batch 1 - Restyle five founder screens to match Stitch references
 
 - **Feature and IDs:** Founder screens presentation restyle (founder/profile, founder/readiness, founder/matches, founder/pitch, founder/feedback), FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-15, FR-17, FR-24, NFR-4, NFR-6.
@@ -56,11 +64,35 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 ## 2026-11-29: Wire mentor/dashboard and investor/dashboard to real backend API (Step 3 of mentor/investor slice)
 
-- **Feature and IDs:** OAuth state handling, password reset notification, appeals, and Batch 2 backend CI; FR-17, FR-22, NFR-4, NFR-5, NFR-8.
-- **Built:** Fixed all 22 Ruff findings. OAuth state uses purpose-bound PBKDF2-HMAC-SHA256 with 100,000 iterations and the existing application secret as salt material, addressing CodeQL without changing the API contract. Notification handlers catch SMTP and OS transport errors. Appeal query parameters retain their names and defaults using `Annotated`.
-- **Tested:** Ruff 0.17.1 passed. Focused OAuth, password reset, contact, and admin account tests passed (20 passed). Full backend pytest passed with 230 passed and 1 skipped. GitHub CodeQL rerun is pending.
-- **Cut or partial:** None. No dependency, route contract, or environment variable changes.
+- **Feature and IDs:** Demo dataset, candidate matching, request limiting, and readiness diagnostics; FR-2, FR-3, FR-12, NFR-1, NFR-3, NFR-4.
+- **Built:** Corrected the fictional Pakistani demo cast and added a demo admin. The idempotent seed now stores valid opt-in profiles and model-versioned embeddings for all candidate roles. The API loads one sentence-transformer per process, reuses bounded query and candidate embedding caches, and enables Hugging Face offline mode when complete model weights are cached. The limiter probes Redis at startup and switches to memory storage if it is unavailable. Backend settings load from `backend/.env`. Readiness and pitch errors log the configured model name and exception without changing their response shape. Verified the requested cache ignore patterns already existed and no `.pyc` files are tracked.
+- **Tested:** Full backend pytest passed (246 passed, 1 skipped). The wrong-password login limiter test asserts under 0.5 seconds with Redis failure simulated. Seeded match route test uses SQLite and a fake encoder and passes its 2 second bound. `git diff --check` passed.
+- **Cut or partial:** Ruff could not run because it is not installed in the available virtual environments. NFR-1 load, NFR-3 PostgreSQL latency, real model cache startup, and live Redis recovery were not measured. No live Gemini calls were made.
+- **Differs from the report?** No. Existing route contracts are unchanged. Pre-acceptance founder matches expose candidate role, sector, and location, not candidate name; contact details remain hidden until both sides accept.
+
+## 2026-11-29: Stabilize Gemini feature defaults and readiness output
+
+- **Feature and IDs:** Startup readiness, pitch practice and resume optimization; FR-2, FR-3, FR-5, NFR-2.
+- **Built:** Set Gemini's default model to `gemini-3.1-flash-lite` and the general request timeout to 30 seconds. Readiness and pitch use the same 30 second cap. Removed the slow `gemini-3.8-flash` fallback from the default model list. The backend now overwrites readiness `rubric_version` with `readiness-v1` before schema validation, and prompts for that exact value. Added exception logging to readiness and pitch routes without changing their 502 responses. Matching's status values are database-backed, not model-generated; pitch session version is also server-set.
+- **Tested:** Final full backend pytest passed with 239 passed and 1 skipped. Ruff passed for all changed Python files. No live Gemini calls were made.
+- **Cut or partial:** Fresh-key provider latency and resume generation were not tested against a live Gemini account.
+- **Differs from the report?** No. Model selection and timeout are runtime defaults, and the report's feature contracts remain unchanged.
+
+## 2026-11-29: Resolve Batch 3 OAuth CodeQL finding (Codex)
+
+- **Feature and IDs:** OAuth state storage and Batch 3 security CI; FR-17, NFR-4.
+- **Built:** Replaced raw SHA-256 OAuth state digests with purpose-bound PBKDF2-HMAC-SHA256 using 100,000 iterations and the existing application secret. Updated state lookup tests. Route and database shapes are unchanged.
+- **Tested:** Full backend pytest passed (238 passed, 1 skipped). Ruff passed for the OAuth route and its tests.
+- **Cut or partial:** Full backend Ruff still reports 25 existing findings across the branched Batch 1 and Batch 2 files; they are outside this CodeQL fix.
 - **Differs from the report?** No.
+
+## 2026-11-29: Batch 3 consistency and evidence (Codex)
+
+- **Feature and IDs:** Readiness scoring, corpus ingestion, and performance checks; FR-2, FR-8, NFR-1, NFR-2, NFR-3, NFR-12, NFR-13, NFR-14, NFR-15.
+- **Built:** The backend now loads the canonical v1 readiness prompt and rubric from the existing ML source at runtime, translates its business-model dimension to the unchanged backend response field, and includes the source files in the API image. Corpus indexing now rejects active sources whose HTTPS hostname is absent from the issuer allowlist. Added an authenticated concurrent route load harness and a 50-call test for the five-slot generation queue. Added run instructions and documented evidence limits.
+- **Tested:** Focused pytest passed (68 passed). Final full backend pytest passed (238 passed, 1 skipped). The queue stress test completed 50 synthetic calls with peak active calls capped at 5. Ruff was unavailable in the existing environment.
+- **Cut or partial:** No live Gemini calls. Provider latency, actual 50-user API load, seeded PostgreSQL match latency, and Spearman agreement remain unmeasured. The load harness is ready to run on a disposable seeded database.
+- **Differs from the report?** Yes. See the 2026-11-29 decision and pending report entry.
 
 ## 2026-11-29: Batch 2 password reset, OAuth providers, and SECP review gate
 

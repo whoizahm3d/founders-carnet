@@ -1,14 +1,24 @@
 # Decisions log
 
-## 2026-11-29: Key OAuth state digests and clear Batch 2 CI findings
+## 2026-11-29: Use expensive digests for OAuth state across batch branches
 
-**Context:** PR 62 failed Ruff on 22 findings and CodeQL flagged SHA-256 hashing of OAuth state as password hashing. OAuth state is generated with `secrets.token_urlsafe(32)`, so it has high entropy and is not a user password. However, a plain digest would still let a database-only attacker test candidate state values.
+**Context:** CodeQL found the OAuth state SHA-256 digest added in Batch 3 as a high-severity weak sensitive-data hash. Batch 2 already fixed the same flow, but its separate pull request had not been merged into `main`, so the Batch 3 branch retained the earlier implementation.
 
-**Decision:** Store and look up OAuth state using purpose-bound PBKDF2-HMAC-SHA256 with 100,000 iterations and the existing `JWT_SECRET` or `SECRET_KEY` as salt material. Keep password reset token hashing unchanged because its tokens are also generated from 32 random bytes and CodeQL did not flag that path. Replace the three Ruff findings that need manual fixes, and let Ruff 0.17.1 fix the reported import ordering and unused imports.
+**Decision:** Store and look up OAuth state with purpose-bound PBKDF2-HMAC-SHA256, 100,000 iterations, and the existing application secret as salt material. Keep the 256-bit random state, ten-minute expiry, provider binding, single-use consumption, database column, and route contract unchanged.
 
-**Why:** PBKDF2 makes offline guessing expensive even if a database is exposed, and using the existing secret as salt material binds stored state to this application without adding dependencies or environment variables. The 256-bit random token remains single-use and expires after ten minutes. State records created before a secret rotation expire naturally and cannot be consumed after the rotation.
+**Why:** PBKDF2 addresses CodeQL's password-hashing finding and makes offline guessing expensive in the event of a database exposure. Applying the same implementation on both parallel batch branches prevents either pull request from reintroducing the finding before Batch 2 merges.
 
-**Follow-ups:** Re-run CodeQL on PR 62 to verify the expensive digest is recognized. No API response shape changes.
+**Follow-ups:** Keep the implementation aligned across `backend/batch3` and `batch2` until one of the branches is merged into `main`.
+
+## 2026-11-29: Batch 3 readiness source, corpus allowlist, and performance evidence
+
+**Context:** Backend readiness used a separate embedded `startup-readiness-v2` prompt while `ml/readiness` defines the v1 prompt and rubric. The public backend schema names one dimension `business_model_coherence`, while the rubric calls it `business_model`. The source whitelist JSON was not read by the corpus indexer. Batch 3 also needs performance evidence for NFR-1, NFR-2, and NFR-3.
+
+**Decision:** Backend readiness loads the existing v1 prompt and rubric from `ml/readiness` at runtime, including in the API image. It maps `business_model` to `business_model_coherence` internally and retains the public response and stored `readiness-v1` value. The indexer accepts only HTTPS sources whose host is listed for their issuing body, and continues to index local files without network fetching. Add a standard-library authenticated route load harness and a five-slot queue stress test.
+
+**Why:** This makes the deployed prompt and rubric the same source used for ML evaluation without editing the ML tree or changing existing API contracts. The adapter preserves the backend's existing persisted data shape. A hostname allowlist fails closed while avoiding scraping. The evaluation sample contains no human-labeled rows, and no live Gemini load was authorized, so neither Spearman agreement nor provider latency can be claimed.
+
+**Follow-ups:** Ali should confirm the readiness source choice. Run the route harness against a disposable seeded PostgreSQL database with 50 distinct user tokens and record results before reporting NFR-1/NFR-3 as measured. Run any provider latency test only with explicit quota approval. Update the report to describe the v1 rubric source and its uncalibrated status.
 
 ## 2026-11-29: Batch 2 auth, migration chain, and manual verification
 

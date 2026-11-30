@@ -27,9 +27,10 @@ AppealStatus = Literal["pending", "approved", "rejected"]
 def list_appeals(
     _: AdminUser,
     session: SessionDep,
-    status_filter: Annotated[AppealStatus, Query(alias="status")] = "pending",
-    limit: Annotated[int, Query(ge=1, le=100)] = 20,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    # FastAPI reads Query metadata from this parameter default.
+    status_filter: AppealStatus = Query(default="pending", alias="status"),  # noqa: B008
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
 ) -> list[AdminAppealListItem]:
     rows = session.execute(
         select(VerificationAppeal, ProfileVerification, User.role)

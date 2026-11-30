@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from rag.compliance.chunking import CitationChunk, chunk_pages, split_chunks_for_model
 from rag.compliance.documents import (
@@ -32,6 +34,10 @@ _SCOPE_EXCLUSIONS = {
 
 class IndexConflictError(RuntimeError):
     """Raised rather than silently replacing an already-indexed source."""
+
+
+class SourceNotWhitelistedError(ValueError):
+    """Raised when an active manifest source is outside its issuer's allowlist."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +73,7 @@ def index_corpus(
     encoder: SentenceTransformerEncoder,
     embedding_model: str,
     batch_size: int = 32,
+    whitelist_path: Path | None = None,
 ) -> IndexSummary:
     """Index only verified, text-extractable sources whose scope is enforced."""
     if batch_size < 1:
@@ -75,6 +82,11 @@ def index_corpus(
         raise ValueError("embedding_model must not be empty")
 
     documents = parse_manifest(manifest_path.read_text(encoding="utf-8"))
+    allowed_hosts = _load_source_whitelist(
+        whitelist_path
+        or Path(__file__).resolve().parents[1] / "config" / "scrape_whitelist.json"
+    )
+    _validate_active_sources(documents, allowed_hosts)
     paths = {document.file: corpus_dir / document.file for document in documents}
     corpus_version = hashlib.sha256(
         "\n".join(
@@ -120,71 +132,90 @@ def index_corpus(
                 skipped_files[document.file] = "Source contains no extractable text."
                 continue
 
-            existing = session.scalar(
+            source_versions = session.scalars(
                 select(ComplianceDocument).where(
                     ComplianceDocument.file_name == document.file
                 )
+            ).all()
+            active_source = next(
+                (item for item in source_versions if item.is_active), None
             )
-            if existing is None:
+            indexed_document = next(
+                (
+                    item
+                    for item in source_versions
+                    if item.content_sha256 == document.content_sha256
+                ),
+                None,
+            )
+            if active_source is not None and active_source is not indexed_document:
+                active_source.is_active = False
+                session.flush()
+
+            if indexed_document is None:
                 indexed_document = _document_model(document)
                 session.add(indexed_document)
                 session.flush()
-                chunks_to_encode = list(chunks)
-                existing_chunks: dict[str, ComplianceChunk] = {}
             else:
-                if existing.content_sha256 != document.content_sha256:
-                    raise IndexConflictError(
-                        f"{document.file} is already indexed with a different source hash"
-                    )
-                indexed_document = existing
-                stored_chunks = session.scalars(
-                    select(ComplianceChunk).where(
-                        ComplianceChunk.document_id == existing.id
-                    )
-                ).all()
-                existing_chunks = {chunk.chunk_id: chunk for chunk in stored_chunks}
-                expected_by_id: dict[str, CitationChunk] = {}
-                model_suffix = hashlib.sha256(embedding_model.encode()).hexdigest()[:12]
-                for chunk in chunks:
-                    stored = existing_chunks.get(chunk.chunk_id)
-                    if stored is not None and stored.text != chunk.text:
-                        # Keep rows referenced by older query citations unchanged.
-                        # A new chunk layout can reuse an ID for different text.
-                        versioned_id = f"{chunk.chunk_id}:embedding-{model_suffix}"
-                        stored_versioned = existing_chunks.get(versioned_id)
-                        if (
-                            stored_versioned is not None
-                            and stored_versioned.text != chunk.text
-                        ):
-                            raise IndexConflictError(
-                                f"{document.file} has conflicting versioned chunk content"
-                            )
-                        chunk = replace(chunk, chunk_id=versioned_id)
-                    expected_by_id[chunk.chunk_id] = chunk
+                _update_document_model(indexed_document, document)
 
-                for chunk_id, expected in expected_by_id.items():
-                    stored = existing_chunks.get(chunk_id)
-                    if stored is None:
-                        continue
+            versioned_source = any(
+                item.id != indexed_document.id for item in source_versions
+            )
+            if versioned_source:
+                source_suffix = f":source-{document.content_sha256}"
+                chunks = tuple(
+                    replace(chunk, chunk_id=f"{chunk.chunk_id}{source_suffix}")
+                    for chunk in chunks
+                )
+
+            stored_chunks = session.scalars(
+                select(ComplianceChunk).where(
+                    ComplianceChunk.document_id == indexed_document.id
+                )
+            ).all()
+            existing_chunks = {chunk.chunk_id: chunk for chunk in stored_chunks}
+            expected_by_id: dict[str, CitationChunk] = {}
+            model_suffix = hashlib.sha256(embedding_model.encode()).hexdigest()[:12]
+            for chunk in chunks:
+                stored = existing_chunks.get(chunk.chunk_id)
+                if stored is not None and stored.text != chunk.text:
+                    # Keep rows referenced by older query citations unchanged.
+                    # A new chunk layout can reuse an ID for different text.
+                    versioned_id = f"{chunk.chunk_id}:embedding-{model_suffix}"
+                    stored_versioned = existing_chunks.get(versioned_id)
                     if (
-                        stored.page_number != expected.page_number
-                        or stored.section != expected.section
-                        or stored.text != expected.text
+                        stored_versioned is not None
+                        and stored_versioned.text != chunk.text
                     ):
                         raise IndexConflictError(
-                            f"{document.file} has stored content that differs from its source"
+                            f"{document.file} has conflicting versioned chunk content"
                         )
-                    stored.heading_path = list(expected.heading_path)
-                    stored.effective_date = expected.effective_date
-                    stored.corpus_version = corpus_version
-                chunks_to_encode = [
-                    chunk
-                    for chunk in expected_by_id.values()
-                    if chunk.chunk_id not in existing_chunks
-                    or existing_chunks[chunk.chunk_id].embedding is None
-                    or existing_chunks[chunk.chunk_id].embedding_model
-                    != embedding_model
-                ]
+                    chunk = replace(chunk, chunk_id=versioned_id)
+                expected_by_id[chunk.chunk_id] = chunk
+
+            for chunk_id, expected in expected_by_id.items():
+                stored = existing_chunks.get(chunk_id)
+                if stored is None:
+                    continue
+                if (
+                    stored.page_number != expected.page_number
+                    or stored.section != expected.section
+                    or stored.text != expected.text
+                ):
+                    raise IndexConflictError(
+                        f"{document.file} has conflicting versioned chunk content"
+                    )
+                stored.heading_path = list(expected.heading_path)
+                stored.effective_date = expected.effective_date
+                stored.corpus_version = corpus_version
+            chunks_to_encode = [
+                chunk
+                for chunk in expected_by_id.values()
+                if chunk.chunk_id not in existing_chunks
+                or existing_chunks[chunk.chunk_id].embedding is None
+                or existing_chunks[chunk.chunk_id].embedding_model != embedding_model
+            ]
 
             if not chunks_to_encode:
                 skipped_files[document.file] = (
@@ -224,6 +255,58 @@ def index_corpus(
         skipped_files=skipped_files,
         chunk_count=total_chunks,
     )
+
+
+def _load_source_whitelist(path: Path) -> dict[str, set[str]]:
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SourceNotWhitelistedError("Cannot load the source whitelist") from exc
+    if not isinstance(raw, dict) or not raw:
+        raise SourceNotWhitelistedError("Source whitelist must be a non-empty object")
+    result: dict[str, set[str]] = {}
+    for issuer, hosts in raw.items():
+        if (
+            not isinstance(issuer, str)
+            or not issuer.strip()
+            or not isinstance(hosts, list)
+            or not hosts
+            or any(not isinstance(host, str) or not host.strip() for host in hosts)
+        ):
+            raise SourceNotWhitelistedError("Source whitelist has an invalid entry")
+        result[issuer.strip().casefold()] = {host.strip().casefold() for host in hosts}
+    return result
+
+
+def _validate_active_sources(
+    documents: Sequence[CorpusDocument], allowed_hosts: dict[str, set[str]]
+) -> None:
+    for document in documents:
+        if not document.is_active:
+            continue
+        parsed = urlsplit(document.source_url)
+        hostname = parsed.hostname.casefold() if parsed.hostname else ""
+        if (
+            parsed.scheme.casefold() != "https"
+            or not hostname
+            or parsed.username is not None
+            or parsed.password is not None
+        ):
+            raise SourceNotWhitelistedError(
+                f"Active source {document.file!r} must have an HTTPS source URL"
+            )
+        issuer_key = next(
+            (
+                key
+                for key in allowed_hosts
+                if document.issuing_body.strip().casefold().startswith(key)
+            ),
+            None,
+        )
+        if issuer_key is None or hostname not in allowed_hosts[issuer_key]:
+            raise SourceNotWhitelistedError(
+                f"Active source {document.file!r} is not allowed for its issuing body"
+            )
 
 
 def _read_pages(path: Path) -> tuple[ExtractedPage, ...]:
@@ -287,6 +370,21 @@ def _document_model(source: CorpusDocument) -> ComplianceDocument:
         scope_note=source.scope_note,
         is_active=source.is_active,
     )
+
+
+def _update_document_model(
+    target: ComplianceDocument, source: CorpusDocument
+) -> None:
+    target.title = source.title
+    target.issuing_body = source.issuing_body
+    target.document_type = source.document_type
+    target.source_url = source.source_url
+    target.effective_date = source.effective_date
+    target.consolidation_date = source.consolidation_date
+    target.retrieved_at = source.retrieved_at
+    target.content_sha256 = source.content_sha256
+    target.scope_note = source.scope_note
+    target.is_active = source.is_active
 
 
 def _chunk_models(

@@ -6,11 +6,12 @@ from sqlalchemy.dialects import postgresql
 
 from app.database import get_db
 from app.feature_models import ProfileVerification
-from app.feature_schemas import PitchTurnResult, ReadinessResult
+from app.feature_schemas import PitchTurnResult
 from app.main import app
 from app.models import EcosystemProfile, Startup, User
 from app.routes.intelligence import _matching_candidates_query
 from app.services.feature_ai import get_encoder, get_gateway
+from app.services.readiness_v1 import ReadinessV1Result
 
 client = TestClient(app)
 fake_gateway = None
@@ -25,13 +26,19 @@ class FakeEncoder:
 
 class FakeGateway:
     def __init__(self):
+        self.model_name = "test-gemini-model"
         self.pitch_call = 0
         self.pitch_requests = []
+        self.readiness_requests = []
+        self.fail_readiness = False
         self.fail_pitch = False
 
     def generate_structured(self, *, response_schema, **kwargs):
-        if response_schema is ReadinessResult:
-            return ReadinessResult.model_validate(
+        if response_schema is ReadinessV1Result:
+            self.readiness_requests.append(kwargs)
+            if self.fail_readiness:
+                raise RuntimeError("mock readiness provider failure")
+            return ReadinessV1Result.model_validate(
                 {
                     "dimensions": [
                         {
@@ -44,7 +51,7 @@ class FakeGateway:
                             "problem_clarity",
                             "market_definition",
                             "differentiation",
-                            "business_model_coherence",
+                            "business_model",
                             "traction",
                             "team",
                             "scalability",
@@ -718,6 +725,23 @@ def test_readiness_stores_all_seven_dimensions_and_history():
     assert result.status_code == 201, result.text
     assessment = result.json()
     assert assessment["rubric_version"] == "readiness-v1"
+    assert {
+        item["dimension"] for item in assessment["result"]["dimensions"]
+    } == {
+        "problem_clarity",
+        "market_definition",
+        "differentiation",
+        "business_model_coherence",
+        "traction",
+        "team",
+        "scalability",
+    }
+    request = fake_gateway.readiness_requests[-1]
+    assert request["prompt_version"] == "v1"
+    assert "rubric_version: v1" in request["system_instruction"]
+    assert "rubric_version to exactly readiness-v1" in request["output_instruction"]
+    assert request["fixup_fields"] == {"rubric_version": "readiness-v1"}
+    assert "business_model:" in request["system_instruction"]
     assert len(assessment["result"]["dimensions"]) == 7
     assert all(
         set(item) >= {"dimension", "score", "reasoning", "next_action"}
@@ -726,6 +750,25 @@ def test_readiness_stores_all_seven_dimensions_and_history():
     history = client.get(f"/api/v1/startups/{startup['id']}/readiness", headers=founder)
     assert history.status_code == 200
     assert history.json()[0]["id"] == assessment["id"]
+
+
+def test_readiness_generation_failure_is_logged(caplog):
+    founder = create_user("founder-ready-failure@example.com", "founder")
+    startup = create_startup(founder)
+    fake_gateway.fail_readiness = True
+
+    with caplog.at_level("ERROR", logger="app.routes.intelligence"):
+        response = client.post(
+            f"/api/v1/startups/{startup['id']}/readiness", headers=founder
+        )
+
+    assert response.status_code == 502
+    assert any(
+        "Readiness assessment generation failed" in record.message
+        and "model=test-gemini-model" in record.message
+        and record.exc_info is not None
+        for record in caplog.records
+    )
 
 
 def test_pitch_keeps_transcript_and_only_scores_when_finished():
@@ -739,6 +782,7 @@ def test_pitch_keeps_transcript_and_only_scores_when_finished():
     assert started.status_code == 201, started.text
     session_id = started.json()["id"]
     assert started.json()["status"] == "active"
+    assert started.json()["rubric_version"] == "pitch-v1"
     assert started.json()["scores"] is None
 
     continuing = client.post(
@@ -767,7 +811,7 @@ def test_pitch_keeps_transcript_and_only_scores_when_finished():
     assert history.json()[0]["id"] == session_id
 
 
-def test_pitch_generation_failure_preserves_founder_answer():
+def test_pitch_generation_failure_preserves_founder_answer_and_is_logged(caplog):
     founder = create_user("founder-pitch-failure@example.com", "founder")
     startup = create_startup(founder)
     started = client.post(
@@ -778,13 +822,20 @@ def test_pitch_generation_failure_preserves_founder_answer():
     session_id = started.json()["id"]
     fake_gateway.fail_pitch = True
 
-    response = client.post(
-        f"/api/v1/pitch/sessions/{session_id}/turns",
-        headers=founder,
-        json={"answer": "We have 12 pilot customers."},
-    )
+    with caplog.at_level("ERROR", logger="app.routes.intelligence"):
+        response = client.post(
+            f"/api/v1/pitch/sessions/{session_id}/turns",
+            headers=founder,
+            json={"answer": "We have 12 pilot customers."},
+        )
 
     assert response.status_code == 502
+    assert any(
+        "Pitch response generation failed" in record.message
+        and "model=test-gemini-model" in record.message
+        and record.exc_info is not None
+        for record in caplog.records
+    )
     history = client.get("/api/v1/pitch/history", headers=founder)
     saved = next(session for session in history.json() if session["id"] == session_id)
     assert saved["status"] == "active"
