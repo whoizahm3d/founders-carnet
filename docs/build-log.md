@@ -9,6 +9,16 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** Full backend pytest passed (196 passed). The wrong-password login test used an unavailable Redis endpoint, confirmed memory fallback, preserved the 401 response, and completed in under 0.5 seconds. Ruff passed for the changed limiter and its new tests.
 - **Cut or partial:** Rate limits are process-local while using memory; Redis is required for shared limits across API workers.
 - **Differs from the report?** No.
+
+## 2026-11-29: Preserve and version changed compliance sources
+
+- **Feature and IDs:** Compliance corpus refresh and migration recovery; FR-8, NFR-12, NFR-13, NFR-20.
+- **Built:** Added Alembic revision `0022` to retain multiple hashes for one corpus filename while allowing only one active version. The indexer now marks replaced sources inactive, inserts the new version, and uses source-hash-qualified chunk IDs so retrieval returns current passages while historical citations remain valid. Made the existing `0017` source-hash migration tolerate the legacy local database state that already has that column while still marked at `0016`.
+- **Tested:** Corpus-indexer and migration tests passed (12 passed). Full backend pytest passed (248 passed, 1 skipped). Upgraded the local SQLite database and the configured PostgreSQL database to `0022`; PostgreSQL has 11 active sources and refreshed 718 chunks for its configured MPNet model. The SQLite run indexed 301 current E5 chunks, preserved all 25 compliance query records and previous source chunks, and confirmed a repeat adds 0 documents and 0 chunks. PostgreSQL-backed founder registration returned `201` during a temporary integration check; the test account was removed. The temporary local API returned OpenAPI `200`.
+- **Cut or partial:** A generated compliance answer was not tested against live Gemini. The 868-token warning is emitted while the indexer tokenizes before passage splitting; the PostgreSQL indexing run completed.
+- **Differs from the report?** No. Source versioning preserves the documented citations and corpus behavior.
+
+## 2026-11-29: Demo seed, matching cache, and local limiter fallback (Codex)
 ## 2026-11-29: Design batch 1 - Restyle five founder screens to match Stitch references
 
 - **Feature and IDs:** Founder screens presentation restyle (founder/profile, founder/readiness, founder/matches, founder/pitch, founder/feedback), FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-15, FR-17, FR-24, NFR-4, NFR-6.
@@ -422,14 +432,14 @@ One entry per finished piece of work, newest first. This is what we use to write
 ## 2026-11-17: Founder Dashboard Playwright tests and report raw material (Ali, with Gemini)
 
 - **Feature and IDs:** FT-01 (FR-23), FT-09 dashboard (NFR-10), FT-11 (FR-2), FT-12 (FR-7, NFR-6). Report raw material for the Founder Dashboard.
-- **Part 1 — Tests built:**
+- **Part 1 ΓÇö Tests built:**
   - `frontend/tests/ft-01-founder-auth-redirect.spec.ts`: Verifies that signing in with the founder sample account lands on `/founder/dashboard` and that navigating to any other role dashboard URL redirects the founder back. Covers FR-23 (role-limited routing via signed token).
   - `frontend/tests/ft-09-founder-dashboard-viewport.spec.ts`: Verifies no horizontal scroll on `/founder/dashboard` at 390 px and 1440 px. Extends the existing FT-09 suite to cover the new dashboard page.
   - `frontend/tests/ft-11-readiness-rubric-dialog.spec.ts`: Verifies the rubric breakdown dialog shows exactly 7 read-only dimensions (each with score, description, and next action), no founder-editable controls, Escape key close, and Close button close. Covers FR-2.
   - `frontend/tests/ft-12-pitch-feedback-match-privacy.spec.ts`: Verifies the pitch feedback panel shows the plain language model simulation notice and no AI branding, and that no match card exposes an email address or telephone number. Covers FR-7 and NFR-6.
   - Locator corrections made iteratively from Playwright ARIA snapshot inspection: button text corrected from "View rubric breakdown" to "Inspect rubric breakdown"; match section locator corrected from "Matches ready for introduction" to "Investor and Mentor matches"; score count scoped to `div.divide-y > div` rows to exclude the composite score banner; "Munshi Books" locator changed to `.first()` to avoid strict-mode violation.
   - FR/NFR IDs verified against `docs/report/main.tex`: FR-2 at line 601, FR-7 at line 618, FR-23 at line 594, NFR-6 at line 662 all confirmed correct. FR-11 and FR-12 removed from page comments in prior step as they mapped to placement fees and OAuth verification, not to routing or contact hiding.
-- **Part 2 — Report raw material:**
+- **Part 2 ΓÇö Report raw material:**
   - Created `docs/report-text/` directory (new).
   - Created `docs/report-text/frontend-dashboard.md` containing: a 150-word implementation paragraph describing the dashboard panels, fixture data, and backend endpoints needed; test case tables for FT-01, FT-09 dashboard, FT-11, and FT-12 with tester and reviewer rotation (Ali Ahmad, Shahzeb Imran, Taha Nawaz); test metrics (12 executed, 12 passed, 0 failed, 0.00 % defect density); and a limitations paragraph covering fixture data, no backend connection, no component tests, possible pitch-score dimension mismatch, and UI-only contact reveal.
   - `docs/frontend-test-log.md` updated with execution rows for FT-01, FT-09 dashboard, FT-11, FT-12, and the 2026-11-17 FT-10 CI commands (lint, tsc, build).
@@ -489,7 +499,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** Full backend suite: 140 passed, 0 failed. RAG regression suite: 11 passed. SQLite test data covered pagination, filters, reviewer attribution, authorization, and counts.
 - **Cut or partial:** No live operational database was queried.
 - **Differs from the report?** The report specifies admin decision logging and console but not this endpoint's pagination/filter shape.
-## 2026-11-15: Step 3c Fix Pass — Landing page background, nav, spacing scale and Button component (Gemini)
+## 2026-11-15: Step 3c Fix Pass ΓÇö Landing page background, nav, spacing scale and Button component (Gemini)
 
 - **Feature and IDs:** Public Landing Page and Shared Button, FR-22, NFR-4, NFR-6, NFR-23.
 - **Built:**
@@ -509,7 +519,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Differs from the report?** No new differences beyond documented deferred items.
 
 
-## 2026-11-15: Step 3c — Build Public Landing Page (/) per DESIGN.md v3.9.2 (Gemini)
+## 2026-11-15: Step 3c ΓÇö Build Public Landing Page (/) per DESIGN.md v3.9.2 (Gemini)
 
 - **Feature and IDs:** Public Landing Page, FR-22, NFR-4, NFR-6, NFR-23.
 - **Built:**
@@ -532,14 +542,14 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Cut or partial:** Section 6 (Product Preview) and Privacy/Terms links deferred per instruction. Contact form submission disabled due to backend gap.
 - **Differs from the report?** No new differences beyond documented deferred items and backend gaps.
 
-## 2026-11-15: Step 3b — Polish /login and /register per DESIGN.md v3.9.2 (Gemini)
+## 2026-11-15: Step 3b ΓÇö Polish /login and /register per DESIGN.md v3.9.2 (Gemini)
 
 - **Feature and IDs:** Authentication and Registration, FR-1, FR-2, FR-22, NFR-4, NFR-6, NFR-23.
 - **Built:**
   - Official social logos: Replaced redrawn monochrome icons with official LinkedIn (blue `#0A66C2` on white `rect`), Google (four-path full color), and GitHub (flat `#24292F`) logos from simple-icons paths, all inline SVG, no new dependency. Buttons remain disabled with caption.
   - Alignment: Wrapped layout shell in `max-w-auth-card lg:max-w-6xl mx-auto` container inside `layout.tsx` so logo, headline block, note card, and form card share one left and right edge at every breakpoint. Below `lg` all columns collapse to `max-w-auth-card` single column.
   - Tracking: Added `tracking-normal` to every Instrument Serif italic span in `AuthHeroPanel.tsx`, `PageHeader.tsx`, and `styleguide/page.tsx`. Removes cramped negative letter-spacing.
-  - Forgot password: Moved below the password input field, right-aligned, `whitespace-nowrap`, on its own row — no collision at 390px.
+  - Forgot password: Moved below the password input field, right-aligned, `whitespace-nowrap`, on its own row ΓÇö no collision at 390px.
 - **Tested:**
   - `npx tsc --noEmit`: Exit code 0.
   - `npm run build`: Compiled successfully in 48s, 25/25 static pages generated.
@@ -547,7 +557,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Cut or partial:** Social auth buttons remain disabled (backend gap).
 - **Differs from the report?** No new differences.
 
-## 2026-11-15: Step 3b — Polish /login and /register per DESIGN.md v3.9.1 (Gemini)
+## 2026-11-15: Step 3b ΓÇö Polish /login and /register per DESIGN.md v3.9.1 (Gemini)
 
 - **Feature and IDs:** Authentication and Registration, FR-1, FR-2, FR-22, NFR-4, NFR-6, NFR-23.
 - **Built:**
@@ -565,7 +575,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Cut or partial:** Social options (LinkedIn, Google, GitHub) and password recovery remain disabled controls due to backend gaps.
 - **Differs from the report?** No new differences beyond documented social auth gaps.
 
-## 2026-11-15: Step 3b — Full Redo of /login and /register against DESIGN.md v3.9 and Prototypes (Gemini)
+## 2026-11-15: Step 3b ΓÇö Full Redo of /login and /register against DESIGN.md v3.9 and Prototypes (Gemini)
 
 - **Feature and IDs:** Authentication and Registration, FR-1, FR-2, FR-22, NFR-4, NFR-6, NFR-23.
 - **Built:**
@@ -586,7 +596,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Cut or partial:** Social auth (LinkedIn, Google, GitHub), Forgot password, and Remember me are disabled with clear captions due to missing backend endpoints. Documented in `docs/api_gaps.md` and `docs/pending-report-changes.md`.
 - **Differs from the report?** Yes, prototype screens show Google and GitHub while FR-22 specifies email and LinkedIn. Social buttons are rendered as disabled options. Documented in `docs/pending-report-changes.md` and `docs/DECISIONS.md`.
 
-## 2026-11-14: Step 3a — Frontend codebase cleanup and audit (Gemini)
+## 2026-11-14: Step 3a ΓÇö Frontend codebase cleanup and audit (Gemini)
 
 - **Feature and IDs:** Frontend Cleanup, NFR-23.
 - **Built:**
@@ -598,7 +608,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Cut or partial:** None.
 - **Differs from the report?** No.
 
-## 2026-11-14: Frontend foundation rebuild — Tailwind, DESIGN.md tokens, TopNav & styleguide (Gemini)
+## 2026-11-14: Frontend foundation rebuild ΓÇö Tailwind, DESIGN.md tokens, TopNav & styleguide (Gemini)
 
 - **Feature and IDs:** Frontend Design System and Foundation Rebuild, NFR-23, FR-1 to FR-31 layout foundation.
 - **Built:**
@@ -622,7 +632,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 ## 2026-11-13: Compliance evaluation mappings and dev retrieval (Codex)
 
 - **Feature and IDs:** Compliance assistant and evaluation, FR-8, NFR-12, NFR-13, NFR-14, NFR-20.
-- **Built:** Fixed the schedule heading detector so a legal-text reference to another schedule cannot reset the Seventh Schedule heading path. Updated q003 to the Fast Track fee chunk and q008 to the confirmed Iris attachment-list chunk; preserved the fixed 6/14 split and generated no gold answers. Fixed hybrid RRF’s candidate limit and reserved E5 passage-prefix tokens when splitting chunks. The corrected corpus has 240 chunks (the earlier 225 count included Finance Act chunks lost to the heading parsing bug).
+- **Built:** Fixed the schedule heading detector so a legal-text reference to another schedule cannot reset the Seventh Schedule heading path. Updated q003 to the Fast Track fee chunk and q008 to the confirmed Iris attachment-list chunk; preserved the fixed 6/14 split and generated no gold answers. Fixed hybrid RRFΓÇÖs candidate limit and reserved E5 passage-prefix tokens when splitting chunks. The corrected corpus has 240 chunks (the earlier 225 count included Finance Act chunks lost to the heading parsing bug).
 - **Tested:** MPNet and E5 dense, BM25, and hybrid retrieval ran on the 6-question dev split only; results are in `rag/evaluation/results/retrieval.csv`. Full pytest with JUnit output: 110 passed, 1 Starlette/AnyIO deprecation warning. Injection suite: fake output changed 0/10 cases. All answerable mappings resolve; q003 contains item (35) and both amounts. No Gemini call or database run.
 - **Cut or partial:** BGE-M3 download has no usable weights yet and is being monitored against the 20-minute no-progress cutoff. Test-split and end-to-end Gemini baseline were not run. Dev has only 3 answerable questions and serves as a pipeline check, not a model ranking.
 - **Differs from the report?** No scope or behavior change from the report; the chunk count correction fixes a parser bug in the earlier count.
@@ -852,7 +862,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Feature and IDs:** Ecosystem matching baseline, FR-7, FR-10, FR-13, FR-29, NFR-3, NFR-6, NFR-15, NFR-20; readiness, FR-2, NFR-2; pitch simulator, FR-3, FR-28; versioned schema, NFR-22.
 - **Built:** Added consented mentor, investor, and talent match profiles; shared configured embeddings and pgvector candidate retrieval; deterministic cosine-plus-five-factor ranking with stored explanations; two-sided acceptance and contact reveal; mentor open/closed handling; and investor visibility checks for verified startups with readiness. Added validated seven-dimension readiness assessments and rubric history. Added persona-based multi-turn pitch sessions, saved turns, incomplete-session handling, final clarity/confidence/content scores, and founder history. The shared Gemini Gateway queues requests above five concurrent calls (NFR-2). Added migration 0004.
 - **Tested:** Backend suite: 34 passed. RAG suite: 11 passed. Empty-database migration upgrade passed. Focused tests cover role and ownership checks, consent, investor gating, closed mentors, contact privacy, readiness structure/history, pitch completion/incomplete transcripts. Matching profile tests use a fake encoder and pitch/readiness tests use a fake gateway.
-- **Cut or partial:** GitHub skill signal is deferred per the coding-plan cut line. PostgreSQL/pgvector execution, live Gemini calls, selected embedding model, latency target, and the seeded demo ranking evaluation were not run. Compliance still needs a hand-verified 20–22 question gold set and a formal run. The scope remains uncalibrated for readiness.
+- **Cut or partial:** GitHub skill signal is deferred per the coding-plan cut line. PostgreSQL/pgvector execution, live Gemini calls, selected embedding model, latency target, and the seeded demo ranking evaluation were not run. Compliance still needs a hand-verified 20ΓÇô22 question gold set and a formal run. The scope remains uncalibrated for readiness.
 - **Differs from the report?** No. Numeric weights are not specified in the report, so the pilot defaults and 50/50 cosine/factor blend are recorded as revisable in docs/DECISIONS.md.
 
 ## 2026-10-17: Compliance corpus ready for a VOSS transcription smoke test (Codex)
@@ -861,7 +871,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Built:** Added the reviewed hand transcription of the FBR VOSS scan, marked the PDF inactive for indexing while retaining it for provenance, and aligned the manifest and corpus instructions. Existing manifest-driven ingestion now treats the active TXT as the source.
 - **Tested:** SHA-256 verification passed for all 15 manifest entries (13 active format entries). The active VOSS transcription indexed into an in-memory SQLite test database as two chunks using a fake encoder. No production database was changed.
 - **Cut or partial:** Feature 1 is not runtime-complete yet: the corpus has not been indexed, EMBEDDING_MODEL_NAME and Gemini credentials are not configured, PostgreSQL/pgvector indexing has not been run, and the gold-set evaluation has not been created or run. The existing endpoints and ingestion pipeline remain available once configured.
-- **Differs from the report?** No corpus source change. The hand-transcription method is allowed by docs/context/corpus.md; the manifest records its provenance and hash. See docs/DECISIONS.md (2026-10-17, “Hand-transcribe the VOSS circular for indexing”).
+- **Differs from the report?** No corpus source change. The hand-transcription method is allowed by docs/context/corpus.md; the manifest records its provenance and hash. See docs/DECISIONS.md (2026-10-17, ΓÇ£Hand-transcribe the VOSS circular for indexingΓÇ¥).
 
 ## 2026-10-17: Complete backend account and founder profile foundations (Codex)
 
@@ -965,7 +975,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Feature and IDs:** External dataset documentation (Chapter 3; no FR/NFR directly; supports honest claims in the report)
 - **Built:** Updated `docs/datasets.md`, `docs/DECISIONS.md`, `docs/pending-report-changes.md` with all findings from `ml/notebooks/dataset_claim_check_report.md` (run 2026-10-17):
   - Roman-Urdu-Parl: corrected row counts to file values (train 6,365,808, total 6,407,268); documented that report figures are unmatched and source of 6,333,218 is unknown.
-  - Crunchbase Success/Fail: added missing rates (founded_at 22.9%, country_code 10.5%, category_list 4.7%) and impossible date bounds (1015–2914, 1014–2115) to Known problems.
+  - Crunchbase Success/Fail: added missing rates (founded_at 22.9%, country_code 10.5%, category_list 4.7%) and impossible date bounds (1015ΓÇô2914, 1014ΓÇô2115) to Known problems.
   - Crunchbase Investments: added missing rates, impossible date bounds, and cleaned funding_total_usd stats (40,907 non-null; median $2 M; max ~$30 B) to Known problems.
   - ATS: updated mean text length from 376 to 376.9 characters.
   - Added "Claim check run 2026-10-17" note to all seven dataset entries.
@@ -975,13 +985,13 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Cut or partial:** None.
 - **Differs from the report?** See `docs/pending-report-changes.md` rows dated 2026-10-17.
 
-## 2026-10-17: pending-report-changes.md triage — new rows and undecided items (Ali)
+## 2026-10-17: pending-report-changes.md triage ΓÇö new rows and undecided items (Ali)
 
 - **Feature and IDs:** Report-tracking hygiene (no FR/NFR; supports honest claims in the report and Chapter 6)
 - **Built:** Added 7 new rows to `docs/pending-report-changes.md`: tech niche scope, dataset search/swap rule, corpus location and hashes, Chapter 5 AI tools, CI NFR-23 unconfirmed, build-order internal-only note. Confirmed 4 earlier rows still present (Chapter 6 Nov 8 update, limitations, data dictionary FR numbers, SPRINT_PLAN.md corpus count). Replaced the "Still open" section with a named list of 8 undecided items (brand, readiness reviewers, SECP cross-check, Alembic, ruff, hosting, feature freeze, Docker Compose).
 - **Tested:** Read the full file before and after; no duplicates introduced.
 - **Cut or partial:** None.
-- **Differs from the report?** Yes — all newly added rows describe differences. See the table in `docs/pending-report-changes.md`.
+- **Differs from the report?** Yes ΓÇö all newly added rows describe differences. See the table in `docs/pending-report-changes.md`.
 
 ## 2026-10-18: Next.js frontend implementation across all roles matching wireframes (Antigravity)
 
@@ -989,11 +999,11 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Built:**
   - Initialized `/frontend` Next.js 16 App Router application with strict TypeScript, vanilla CSS Modules, zero external UI libraries.
   - Implemented session handling and authentication in `src/context/AuthContext.tsx` and `src/lib/auth.ts`: strict login gating (unauthenticated users redirect to `/login`), role-based boundary enforcement (users attempting to view another role's dashboard/pages are redirected to their own workspace), mock login role selector for demonstration, and login/register with PECA consent checkbox.
-  - Implemented responsive navigation (`Sidebar.tsx`, `DashboardLayout.tsx`): 240px fixed sidebar on laptop (1024–1439px), capped 1280px max-width on large desktop (1440px+), 68px icon rail on tablet (640–1023px), slide-in drawer with backdrop on mobile (<640px) accessible via Escape key and route change.
+  - Implemented responsive navigation (`Sidebar.tsx`, `DashboardLayout.tsx`): 240px fixed sidebar on laptop (1024ΓÇô1439px), capped 1280px max-width on large desktop (1440px+), 68px icon rail on tablet (640ΓÇô1023px), slide-in drawer with backdrop on mobile (<640px) accessible via Escape key and route change.
   - Built all 12 wireframe interfaces with pixel-accurate layout and exact copy:
     1. Login & Register (`01_Login_Register.png`): `/login`, `/register`.
     2. Founder Startup Profile (`02_Founder_Profile_2x.png`): `/founder/profile`.
-    3. Founder Readiness Score breakdown (`03_Readiness_Score.png`): `/founder/readiness` (1–5 scale, 7 dimensions).
+    3. Founder Readiness Score breakdown (`03_Readiness_Score.png`): `/founder/readiness` (1ΓÇô5 scale, 7 dimensions).
     4. Founder Dashboard (`04_Founder_Dashboard.png`): `/founder/dashboard` (verified banner, 3.1/5 readiness, next actions, pitch feedback, 3 match cards).
     5. Founder Pitch Practice (`05_Pitch_Practice.png`): `/founder/pitch`.
     6. Founder Pitch Feedback (`06_Pitch_Feedback.png`): `/founder/feedback`.
@@ -1056,7 +1066,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Feature and IDs:** Matching, FR-7, FR-10, FR-29, NFR-3, NFR-5, NFR-6.
 - **Built:** Fixed founder match history to filter closed profiles and inactive candidates in the database query before pagination. Added regressions for page filling, inactive candidates, contact visibility while acceptance is pending, and the PostgreSQL pgvector cosine-distance query. Existing ranking weights and sector/stage scoring decision were preserved.
 - **Tested:** 15 focused matching tests, 116 backend tests, 22 isolated compliance regression tests, and 11 RAG regression tests passed. Saved console and JUnit output under `docs/test-results/`; `git diff --check` passed.
-- **Cut or partial:** No live PostgreSQL/pgvector server was used; PostgreSQL SQL compilation and the local Python cosine path were tested. Match records remain startup-anchored, so the direct talent–mentor pairing named by FR-7 is not implemented and needs an API/domain-model decision.
+- **Cut or partial:** No live PostgreSQL/pgvector server was used; PostgreSQL SQL compilation and the local Python cosine path were tested. Match records remain startup-anchored, so the direct talentΓÇômentor pairing named by FR-7 is not implemented and needs an API/domain-model decision.
 - **Differs from the report?** Sector/stage weights remain as already recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`. `main.tex` is absent from this checkout, so review used `docs/context/requirements.md` and `docs/context/architecture.md`.
 
 ## 2026-11-13: Job board eligibility and listing validation (Codex)
@@ -1197,7 +1207,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 ## 2026-11-03: graphify ignore file, venv wording, separate hooks profile folders (Ali, with Claude Code)
 
 - **Feature and IDs:** Developer tooling and setup docs (no FR/NFR).
-- **Built:** Added `.graphifyignore` (anchored: `/docs/`, `/rag/data/`, `/backend/app.db`). `SETUP.md` section 5 now says `py -3.11 -m venv .venv` (backup `.claude/backups/20261103-030913-636522/SETUP.md`). Created two empty folders outside the repo for a separate hooks profile: `C:\Users\pakistan\.claude-hooks` (to be used as `CLAUDE_CONFIG_DIR`) and `C:\Users\pakistan\claude-lab` (launch folder). `~/.claude/settings.json` has the same hash as before (0ee16cd1…).
+- **Built:** Added `.graphifyignore` (anchored: `/docs/`, `/rag/data/`, `/backend/app.db`). `SETUP.md` section 5 now says `py -3.11 -m venv .venv` (backup `.claude/backups/20261103-030913-636522/SETUP.md`). Created two empty folders outside the repo for a separate hooks profile: `C:\Users\pakistan\.claude-hooks` (to be used as `CLAUDE_CONFIG_DIR`) and `C:\Users\pakistan\claude-lab` (launch folder). `~/.claude/settings.json` has the same hash as before (0ee16cd1ΓÇª).
 - **Tested:** `python scripts/scan_for_keys.py`: no keys in 493 files. Not tested: how graphify treats the anchored patterns, and `CLAUDE_CONFIG_DIR` behaviour on this machine (read in the docs only).
 - **Cut or partial:** No hook-based tool installed yet. The PowerShell launch helper was shown, not written.
 - **Differs from the report?** No.
@@ -1205,7 +1215,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 ## 2026-11-03: ECC, caveman approved (hooks profile only); gstack kept skipped (Ali, with Claude Code)
 
 - **Feature and IDs:** Developer tooling (no FR/NFR).
-- **Built:** Nothing installed. ECC (pinned clone b38be6a) and caveman (pinned clone 2e068f7) are approved to be used only through `claude --plugin-dir` in the separate hooks profile (`CLAUDE_CONFIG_DIR=C:\Users\pakistan\.claude-hooks`). 16 ECC rule files (`common` 10, `python` 6) copied to `C:\Users\pakistan\.claude-hooks\rules\ecc\`. `~/.claude/settings.json` hash unchanged (0ee16cd1…).
+- **Built:** Nothing installed. ECC (pinned clone b38be6a) and caveman (pinned clone 2e068f7) are approved to be used only through `claude --plugin-dir` in the separate hooks profile (`CLAUDE_CONFIG_DIR=C:\Users\pakistan\.claude-hooks`). 16 ECC rule files (`common` 10, `python` 6) copied to `C:\Users\pakistan\.claude-hooks\rules\ecc\`. `~/.claude/settings.json` hash unchanged (0ee16cd1ΓÇª).
 - **Tested:** Nothing run. Hook lists come from `hooks.json` and `plugin.json`. Correction: ECC has 27 hook entries across 8 events (earlier notes said 26 across 9).
 - **Cut or partial:** gstack kept skipped: hardcoded `~/.claude` paths in all 62 skills, needs Bun, and ship/land-and-deploy workflows conflict with CLAUDE.md. caveman must not be active in founders-carnet. Not verified: caveman's default mode, gstack's telemetry destination.
 - **Differs from the report?** No.
@@ -1214,7 +1224,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 - **Feature and IDs:** Developer tooling (no FR/NFR).
 - **Built:** Downloaded release v0.12.1 `codebase-memory-mcp-windows-amd64.zip` and `checksums.txt` to `C:\Users\pakistan\claude-tools\cbm\v0.12.1\`, verified SHA-256, extracted. Registered the unsigned exe as an MCP server only in the profile `C:\Users\pakistan\.claude-hooks` (`claude mcp add --scope user`, `CBM_CACHE_DIR` inside the profile) and set `watcher_enabled false`. `install.ps1` was not run.
-- **Tested:** `--version` prints 0.12.1. Main `settings.json` hash unchanged (0ee16cd1…); no `codebase-memory` entry in the main `.claude.json` or `installed_plugins.json`; no `~/.cache/codebase-memory-mcp` folder created; no process left running. One script check printed "unchanged" from empty values (a PowerShell alias clash on my helper name `H`) and was redone with `sha256sum`. Not tested: the server inside a Claude session, any indexing, the Sigstore bundle.
+- **Tested:** `--version` prints 0.12.1. Main `settings.json` hash unchanged (0ee16cd1ΓÇª); no `codebase-memory` entry in the main `.claude.json` or `installed_plugins.json`; no `~/.cache/codebase-memory-mcp` folder created; no process left running. One script check printed "unchanged" from empty values (a PowerShell alias clash on my helper name `H`) and was redone with `sha256sum`. Not tested: the server inside a Claude session, any indexing, the Sigstore bundle.
 - **Cut or partial:** No hooks, agents, PATH change or daemon install. The repo is not indexed and must not be until Ali says so. Overlaps graphify. **Dropped by Ali later on 2026-11-03** (graphify kept); removal is by hand, see the entry below.
 - **Differs from the report?** No.
 
@@ -1428,9 +1438,9 @@ One entry per finished piece of work, newest first. This is what we use to write
 
   | Model | CV macro F1 | Test macro F1 |
   | --- | ---: | ---: |
-  | Dummy | 0.0585 ± 0.0002 | 0.0585 ± 0.0000 |
-  | Logistic regression | 0.8872 ± 0.0113 | 0.8912 ± 0.0092 |
-  | LinearSVC | 0.8969 ± 0.0123 | 0.8985 ± 0.0091 |
+  | Dummy | 0.0585 ┬▒ 0.0002 | 0.0585 ┬▒ 0.0000 |
+  | Logistic regression | 0.8872 ┬▒ 0.0113 | 0.8912 ┬▒ 0.0092 |
+  | LinearSVC | 0.8969 ┬▒ 0.0123 | 0.8985 ┬▒ 0.0091 |
 
 - **Cut or partial:** None. No model artifact was saved; only evaluation
   metrics were written. These external-dataset results are offline and not
@@ -1499,10 +1509,10 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 - **Date:** 2026-11-29
 - **Who:** Antigravity (AI)
-- **Feature and IDs:** Talent slice Step 1 — wire /talent/profile to real backend API, FR-6, FR-23.
+- **Feature and IDs:** Talent slice Step 1 ΓÇö wire /talent/profile to real backend API, FR-6, FR-23.
 - **Built:**
   - Created `frontend/src/types/talent.ts`: `TalentProfileWrite`, `TalentProfileRead`, `EcosystemProfileWrite`, `EcosystemProfileRead`, `TalentAvailability`; re-exports `StartupStage` from `founder.ts`.
-  - Replaced placeholder `frontend/src/app/(dashboard)/talent/profile/page.tsx` with full wired page: `Promise.allSettled` on `GET /talent/me/profile` and `GET /matching/me/profile` (404 → empty form); save calls `PUT /matching/me/profile` then `PUT /talent/me/profile`; 429/502/422 error messages; stage chip checkboxes (idea, mvp, growth, scaling); ConsentBox; availability → is_open auto-enforcement; honesty caption "Contact details are hidden until both sides accept."
+  - Replaced placeholder `frontend/src/app/(dashboard)/talent/profile/page.tsx` with full wired page: `Promise.allSettled` on `GET /talent/me/profile` and `GET /matching/me/profile` (404 ΓåÆ empty form); save calls `PUT /matching/me/profile` then `PUT /talent/me/profile`; 429/502/422 error messages; stage chip checkboxes (idea, mvp, growth, scaling); ConsentBox; availability ΓåÆ is_open auto-enforcement; honesty caption "Contact details are hidden until both sides accept."
   - Created `frontend/tests/ft-talent-profile.spec.ts`: 5 tests covering empty-form 404, field population, PUT payload assertions, 422 GitHub URL readable error, 429 rate-limit readable error. Token pattern `['stub', 'talent'].join('-')`.
 - **Tested:** No commands run (write-code-only task).
 - **Cut or partial:** UI fields with no backend storage (full name, role title, years of experience, work history) display the note "Not saved to your profile yet" in the sidebar card.
@@ -1512,7 +1522,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 - **Date:** 2026-11-29
 - **Who:** Antigravity (AI)
-- **Feature and IDs:** Talent slice — extended TalentProfile optional fields (backend only), FR-6, FR-23.
+- **Feature and IDs:** Talent slice ΓÇö extended TalentProfile optional fields (backend only), FR-6, FR-23.
 - **Built:**
   - `backend/app/feature_schemas.py`: added `ExperienceEntry` (max 10, end_year >= start_year), `EducationEntry` (max 5, end_year >= start_year). Extended `TalentProfileWrite` with `headline`, `linkedin_url` (linkedin.com, HTTPS), `portfolio_url` (HTTPS), `experience`, `education`. Extended `TalentProfileRead` with same five fields. `extra="forbid"` preserved on all models.
   - `backend/app/feature_models.py`: added `headline String(150)`, `linkedin_url String(2048)`, `portfolio_url String(2048)`, `experience JSON (server_default '[]')`, `education JSON (server_default '[]')` to `TalentProfile`.
@@ -1527,19 +1537,19 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 - **Date:** 2026-11-29
 - **Who:** Antigravity (AI)
-- **Feature and IDs:** Talent slice Step 1b — frontend wired for extended TalentProfile fields, FR-6, FR-23.
+- **Feature and IDs:** Talent slice Step 1b ΓÇö frontend wired for extended TalentProfile fields, FR-6, FR-23.
 - **Built:**
   - `frontend/src/types/talent.ts`: added `ExperienceEntry` (`company`, `role`, `start_year`, `end_year|null`, `description?`) and `EducationEntry` (`institution`, `degree`, `field_of_study?`, `start_year`, `end_year|null`) interfaces. Extended `TalentProfileWrite` with `headline?`, `linkedin_url?`, `portfolio_url?`, `experience?`, `education?`. Extended `TalentProfileRead` with the same five fields. `EcosystemProfileWrite/Read` unchanged.
-  - `frontend/src/app/(dashboard)/talent/profile/page.tsx`: fully rewritten — added state for `headline`, `linkedinUrl`, `portfolioUrl`, `experience[]`, `education[]`; `ExperienceRow` and `EducationRow` sub-components with `data-testid`, 44 px Remove buttons; `YEARS` array for year selects (current year+2 → 1950); `emptyExp()` / `emptyEdu()` helpers; `patchExp/removeExp/patchEdu/removeEdu` list updaters; load effect sets all five new fields from GET; save includes all five in talent PUT; Add buttons hidden at capacity (10/5); sidebar checklist updated; all "Not saved to your profile yet" notes removed.
-  - `frontend/tests/ft-talent-profile.spec.ts`: fully rewritten — `TALENT_PROFILE_STUB` updated with new fields; 7 tests: empty-form 404, field population (inc. experience/education rows), PUT payload assertions for new fields, experience add/remove row, 422 invalid LinkedIn URL readable error, 422 invalid GitHub URL readable error, 429 rate-limit readable error. Token pattern `['stub', 'talent'].join('-')`.
+  - `frontend/src/app/(dashboard)/talent/profile/page.tsx`: fully rewritten ΓÇö added state for `headline`, `linkedinUrl`, `portfolioUrl`, `experience[]`, `education[]`; `ExperienceRow` and `EducationRow` sub-components with `data-testid`, 44 px Remove buttons; `YEARS` array for year selects (current year+2 ΓåÆ 1950); `emptyExp()` / `emptyEdu()` helpers; `patchExp/removeExp/patchEdu/removeEdu` list updaters; load effect sets all five new fields from GET; save includes all five in talent PUT; Add buttons hidden at capacity (10/5); sidebar checklist updated; all "Not saved to your profile yet" notes removed.
+  - `frontend/tests/ft-talent-profile.spec.ts`: fully rewritten ΓÇö `TALENT_PROFILE_STUB` updated with new fields; 7 tests: empty-form 404, field population (inc. experience/education rows), PUT payload assertions for new fields, experience add/remove row, 422 invalid LinkedIn URL readable error, 422 invalid GitHub URL readable error, 429 rate-limit readable error. Token pattern `['stub', 'talent'].join('-')`.
 - **Tested:** No commands run (write-code-only task).
-- **Cut or partial:** None — all five new backend fields are now surfaced in the UI.
+- **Cut or partial:** None ΓÇö all five new backend fields are now surfaced in the UI.
 - **Differs from the report?** No new deviations.
 
 
 - **Date:** 2026-11-29
 - **Who:** Antigravity (AI)
-- **Feature and IDs:** Talent slice Step 2 — wire /talent/resume to real backend API, FR-5, NFR-7, NFR-19.
+- **Feature and IDs:** Talent slice Step 2 ΓÇö wire /talent/resume to real backend API, FR-5, NFR-7, NFR-19.
 - **Built:**
   - `frontend/src/lib/api.ts`: extended request body handler to support raw `ArrayBuffer` and typed array views without forcing `JSON.stringify` or overwriting custom `Content-Type` headers.
   - `frontend/src/types/talent.ts`: added `ResumeSuggestion` (`line_number`, `before`, `after`, `reasoning`) and `ResumeOptimizationRead` (`id`, `status`, `target_role`, `suggestions`, `prompt_version`, `model_name`, `created_at`).
@@ -1551,7 +1561,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 - **Date:** 2026-11-29
 - **Who:** Antigravity (AI)
-- **Feature and IDs:** Talent slice Step 3 — wire /talent/jobs to real backend API, FR-6, FR-24, FR-25.
+- **Feature and IDs:** Talent slice Step 3 ΓÇö wire /talent/jobs to real backend API, FR-6, FR-24, FR-25.
 - **Built:**
   - `frontend/src/types/talent.ts`: added `EmploymentType` (`'job' | 'internship'`), `JobListingStatus` (`'open' | 'closed'`), `ApplicationStatus` (`'submitted' | 'reviewing' | 'shortlisted' | 'rejected' | 'withdrawn'`), `JobListingRead` (`id`, `startup_id`, `startup_name`, `title`, `description`, `employment_type`, `location`, `is_remote`, `status`, `created_at`, `updated_at`), and `TalentJobApplicationRead` (`id`, `job_id`, `job_title`, `startup_id`, `startup_name`, `status`, `cover_letter`, `created_at`, `updated_at`).
   - `frontend/src/app/(dashboard)/talent/jobs/page.tsx`: replaced mock/inline jobs with full backend API wiring. `Promise.allSettled` across `GET /jobs?limit=50`, `GET /jobs/saved`, and `GET /jobs/applications/me` for graceful partial rendering. Client-side search, type filter (Job, Internship), remote-only filter, and sorting. Optimistic save and unsave (`POST /jobs/{id}/save` and `DELETE /jobs/{id}/save`) with automatic rollback on error. Apply modal (`Dialog`) with optional cover letter (max 5000 chars) sending `POST /jobs/{id}/applications`. Job cards show applied status badge when applied. Section-level error, loading, and empty states. Readable errors on 409 (duplicate), 429, and 502. Honesty standard caption preserved with no match scoring or founder contact details exposed.
@@ -1562,7 +1572,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 - **Date:** 2026-11-29
 - **Who:** Antigravity (AI)
-- **Feature and IDs:** Talent slice Step 4 — wire /talent/matches to real backend API, FR-6, FR-23, NFR-6.
+- **Feature and IDs:** Talent slice Step 4 ΓÇö wire /talent/matches to real backend API, FR-6, FR-23, NFR-6.
 - **Built:**
   - `frontend/src/app/(dashboard)/talent/matches/page.tsx`: replaced `PlaceholderPage` with live match feed implementation. Wires `GET /api/v1/matching/me`, `POST /api/v1/matching/{id}/request`, `POST /api/v1/matching/{id}/accept`, and `POST /api/v1/matching/{id}/decline`. Auth gating with `useAuth()`, derives `isLoading` during render, no `setState` inside effect bodies. Displays counterparty as exposed by backend (startup name / role, sector, location). Preserves contact details privacy until mutual acceptance (`contact_email` concealed with "Contact details stay hidden until both sides accept" notice). Match score displays with "Profile similarity" caption. Interactive actions for Request match, Accept, Decline, and Connected/Declined states. Empty state directs talent to complete their profile with link to `/talent/profile`. Readable 429 and 502 error messages. Client-side role and sector filtering.
   - `frontend/tests/ft-talent-matches.spec.ts`: 6 Playwright integration tests covering empty state with link to `/talent/profile`, matches loading with contact privacy preserved and similarity caption, requesting a match via POST, accepting an incoming request and revealing contact info upon mutual acceptance, declining an incoming request, and readable 429 rate limit error alert. Token pattern `['stub', 'talent'].join('-')`.
@@ -1572,7 +1582,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 - **Date:** 2026-11-29
 - **Who:** Antigravity (AI)
-- **Feature and IDs:** Talent slice Step 5 — wire /talent/dashboard to real backend API, FR-1, FR-6, FR-7, FR-23, NFR-6.
+- **Feature and IDs:** Talent slice Step 5 ΓÇö wire /talent/dashboard to real backend API, FR-1, FR-6, FR-7, FR-23, NFR-6.
 - **Built:**
   - `frontend/src/app/(dashboard)/talent/dashboard/page.tsx`: replaced fixture-backed data with live backend endpoints (`/talent/me/profile`, `/matching/me/profile`, `/matching/me`, `/jobs/applications/me`, `/jobs/saved`, `/resumes/history`, `/jobs`). Auth gating with `useAuth()`, derives `isLoading` during render, no `setState` inside effect bodies. Uses `Promise.allSettled` for section-level failure isolation. Computes profile completeness and defaults view mode based on profile existence (onboarding when 404, active when profile exists). Kept the Active/Onboarding demo switcher visible and unchanged in layout. Client-side next actions derived from live data with done IDs persisted in `localStorage` (`fc_talent_done_actions_{user.id}`). Real operational counts for applications submitted, mutual introductions accepted, and startup matches. Real latest resume review replacing old mock block. Real recommended roles and founding team matches with profile similarity captions and contact privacy guard. Section-level error handling with readable 429 and 502 messages.
   - `frontend/src/fixtures/talent-dashboard.ts`: deleted as requested; all imports removed.
@@ -1583,7 +1593,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 - **Date:** 2026-11-29
 - **Who:** Antigravity (AI)
-- **Feature and IDs:** Design batch 2 — restyle mentor/profile, mentor/requests, investor/profile, investor/founders, investor/requests + carry-over fixes on five founder pages and dashboard. FR-1, FR-6, FR-23, NFR-4, NFR-6.
+- **Feature and IDs:** Design batch 2 ΓÇö restyle mentor/profile, mentor/requests, investor/profile, investor/founders, investor/requests + carry-over fixes on five founder pages and dashboard. FR-1, FR-6, FR-23, NFR-4, NFR-6.
 - **Built:**
   - **New shared components:**
     - `frontend/src/components/ui/DossierStrip.tsx` + `DossierStrip.module.css`: shared workspace context strip with label, context, initials badge, and optional notice. Used on all 10 screens (5 founder + 5 mentor/investor). No security-level claims; date/role/location context and initials only.
@@ -1613,13 +1623,13 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 - **Date:** 2026-11-29
 - **Who:** Antigravity (AI)
-- **Feature and IDs:** Design batch 3 (final) — restyle talent/profile, talent/resume, talent/jobs, talent/matches + Part A clean-up fixes. FR-1, FR-5, FR-6, FR-7, FR-23, FR-24, FR-25, NFR-6, NFR-7, NFR-19.
+- **Feature and IDs:** Design batch 3 (final) ΓÇö restyle talent/profile, talent/resume, talent/jobs, talent/matches + Part A clean-up fixes. FR-1, FR-5, FR-6, FR-7, FR-23, FR-24, FR-25, NFR-6, NFR-7, NFR-19.
 - **Built:**
   - **Part A Clean-up:**
     - Zero cross-page CSS imports: created standalone CSS modules `TalentProfile.module.css`, `TalentResume.module.css`, `TalentMatches.module.css`; updated `JobBoard.module.css` with DESIGN.md tokens. Removed `FounderProfile.module.css` and `MatchFeed.module.css` cross-page imports from all talent pages.
-    - `talent/resume`: removed marketing copy "Zero OCR Truncation • Instant Hash Seal" and any unverified security/hashing/accuracy claims. Preserved the honesty standard and "Written by a language model simulation" notice.
+    - `talent/resume`: removed marketing copy "Zero OCR Truncation ΓÇó Instant Hash Seal" and any unverified security/hashing/accuracy claims. Preserved the honesty standard and "Written by a language model simulation" notice.
     - `talent/dashboard`: unwrapped swallowed profile load errors (`profileError`), rendering a readable error alert banner (`429`, `502`, `503`) without blocking other dashboard sections.
-    - `founder/dashboard`: eliminated the double dot gap ` · · ` in the greeting line when a startup has no sector, stage, or location by filtering non-empty segments before joining.
+    - `founder/dashboard`: eliminated the double dot gap ` ┬╖ ┬╖ ` in the greeting line when a startup has no sector, stage, or location by filtering non-empty segments before joining.
     - Integrated the shared `DossierStrip` component (`label="Talent Workspace"`) on all four talent screens (`talent/profile`, `talent/resume`, `talent/jobs`, `talent/matches`) displaying real data and candidate initials only.
   - **Part B Screen Restyling:**
     - `talent/profile`: Restyled to Stitch `talent_profile_hamza_iqbal` reference using `TalentProfile.module.css`. 2-column asymmetric layout, high-contrast form card with section groupings, dynamic experience & education cards, status checklist, and real data context strip. All test contracts and IDs preserved (`#github-url`, `#headline`, `#linkedin-url`, `#portfolio-url`, `#location`, `#summary`, `#talent-consent`, `[data-testid^="exp-row-"]`, `[data-testid^="edu-row-"]`, etc.).

@@ -95,7 +95,8 @@ def configure_rate_limiter_storage() -> None:
         error_type = "unavailable"
 
     if available:
-        logger.info("Rate limiter storage in use storage_scheme=%s", scheme)
+        active_scheme = urlsplit(limiter._storage_uri or '').scheme.casefold() or scheme
+        logger.info("Rate limiter storage in use storage_scheme=%s", active_scheme)
         return
 
     if not limiter._in_memory_fallback_enabled or limiter._fallback_limiter is None:
