@@ -152,17 +152,17 @@ test.describe('Founder readiness score page', () => {
     await page.goto('/founder/readiness');
 
     // Confirm all 7 dimension titles appear as defined in backend keys / main.tex
-    await expect(page.getByText('Problem clarity')).toBeVisible();
-    await expect(page.getByText('Market definition')).toBeVisible();
-    await expect(page.getByText('Differentiation')).toBeVisible();
-    await expect(page.getByText('Business model')).toBeVisible();
-    await expect(page.getByText('Traction')).toBeVisible();
-    await expect(page.getByText('Team')).toBeVisible();
-    await expect(page.getByText('Scalability')).toBeVisible();
+    await expect(page.getByText('Problem clarity').first()).toBeVisible();
+    await expect(page.getByText('Market definition').first()).toBeVisible();
+    await expect(page.getByText('Differentiation').first()).toBeVisible();
+    await expect(page.getByText('Business model').first()).toBeVisible();
+    await expect(page.getByText('Traction').first()).toBeVisible();
+    await expect(page.getByText('Team').first()).toBeVisible();
+    await expect(page.getByText('Scalability').first()).toBeVisible();
 
     // Confirm next actions are rendered
     await expect(page.getByText('Suggested next action').first()).toBeVisible();
-    await expect(page.getByText('Interview 5 more direct-to-consumer merchants')).toBeVisible();
+    await expect(page.getByText('Interview 5 more direct-to-consumer merchants').first()).toBeVisible();
 
     // Confirm no "Gap:" chips are shown anywhere
     const gapElements = page.locator('text=/Gap:/i');

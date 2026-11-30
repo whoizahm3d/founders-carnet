@@ -12,7 +12,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Spinner } from '@/components/ui';
+import { Button, Spinner, DossierStrip } from '@/components/ui';
 import { AlertCircleIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -184,8 +184,22 @@ export default function ReadinessScorePage() {
     ? (dimensions.reduce((acc, d) => acc + d.score, 0) / dimensions.length).toFixed(1)
     : null;
 
+  const sortedByScore = [...dimensions].sort((a, b) => b.score - a.score);
+  const leadDim = sortedByScore.length > 0 ? sortedByScore[0] : null;
+  const hurdleDim = sortedByScore.length > 1 ? sortedByScore[sortedByScore.length - 1] : null;
+
+  const numScore = averageScore ? parseFloat(averageScore) : 0;
+  const tierLabel = numScore >= 4.5 ? 'Institutional' : numScore >= 3.5 ? 'Scale' : numScore >= 2.8 ? 'Traction ready' : numScore >= 2.0 ? 'Emerging' : 'Foundational';
+  const gaugePercent = Math.min(100, Math.max(0, (numScore / 5) * 100));
+
   return (
     <div className={styles.container}>
+      {/* 1. Dossier Context Strip */}
+      <DossierStrip
+        label={startup.location ? `Founder Workspace · ${startup.location} Hub` : 'Founder Workspace'}
+        context={`${startup.name.toUpperCase()}${startup.stage ? ` · SERIES ${startup.stage.toUpperCase()}` : ''}`}
+      />
+
       <PageHeader
         title="Readiness score"
         subtitle="A rubric-based guide to where your startup stands. It is not a funding probability."
@@ -204,14 +218,14 @@ export default function ReadinessScorePage() {
       {successMessage && (
         <div
           role="status"
-          className="px-4 py-3 rounded-control bg-emerald-50 border border-emerald-200 text-sm text-emerald-800 font-medium"
+          className="px-4 py-3 rounded-control bg-status-success-wash border border-status-success/20 text-sm text-status-success font-medium"
         >
           {successMessage}
         </div>
       )}
 
       {dimensions.length === 0 ? (
-        <div className="p-8 rounded-card border border-hairline bg-card text-center max-w-xl mx-auto my-8 space-y-4">
+        <div className="p-8 rounded-card border border-row-line bg-card text-center max-w-xl mx-auto my-8 space-y-4 shadow-sm">
           <p className="text-base text-text-primary font-medium">
             No readiness score evaluated yet.
           </p>
@@ -227,66 +241,162 @@ export default function ReadinessScorePage() {
           </Button>
         </div>
       ) : (
-        <div className={styles.mainLayout}>
-          {/* Left: 7 Dimensions 2-column grid */}
-          <div className={styles.dimensionsGrid}>
-            {dimensions.map((dim) => (
-              <div key={dim.dimension} className={styles.dimensionCard}>
-                <div className={styles.headerRow}>
-                  <span className={styles.dimensionTitle}>{formatDimensionTitle(dim.dimension)}</span>
-                  <span className={styles.scoreFraction}>{dim.score} / 5</span>
+        <>
+          {/* 2. Hero Ink Monolith Card */}
+          <div className={styles.monolithCard}>
+            <div className={styles.monolithGlow} />
+
+            <div className={styles.monolithHeader}>
+              <div className={styles.rubricMeta}>
+                <span>READINESS RUBRIC · UPDATED TODAY</span>
+                <span>{'//'}</span>
+                <span>INSTITUTIONAL BENCHMARK</span>
+              </div>
+              <span className={styles.rubricDimensionCount}>Average across 7 dimensions</span>
+            </div>
+
+            <div className={styles.scoreRow}>
+              <div className={styles.scoreLeft}>
+                <div className={styles.scoreNumeralWrap}>
+                  <span className={styles.bigScore}>
+                    {averageScore} <span className={styles.scoreDenominator}>/ 5</span>
+                  </span>
+                  <span className={styles.tierPill}>{tierLabel}</span>
                 </div>
+                <p className={styles.honestyNotice}>
+                  <span>✓</span> A rubric guide, not a funding probability.
+                </p>
+              </div>
 
-                <div className={styles.track}>
-                  <div
-                    className={styles.bar}
-                    style={{ width: `${(dim.score / 5) * 100}%` }}
-                  />
-                </div>
-
-                <p className={styles.narrative}>{dim.reasoning}</p>
-
-                {dim.next_action && (
-                  <div className="mt-auto pt-2 border-t border-hairline/60">
-                    <span className="block text-xs font-semibold text-text-primary mb-0.5">
-                      Suggested next action
-                    </span>
-                    <span className="text-xs text-text-secondary leading-relaxed">
-                      {dim.next_action}
+              {/* Quick summary pills */}
+              <div className={styles.summaryPillsGrid}>
+                {leadDim && (
+                  <div className={styles.summaryPillCard}>
+                    <span className={styles.summaryPillLabel}>LEAD STRENGTH</span>
+                    <span className={styles.summaryPillValue}>
+                      {formatDimensionTitle(leadDim.dimension)} ({leadDim.score}/5)
                     </span>
                   </div>
                 )}
+                {hurdleDim && (
+                  <div className={styles.summaryPillCard}>
+                    <span className={styles.summaryPillLabel}>CHIEF HURDLE</span>
+                    <span className={`${styles.summaryPillValue} ${styles.summaryPillHurdle}`}>
+                      {formatDimensionTitle(hurdleDim.dimension)} ({hurdleDim.score}/5)
+                    </span>
+                  </div>
+                )}
+                <div className={styles.summaryPillCard}>
+                  <span className={styles.summaryPillLabel}>RUBRIC DIAGNOSTIC</span>
+                  <span className={styles.summaryPillValue}>7 Vectors Calibrated</span>
+                </div>
               </div>
-            ))}
-          </div>
-
-          {/* Right sidebar summary card & recalculate */}
-          <div className={styles.sidebarCol}>
-            <div className={styles.summaryCard}>
-              <div className={styles.summaryTitle}>Summary</div>
-              {averageScore && (
-                <div className={styles.bigScore}>{averageScore} / 5</div>
-              )}
-              <p className={styles.summaryText}>
-                Average across the seven dimensions. A rubric guide for structured feedback, not an automated funding prediction.
-              </p>
-              <Link href="/founder/pitch">
-                <Button variant="primary" block>
-                  Practice your pitch
-                </Button>
-              </Link>
             </div>
 
-            <Button
-              variant="secondary"
-              block
-              onClick={handleRunAssessment}
-              disabled={isAssessing}
-            >
-              {isAssessing ? 'Recalculating...' : 'Recalculate score'}
-            </Button>
+            {/* 1 to 5 Visual Ruler Gauge Bar */}
+            <div className={styles.gaugeContainer}>
+              <div className={styles.gaugeTrack}>
+                <div className={styles.gaugeBar} style={{ width: `${gaugePercent}%` }} />
+              </div>
+              <div className={styles.rulerTicks}>
+                <div className={styles.rulerTick}>
+                  <span className={styles.tickNumber}>1.0</span>
+                  <span className={styles.tickLabel}>Foundational</span>
+                </div>
+                <div className={styles.rulerTick}>
+                  <span className={styles.tickNumber}>2.0</span>
+                  <span className={styles.tickLabel}>Emerging</span>
+                </div>
+                <div className={styles.rulerTick}>
+                  <span className={styles.tickNumber}>3.0</span>
+                  <span className={styles.tickLabel}>Traction ready</span>
+                </div>
+                <div className={styles.rulerTick}>
+                  <span className={styles.tickNumber}>4.0</span>
+                  <span className={styles.tickLabel}>Scale</span>
+                </div>
+                <div className={styles.rulerTick}>
+                  <span className={styles.tickNumber}>5.0</span>
+                  <span className={styles.tickLabel}>Institutional</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Monolith Footer Actions */}
+            <div className={styles.monolithFooter}>
+              <p className={styles.footerMeta}>
+                Evaluated across 7 venture dimensions · Updated from your startup profile
+              </p>
+              <div className={styles.footerActions}>
+                <Button
+                  variant="secondary"
+                  onDark
+                  onClick={handleRunAssessment}
+                  disabled={isAssessing}
+                >
+                  {isAssessing ? 'Recalculating...' : 'Recalculate score'}
+                </Button>
+                <Link href="/founder/pitch">
+                  <Button variant="primary" onDark>
+                    Practice your pitch
+                  </Button>
+                </Link>
+              </div>
+            </div>
           </div>
-        </div>
+
+          {/* 3. Main White Card: Seven Dimensions Ledger List */}
+          <div className={styles.dimensionsCard}>
+            <div className={styles.dimensionsCardHeader}>
+              <span className={styles.frameworkLabel}>DIAGNOSTIC FRAMEWORK // SEVEN VECTORS</span>
+              <h2 className={styles.dimensionsCardTitle}>
+                Venture evaluation <span className="font-serif italic font-normal text-accent">dimensions</span>
+              </h2>
+              <p className={styles.dimensionsCardSubtitle}>
+                Detailed diagnostic across seven key institutional underwriting vectors. Rubric criteria guide your preparation.
+              </p>
+            </div>
+
+            <div className={styles.dimensionsList}>
+              {dimensions.map((dim, idx) => {
+                const indexNum = String(idx + 1).padStart(2, '0');
+                const dimPercent = (dim.score / 5) * 100;
+                return (
+                  <div key={dim.dimension} className={styles.dimensionRow}>
+                    <div className={styles.dimensionMain}>
+                      <span className={styles.dimensionIndex}>{indexNum}</span>
+                      <div className={styles.dimensionInfo}>
+                        <h3 className={styles.dimensionTitle}>{formatDimensionTitle(dim.dimension)}</h3>
+                        <p className={styles.dimensionReasoning}>{dim.reasoning}</p>
+
+                        {dim.next_action && (
+                          <div className={styles.nextActionBlock}>
+                            <span className={styles.nextActionLabel}>
+                              Suggested next action
+                            </span>
+                            <span className={styles.nextActionText}>
+                              {dim.next_action}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className={styles.dimensionScoreArea}>
+                      <span className={styles.dimensionFraction}>{dim.score} / 5</span>
+                      <div className={styles.dimensionTrack}>
+                        <div
+                          className={styles.dimensionBar}
+                          style={{ width: `${dimPercent}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </>
       )}
     </div>
   );

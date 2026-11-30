@@ -15,12 +15,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Spinner } from '@/components/ui';
+import { Button, Spinner, DossierStrip } from '@/components/ui';
 import { AlertCircleIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type { MatchRead } from '@/types/founder';
-import styles from '../../founder/matches/MatchFeed.module.css';
+import styles from './InvestorFounders.module.css';
 
 function formatApiError(err: unknown, fallback: string): string {
   if (err instanceof ApiError) {
@@ -173,6 +173,7 @@ export default function InvestorFoundersPage() {
 
   return (
     <div className={styles.container}>
+      <DossierStrip label="Investor Workspace" />
       <PageHeader
         title="Founders"
         subtitle="Discover verified Pakistani startup founders meeting your investment thesis."

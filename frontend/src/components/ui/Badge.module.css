@@ -19,22 +19,22 @@
 }
 
 .accent {
-  background-color: var(--color-accent-light);
-  color: var(--color-accent-dark);
+  background-color: var(--color-accent-wash);
+  color: var(--color-accent-deep);
 }
 
 .success {
-  background-color: var(--color-success-bg);
+  background-color: var(--color-success-wash);
   color: var(--color-success);
 }
 
 .warning {
-  background-color: var(--color-warning-bg);
+  background-color: var(--color-warning-wash);
   color: var(--color-warning);
 }
 
 .error {
-  background-color: var(--color-error-bg);
+  background-color: var(--color-error-wash);
   color: var(--color-error);
 }
 

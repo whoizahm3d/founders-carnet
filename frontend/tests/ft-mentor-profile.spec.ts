@@ -49,6 +49,17 @@ async function stubUsersMe(page: import('playwright/test').Page) {
       }),
     })
   );
+  await page.route('**/api/v1/verification/me', (route) => {
+    if (route.request().method() === 'GET') {
+      route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'Not found' }),
+      });
+      return;
+    }
+    route.fallback();
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -170,7 +181,7 @@ test.describe('Mentor profile page', () => {
       }
     });
 
-    await page.locator('button[type="submit"]').click();
+    await page.getByRole('button', { name: 'Save profile' }).click();
 
     // Success message
     await expect(page.locator('[role="status"]').filter({ hasText: /saved/i }).first()).toBeVisible();
@@ -223,7 +234,7 @@ test.describe('Mentor profile page', () => {
     const consentBox = page.locator('#mentor-profile-consent');
     await consentBox.click();
 
-    await page.locator('button[type="submit"]').click();
+    await page.getByRole('button', { name: 'Save profile' }).click();
 
     const alert = page.locator('[role="alert"]').filter({ hasText: /\S/ }).first();
     await expect(alert).toBeVisible();
@@ -256,7 +267,7 @@ test.describe('Mentor profile page', () => {
     const consentBox = page.locator('#mentor-profile-consent');
     await consentBox.click();
 
-    await page.locator('button[type="submit"]').click();
+    await page.getByRole('button', { name: 'Save profile' }).click();
 
     const alert = page.locator('[role="alert"]').filter({ hasText: /\S/ }).first();
     await expect(alert).toBeVisible();

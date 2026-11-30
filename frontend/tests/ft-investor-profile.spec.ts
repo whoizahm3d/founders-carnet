@@ -49,6 +49,17 @@ async function stubUsersMe(page: import('playwright/test').Page) {
       }),
     })
   );
+  await page.route('**/api/v1/verification/me', (route) => {
+    if (route.request().method() === 'GET') {
+      route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'Not found' }),
+      });
+      return;
+    }
+    route.fallback();
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -178,7 +189,7 @@ test.describe('Investor profile page', () => {
       }
     });
 
-    await page.locator('button[type="submit"]').click();
+    await page.getByRole('button', { name: 'Save profile' }).click();
 
     // Success message
     await expect(page.locator('[role="status"]').filter({ hasText: /saved/i }).first()).toBeVisible();
@@ -223,7 +234,7 @@ test.describe('Investor profile page', () => {
     await page.locator('[role="checkbox"]').filter({ hasText: 'Idea' }).click();
     await page.locator('#investor-profile-consent').click();
 
-    await page.locator('button[type="submit"]').click();
+    await page.getByRole('button', { name: 'Save profile' }).click();
 
     // Client-side error visible
     const alert = page.locator('[role="alert"]').filter({ hasText: /\S/ }).first();
@@ -268,7 +279,7 @@ test.describe('Investor profile page', () => {
     await page.locator('[role="checkbox"]').filter({ hasText: 'Idea' }).click();
     await page.locator('#investor-profile-consent').click();
 
-    await page.locator('button[type="submit"]').click();
+    await page.getByRole('button', { name: 'Save profile' }).click();
 
     const alert = page.locator('[role="alert"]').filter({ hasText: /\S/ }).first();
     await expect(alert).toBeVisible();
@@ -300,7 +311,7 @@ test.describe('Investor profile page', () => {
     await page.locator('[role="checkbox"]').filter({ hasText: 'Idea' }).click();
     await page.locator('#investor-profile-consent').click();
 
-    await page.locator('button[type="submit"]').click();
+    await page.getByRole('button', { name: 'Save profile' }).click();
 
     const alert = page.locator('[role="alert"]').filter({ hasText: /\S/ }).first();
     await expect(alert).toBeVisible();

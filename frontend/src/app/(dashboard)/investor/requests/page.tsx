@@ -11,12 +11,12 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Spinner } from '@/components/ui';
+import { Spinner, DossierStrip } from '@/components/ui';
 import { MatchRequestFeed } from '@/components/ui/MatchRequestFeed';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type { MatchRead } from '@/types/founder';
-import styles from '../../founder/matches/MatchFeed.module.css';
+import styles from './InvestorRequests.module.css';
 
 function formatApiError(err: unknown, fallback: string): string {
   if (err instanceof ApiError) {
@@ -127,6 +127,7 @@ export default function InvestorRequestsPage() {
 
   return (
     <div className={styles.container}>
+      <DossierStrip label="Investor Workspace" />
       <PageHeader
         title="Requests"
         subtitle="Track active connection requests, intros, and mutual contact reveals."
