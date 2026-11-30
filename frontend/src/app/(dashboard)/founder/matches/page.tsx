@@ -14,7 +14,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Spinner } from '@/components/ui';
+import { Button, Spinner, DossierStrip } from '@/components/ui';
 import { AlertCircleIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -202,7 +202,7 @@ export default function FounderMatchesPage() {
           title="Matches"
           subtitle="Ranked by sector, stage, and expertise fit. Percentages show profile similarity, not the likelihood of a successful match."
         />
-        <div className="p-8 rounded-card border border-hairline bg-card text-center max-w-xl mx-auto my-8 space-y-4">
+        <div className="p-8 rounded-card border border-row-line bg-card text-center max-w-xl mx-auto my-8 space-y-4 shadow-sm">
           <p className="text-base text-text-secondary">
             Add your startup profile first.
           </p>
@@ -230,6 +230,14 @@ export default function FounderMatchesPage() {
 
   return (
     <div className={styles.container}>
+      {/* 1. Dossier Context Strip */}
+      <DossierStrip
+        label={startup.location ? `Founder Workspace · ${startup.location} Hub` : 'Founder Workspace'}
+        context={`${startup.name.toUpperCase()} · MUTUAL INTRODUCTIONS`}
+        noticeLabel="Mutual Acceptance"
+        noticeText="Contact details stay hidden until both sides accept"
+      />
+
       <PageHeader
         title="Matches"
         subtitle="Ranked by sector, stage, and expertise fit. Percentages show profile similarity, not the likelihood of a successful match. Contact details stay hidden until both sides accept."
@@ -248,7 +256,7 @@ export default function FounderMatchesPage() {
       {successMessage && (
         <div
           role="status"
-          className="px-4 py-3 rounded-control bg-emerald-50 border border-emerald-200 text-sm text-emerald-800 font-medium"
+          className="px-4 py-3 rounded-control bg-status-success-wash border border-status-success/20 text-sm text-status-success font-medium"
         >
           {successMessage}
         </div>
@@ -256,27 +264,29 @@ export default function FounderMatchesPage() {
 
       {/* Filter Row */}
       <div className={styles.filtersRow}>
-        <button
-          type="button"
-          className={`${styles.filterPill} ${filterType === 'All' ? styles.filterPillActive : ''}`}
-          onClick={() => setFilterType('All')}
-        >
-          All
-        </button>
-        <button
-          type="button"
-          className={`${styles.filterPill} ${filterType === 'Mentors' ? styles.filterPillActive : ''}`}
-          onClick={() => setFilterType('Mentors')}
-        >
-          Mentors
-        </button>
-        <button
-          type="button"
-          className={`${styles.filterPill} ${filterType === 'Investors' ? styles.filterPillActive : ''}`}
-          onClick={() => setFilterType('Investors')}
-        >
-          Investors
-        </button>
+        <div className={styles.filterPillsGroup}>
+          <button
+            type="button"
+            className={`${styles.filterPill} ${filterType === 'All' ? styles.filterPillActive : ''}`}
+            onClick={() => setFilterType('All')}
+          >
+            All
+          </button>
+          <button
+            type="button"
+            className={`${styles.filterPill} ${filterType === 'Mentors' ? styles.filterPillActive : ''}`}
+            onClick={() => setFilterType('Mentors')}
+          >
+            Mentors
+          </button>
+          <button
+            type="button"
+            className={`${styles.filterPill} ${filterType === 'Investors' ? styles.filterPillActive : ''}`}
+            onClick={() => setFilterType('Investors')}
+          >
+            Investors
+          </button>
+        </div>
 
         {availableSectors.length > 0 && (
           <select

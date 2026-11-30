@@ -84,6 +84,9 @@ function formatApiError(err: unknown, fallback: string): string {
     if (err.status === 502) {
       return 'Service unavailable. Please try again later.';
     }
+    if (err.status === 503) {
+      return 'Service temporarily offline. Please try again later.';
+    }
     return err.detail || fallback;
   }
   return err instanceof Error ? err.message : fallback;
@@ -102,7 +105,7 @@ export default function TalentDashboardPage() {
   const [recommendedJobs, setRecommendedJobs] = useState<JobListingRead[] | null>(null);
 
   // Section error states
-  const [, setProfileError] = useState('');
+  const [profileError, setProfileError] = useState('');
   const [matchesError, setMatchesError] = useState('');
   const [appsError, setAppsError] = useState('');
   const [savedError, setSavedError] = useState('');
@@ -427,6 +430,16 @@ export default function TalentDashboardPage() {
         >
           <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <span>{generalError}</span>
+        </div>
+      )}
+
+      {profileError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
+        >
+          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span>{profileError}</span>
         </div>
       )}
 

@@ -502,12 +502,17 @@ export default function FounderDashboardPage() {
   };
 
   const pendingActionsCount = nextActions.filter((a) => !a.completed).length;
-  const founderDisplayName = user?.fullName || 'Bilal Ahmed';
-  const firstName = founderDisplayName.split(' ')[0] || 'Bilal';
-  const companyName = startup?.name || 'Munshi Books';
+  const firstName = user?.fullName ? user.fullName.split(' ')[0] : 'Founder';
+  const companyName = startup?.name || 'Your startup';
   const sectorAndStage = startup
-    ? `${startup.sector ? startup.sector.charAt(0).toUpperCase() + startup.sector.slice(1) : 'Fintech'} (${startup.stage || 'MVP'}), ${startup.location || 'Karachi'}`
-    : 'Seed fintech, Karachi';
+    ? [
+        startup.sector ? startup.sector.charAt(0).toUpperCase() + startup.sector.slice(1) : '',
+        startup.stage ? `(${startup.stage.toUpperCase()})` : '',
+        startup.location || '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
 
   // Onboarding static definitions
   const onboardingSteps = [
@@ -608,8 +613,8 @@ export default function FounderDashboardPage() {
           <p className="font-sans text-base sm:text-lg text-white/90 leading-relaxed">
             <strong className="font-semibold text-white">
               {companyName}
-            </strong>{' '}
-            · {sectorAndStage} · Track your readiness, next actions, and investor matches.
+            </strong>
+            {sectorAndStage ? ` · ${sectorAndStage}` : ''} · Track your readiness, next actions, and investor matches.
           </p>
         </div>
       </section>
@@ -1010,30 +1015,30 @@ export default function FounderDashboardPage() {
                     : 'Investor';
                   const candidateName =
                     (match as { candidate_name?: string }).candidate_name ||
-                    (index === 0
-                      ? 'Ayesha Qureshi'
-                      : index === 1
-                        ? 'Asad Khan'
-                        : 'Sana Rauf');
+                    `${candidateRole} candidate`;
                   const initials =
                     (match as { initials?: string }).initials ||
-                    (candidateName !== 'Candidate'
+                    (candidateName !== `${candidateRole} candidate`
                       ? candidateName
                           .split(' ')
                           .map((n) => n[0])
                           .join('')
                           .slice(0, 2)
                           .toUpperCase()
-                      : candidateRole.slice(0, 2).toUpperCase());
+                      : candidateRole.slice(0, 2).toUpperCase() || 'FC');
+                  const locationPart = match.location ? `, ${match.location}` : '';
+                  const sectorPart = match.sector ? ` · ${match.sector}` : '';
                   const titleAndFirm =
                     (match as { titleAndFirm?: string }).titleAndFirm ||
-                    `${candidateRole} · ${match.sector || 'Fintech'}, ${match.location || 'Karachi'}`;
+                    `${candidateRole}${sectorPart}${locationPart}`;
                   const tags =
                     (match as { tags?: string[] }).tags ||
-                    [match.sector, candidateRole, 'Seed stage'].filter(Boolean);
+                    [match.sector, candidateRole].filter(Boolean);
                   const whyMatch =
                     (match as { whyMatch?: string }).whyMatch ||
-                    `High thesis alignment for ${match.sector || 'fintech'} innovation, domestic market enablement, and business model fit.`;
+                    (match.sector
+                      ? `High thesis alignment for ${match.sector} innovation, domestic market enablement, and business model fit.`
+                      : 'High thesis alignment for domestic market enablement and business model fit.');
                   const contactPolicy =
                     (match as { contactPolicy?: string }).contactPolicy ||
                     'Contact revealed upon mutual accept';

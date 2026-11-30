@@ -48,7 +48,7 @@
 .textarea:focus,
 .select:focus {
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-light);
+  box-shadow: 0 0 0 3px var(--color-accent-wash);
 }
 
 .textarea {
@@ -76,7 +76,7 @@
 }
 
 .error:focus {
-  box-shadow: 0 0 0 3px var(--color-error-bg);
+  box-shadow: 0 0 0 3px var(--color-error-wash);
 }
 
 .errorText {

@@ -30,27 +30,27 @@ test.describe('FT-01: Founder Authentication and Role Guard (FR-23)', () => {
 
     // 3. Confirm redirection to founder dashboard
     await expect(page).toHaveURL('/founder/dashboard');
-    await expect(page.locator('text=Munshi Books').first()).toBeVisible();
+    await expect(page.locator('h1').first()).toBeVisible();
 
     // 4. Attempt to navigate directly to talent dashboard URL
     await page.goto('/talent/dashboard');
     // Role guard in DashboardLayout must intercept and redirect back to founder dashboard
     await expect(page).toHaveURL('/founder/dashboard');
-    await expect(page.locator('text=Munshi Books').first()).toBeVisible();
+    await expect(page.locator('h1').first()).toBeVisible();
 
     // 5. Attempt to navigate directly to investor dashboard URL
     await page.goto('/investor/dashboard');
     await expect(page).toHaveURL('/founder/dashboard');
-    await expect(page.locator('text=Munshi Books').first()).toBeVisible();
+    await expect(page.locator('h1').first()).toBeVisible();
 
     // 6. Attempt to navigate directly to mentor dashboard URL
     await page.goto('/mentor/dashboard');
     await expect(page).toHaveURL('/founder/dashboard');
-    await expect(page.locator('text=Munshi Books').first()).toBeVisible();
+    await expect(page.locator('h1').first()).toBeVisible();
 
     // 7. Attempt to navigate directly to admin dashboard URL
     await page.goto('/admin/dashboard');
     await expect(page).toHaveURL('/founder/dashboard');
-    await expect(page.locator('text=Munshi Books').first()).toBeVisible();
+    await expect(page.locator('h1').first()).toBeVisible();
   });
 });

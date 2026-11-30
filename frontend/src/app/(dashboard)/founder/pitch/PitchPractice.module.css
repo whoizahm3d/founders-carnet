@@ -1,13 +1,97 @@
-/* PitchPractice.module.css — Matching wireframe 05_Pitch_Practice.png */
+/* PitchPractice.module.css — Matching Stitch pitch_practice reference */
 
 .container {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
   width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-bottom: var(--space-10);
 }
 
+/* Dossier context strip */
+.dossierStrip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+@media (min-width: 768px) {
+  .dossierStrip {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.dossierContext {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.corridorPill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 4px var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: var(--color-white);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: var(--font-weight-medium);
+}
+
+.pulseDot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-carnet-yellow);
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulseDot {
+    animation: none;
+  }
+}
+
+.blindProtocolNotice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-lg);
+  background-color: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--color-row-line);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-snug);
+}
+
+/* Parameters & Selector Bar */
 .selectorBar {
+  background-color: var(--color-card);
+  border: 1px solid var(--color-row-line);
+  border-radius: var(--radius-card);
+  padding: var(--space-4) var(--space-6);
+  box-shadow: var(--shadow-card);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -29,16 +113,45 @@
 }
 
 .selectLabel {
+  font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-semibold);
+}
+
+.selectControl {
+  min-height: 40px;
+  padding: 6px var(--space-4);
+  border: 1px solid var(--color-row-line);
+  border-radius: var(--radius-control);
+  font-family: var(--font-hanken);
+  font-size: var(--font-size-xs);
+  background-color: var(--color-fill);
+  color: var(--color-ink);
+  transition: border-color var(--transition-fast);
+}
+
+.selectControl:hover {
+  border-color: var(--color-input-border);
+}
+
+.selectControl:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-wash);
 }
 
 .disclaimerText {
   font-size: var(--font-size-xs);
-  color: var(--color-text-secondary);
+  color: var(--color-text-muted);
+  font-family: var(--font-hanken);
+  line-height: var(--line-height-snug);
+  max-width: 420px;
 }
 
-/* Two-column layout: chat on left (wide), rubric + timer on right */
+/* Two-column layout */
 .mainLayout {
   display: grid;
   grid-template-columns: 1fr;
@@ -53,14 +166,15 @@
   }
 }
 
-/* Chat container */
+/* Chat Container */
 .chatCard {
   background-color: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-row-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
-  min-height: 520px;
+  min-height: 560px;
   overflow: hidden;
 }
 
@@ -69,18 +183,28 @@
   justify-content: space-between;
   align-items: center;
   padding: var(--space-4) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-row-line);
+  background-color: var(--color-card);
 }
 
 .chatTitle {
+  font-family: var(--font-hanken);
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
 }
 
 .mobileTimerText {
+  font-family: var(--font-mono);
   font-size: var(--font-size-xs);
-  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-accent-deep);
+  background-color: var(--color-accent-wash);
+  padding: 3px var(--space-3);
+  border-radius: var(--radius-pill);
+  font-weight: var(--font-weight-medium);
 }
 
 .chatMessages {
@@ -91,13 +215,14 @@
   gap: var(--space-4);
   overflow-y: auto;
   max-height: 480px;
+  background-color: var(--color-card);
 }
 
 .messageWrapperAi {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  max-width: 80%;
+  max-width: 85%;
 }
 
 .messageWrapperUser {
@@ -105,64 +230,71 @@
   flex-direction: column;
   align-items: flex-end;
   align-self: flex-end;
-  max-width: 80%;
+  max-width: 85%;
 }
 
 .senderLabel {
+  font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--color-text-secondary);
-  margin-block-end: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-1);
+  font-weight: var(--font-weight-medium);
 }
 
 .bubbleAi {
-  background-color: #F3F4F6;
-  color: var(--color-text-primary);
+  background-color: var(--color-fill);
+  color: var(--color-ink);
   padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 2px;
+  border-radius: var(--radius-card) var(--radius-card) var(--radius-card) 4px;
+  border: 1px solid var(--color-row-line);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-relaxed);
+  box-shadow: 0 1px 2px rgba(10, 10, 10, 0.02);
 }
 
 .bubbleUser {
-  background-color: var(--color-accent);
-  color: #ffffff;
+  background-color: var(--color-ink);
+  color: var(--color-white);
   padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius-lg) var(--radius-lg) 2px var(--radius-lg);
+  border-radius: var(--radius-card) var(--radius-card) 4px var(--radius-card);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-relaxed);
+  box-shadow: var(--shadow-card);
 }
 
 .inputBar {
   display: flex;
   gap: var(--space-3);
   padding: var(--space-4) var(--space-6);
-  border-top: 1px solid var(--color-border);
-  background-color: #ffffff;
+  border-top: 1px solid var(--color-row-line);
+  background-color: var(--color-card);
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .chatInput {
   flex: 1;
-  min-width: 180px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  min-width: 200px;
+  min-height: 44px;
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-control);
   padding: 10px var(--space-4);
-  font-size: 16px;
+  font-size: var(--font-size-sm);
   outline: none;
-  font-family: var(--font-family);
-}
-
-@media (min-width: 640px) {
-  .chatInput {
-    font-size: var(--font-size-sm);
-  }
+  font-family: var(--font-hanken);
+  background-color: var(--color-fill);
+  color: var(--color-ink);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .chatInput:focus {
   border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-wash);
 }
 
-/* Right column: Rubric & Session timer */
+/* Right Column: Rubric & Session Status */
 .rightCol {
   display: flex;
   flex-direction: column;
@@ -171,64 +303,66 @@
 
 .rubricCard {
   background-color: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-row-line);
+  border-radius: var(--radius-card);
   padding: var(--space-6);
+  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
 
 .rubricTitle {
+  font-family: var(--font-hanken);
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
 }
 
 .rubricItem {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 4px;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-row-line);
+}
+
+.rubricItem:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
 }
 
 .rubricRow {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   font-size: var(--font-size-xs);
-  color: var(--color-text-primary);
-}
-
-.rubricTrack {
-  width: 100%;
-  height: 6px;
-  background-color: #E5E7EB;
-  border-radius: var(--radius-full);
-  overflow: hidden;
-}
-
-.rubricBar {
-  height: 100%;
-  background-color: var(--color-accent);
-  border-radius: var(--radius-full);
+  color: var(--color-ink);
 }
 
 .timerCard {
   background-color: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-row-line);
+  border-radius: var(--radius-card);
   padding: var(--space-6);
+  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
 .timerTitle {
+  font-family: var(--font-hanken);
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
 }
 
 .timerValue {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-accent);
 }
