@@ -164,7 +164,7 @@ test.describe('Founder matches page', () => {
 
     // Confirm honesty captions are present
     await expect(page.locator('text=Percentages show profile similarity')).toBeVisible();
-    await expect(page.locator('text=Contact details stay hidden until both sides accept')).toBeVisible();
+    await expect(page.getByText('Contact details stay hidden until both sides accept', { exact: true })).toBeVisible();
 
     // Candidate 1: Recommended Investor (contact locked)
     const card1 = page.locator('[data-testid="match-card-101"]');

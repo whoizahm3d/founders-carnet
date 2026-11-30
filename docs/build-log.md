@@ -3,6 +3,58 @@
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
 ## 2026-11-29: Demo seed, matching cache, and local limiter fallback (Codex)
+## 2026-11-29: Design batch 1 - Restyle five founder screens to match Stitch references
+
+- **Feature and IDs:** Founder screens presentation restyle (founder/profile, founder/readiness, founder/matches, founder/pitch, founder/feedback), FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-15, FR-17, FR-24, NFR-4, NFR-6.
+- **Built:**
+  - `frontend/src/app/globals.css`: Added missing CSS variable tokens mirroring DESIGN.md (:root variables for `--color-carnet-yellow`, `--radius-control`, `--radius-card`, `--radius-pill`, `--font-size-*`, `--line-height-*`, `--space-*`, `--shadow-*`, `--transition-*`).
+  - `frontend/src/app/(dashboard)/founder/profile/FounderProfile.module.css` & `page.tsx`: Restyled to match Stitch `founder_profile_bilal_ahmed` reference. Added dossier context strip (corridor pill, mutual acceptance privacy caption), hero identity card (founder avatar/initials, verified principal meta, founder name, executive subtitle, corridor anchor, tags ribbon), structured 2-column layout, and enterprise fact sheet card on the sidebar. All test locators, form field IDs (`#startup-name`, `#one-line`, etc.), and verification status badges preserved.
+  - `frontend/src/app/(dashboard)/founder/readiness/ReadinessScore.module.css` & `page.tsx`: Restyled to match Stitch `readiness_score_founder_workspace` reference. Implemented hero ink monolith card with oversized score numeral (`bigScore`), dynamic tier badge (`Traction ready`, `Scale`, `Institutional`), honesty standard caption ("A rubric guide, not a funding probability"), quick summary pills (lead strength, chief hurdle, rubric diagnostic), 1 to 5 visual ruler gauge bar, and recalibration button controls. Main white card rendered as structured 7-vector ledger list with index numbers (`01`-`07`), score fractions, progress tracks, and suggested next actions (with zero "Gap:" chips per test contract).
+  - `frontend/src/app/(dashboard)/founder/matches/MatchFeed.module.css` & `page.tsx`: Restyled to match Stitch `matches_founder_workspace` reference. Added dossier context strip, refined filter bar with role pills (`All`, `Mentors`, `Investors`) and sector dropdown with 44px min-height targets and 2px accent focus rings. Redesigned match cards with avatar initials circle, profile similarity percentage pill, factor tags, and mutual privacy status transitions (Connected, Declined, Candidate requested connection with Accept/Decline, Contact revealed on mutual accept).
+  - `frontend/src/app/(dashboard)/founder/pitch/PitchPractice.module.css` & `page.tsx`: Restyled to match Stitch `pitch_practice` reference. Added dossier context strip, floating parameter selector bar for investor persona and startup, two-column chat layout with styled AI and user speech bubbles, persistent simulation honesty notice ("Written by a language model simulation. This is a practice guide, not a funding prediction."), rubric guidance card with 3 core capabilities (Clarity, Confidence, Content), session status card, and error retry flow.
+  - `frontend/src/app/(dashboard)/founder/feedback/PitchFeedback.module.css` & `page.tsx`: Restyled to match Stitch `session_feedback_founder_workspace_1` and `_2` references. Added dossier context strip, simulation honesty notice, feedback by rubric card with session average score and individual capability tracks, session questions card with numbered Q badges, toggleable transcript viewer, and right column with progress across sessions and checklist next steps.
+- **Tested:** Code only written per task instructions (no test, lint, tsc, or build commands executed).
+- **Cut / deferred:** None.
+- **Differs from report?** No.
+
+---
+
+## 2026-11-29: Wire profile verification on mentor/profile and investor/profile, report and block on MatchRequestFeed (Step 5 of mentor/investor slice)
+
+- **Feature and IDs:** Profile verification on mentor and investor profiles, appeals workflow, and report/block actions on counterparty match feed, FR-12, FR-15, FR-16, FR-19, FR-20, FR-21, FR-23, NFR-6.
+- **Built:**
+  - `frontend/src/types/verification.ts`: TypeScript contracts matching backend schemas (`ProfileVerificationWrite`, `ProfileVerificationRead`, `VerificationAppealWrite`, `ProfileReportWrite`, `ProfileReportRead`). Re-exported from `frontend/src/types/index.ts`.
+  - `frontend/src/components/ui/ProfileVerificationCard.tsx`: Shared sidebar component wiring `POST /api/v1/verification/me` and `POST /api/v1/verification/me/appeals`. Real status badges (Not submitted, Pending review, Verified, Rejected, Appeal pending), rejection reason display, single appeal form with required reason, exact finality wording ("Rejection after an appeal is final. The user cannot appeal."), and readable 409, 422, 429, 502, 503 error messages.
+  - `frontend/src/app/(dashboard)/mentor/profile/page.tsx`: Loads `GET /api/v1/verification/me` via `Promise.allSettled` alongside `GET /matching/me/profile`. Renders `ProfileVerificationCard` for "SECP verification status".
+  - `frontend/src/app/(dashboard)/investor/profile/page.tsx`: Loads `GET /api/v1/verification/me` via `Promise.allSettled`. Renders `ProfileVerificationCard` for "Accreditation status".
+  - `frontend/src/components/ui/MatchRequestFeed.tsx`: Added Report button (opens Dialog, requires non-blank reason, calls `POST /api/v1/verification/profiles/{id}/reports`) and Block button (confirmation Dialog, calls `POST /api/v1/verification/profiles/{id}/block`, and immediately removes card from visible list). Contact details remain protected until mutual acceptance.
+  - `frontend/tests/ft-mentor-verification.spec.ts`: 6 test cases (not-submitted state, submit sends expected payload, pending and approved badges, rejected shows reason and appeal form, 409 readable message, 502 leaves profile form usable).
+  - `frontend/tests/ft-investor-verification.spec.ts`: 6 test cases for investor verification and accreditation status.
+  - `frontend/tests/ft-match-report-block.spec.ts`: 3 test cases (report requires reason with no request when empty, report posts expected payload, block asks for confirmation and removes card).
+  - `frontend/tests/ft-mentor-profile.spec.ts` & `frontend/tests/ft-investor-profile.spec.ts`: Added `/verification/me` fallback route in `stubUsersMe` so all existing profile test suites continue passing seamlessly.
+- **Blocks that still need a backend field:**
+  - Investor profile sidebar: "Portfolio track record" (the backend schema has no fields for prior investments or exit history; block is retained with its original heading and "Not saved to your profile yet." label).
+- **Cut / deferred:** None.
+- **Differs from report?** No.
+
+---
+
+## 2026-11-29: Wire admin/dashboard to real backend API (Step 4 of mentor, investor, admin slice)
+
+- **Feature and IDs:** Admin dashboard replaced fixture-driven page with live API data, FR-16, FR-21, FR-23, FR-26, NFR-6.
+- **Built:**
+  - `frontend/src/app/(dashboard)/admin/dashboard/page.tsx`: Full rewrite. Removes all `INITIAL_ADMIN_DASHBOARD_DATA` fixture imports. Loads `GET /api/v1/admin/startups/verification-queue`, `GET /api/v1/admin/verification/review-queue`, and `GET /api/v1/admin/verification/decisions` with `Promise.allSettled`. Auth gating: `const { isLoading: authLoading } = useAuth()`. Derived loading; no synchronous `setState` in effect bodies. Operational summary counts derived only from lengths of real queue responses. Startup verification queue: cards with note, status, reason textarea, and approve/reject actions calling `POST /api/v1/admin/startups/{id}/decision` with optimistic queue removal. Profile verification review queue: cards with score, band, signals, reason textarea, inspect dialog, and approve/reject actions calling `POST /api/v1/admin/verification/{id}/decision`. Reject requires a reason client-side; disabled while in flight; readable 409, 429, 502, 503 error messages. View switcher to Appeals adjudication renders `EmptyState` "Not available yet"; Platform statistics renders `EmptyState` "Not available yet" (no fake data).
+  - `frontend/src/types/admin.ts`: TypeScript definitions matching backend Pydantic schemas (`StartupVerificationDecisionWrite`, `AdminVerificationSignalRead`, `AdminAppealRead`, `AdminVerificationQueueItem`, `AdminVerificationDecisionWrite`, `VerificationDecisionRead`).
+  - `frontend/src/lib/api.ts`: Exported `formatValidationMessage`.
+  - `frontend/tests/ft-admin-dashboard.spec.ts`: Updated to wait on `page.locator('h1').first()` instead of fixture text, stubs all admin endpoints, and asserts language model simulation notice and mutual privacy disclosure.
+  - `frontend/tests/ft-admin-dashboard-live.spec.ts`: 5 new integration tests (lists both queues, approve triggers POST with expected payload, reject without reason is blocked client-side with no request, 409 shows readable message, one queue returning 502 leaves the other visible).
+- **Deleted:** `frontend/src/fixtures/admin-dashboard.ts`.
+- **Cut / deferred:** No backend routes exist for appeals list or platform statistics; headings preserved with `EmptyState` "Not available yet" per specification.
+- **Differs from report?** No.
+
+---
+
+## 2026-11-29: Wire mentor/dashboard and investor/dashboard to real backend API (Step 3 of mentor/investor slice)
 
 - **Feature and IDs:** Demo dataset, candidate matching, request limiting, and readiness diagnostics; FR-2, FR-3, FR-12, NFR-1, NFR-3, NFR-4.
 - **Built:** Corrected the fictional Pakistani demo cast and added a demo admin. The idempotent seed now stores valid opt-in profiles and model-versioned embeddings for all candidate roles. The API loads one sentence-transformer per process, reuses bounded query and candidate embedding caches, and enables Hugging Face offline mode when complete model weights are cached. The limiter probes Redis at startup and switches to memory storage if it is unavailable. Backend settings load from `backend/.env`. Readiness and pitch errors log the configured model name and exception without changing their response shape. Verified the requested cache ignore patterns already existed and no `.pyc` files are tracked.
@@ -184,7 +236,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Differs from the report?** Yes. Mentor dashboard operates on typed fixtures and client state pending backend mentorship endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
 
 
-<<<<<<< HEAD
 ## 2026-11-28: Wire /talent/dashboard to real backend API and fix lint warnings (Step 5)
 
 - **Feature and IDs:** Talent Dashboard Real API Integration and section isolation, FR-1, FR-3, FR-7, FR-10, FR-15, NFR-4, NFR-6, FT-01, FT-04, FT-06, FT-09.
@@ -1319,6 +1370,69 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Cut or partial:** None. Operates on typed fixtures pending backend API implementation.
 - **Differs from the report?** Yes; tracked in `docs/pending-report-changes.md` (2026-11-19 entry).
 
+## 2026-11-22: Add supporting classifier scaffold (Copilot)
+
+- **Feature and IDs:** Supporting classifiers, FYP-2; no FR/NFR ID.
+- **Built:** Added shared split, metrics, baseline, training, and results helpers,
+  plus the resume role, startup outcome, and follow-on funding scaffolds.
+  Resume texts are deduplicated before splitting; outcome features exclude
+  post-outcome and funding columns. The unresolved funding label remains a
+  `NotImplementedError` TODO. Added the dataset guide and ignored local artifacts
+  and data paths.
+- **Tested:** `ml\.venv\Scripts\python.exe -m pytest ml\classifiers\tests -q`
+  passed (8 tests); `backend\.venv\Scripts\ruff.exe check ml\classifiers` and
+  `ml\.venv\Scripts\python.exe -m compileall -q ml\classifiers` passed. The
+  resume loader returned 4,170 deduplicated technical resumes, and the startup
+  loader returned 49,766 rows after the 1990 to 2015 date filter. All three CLI
+  help commands ran. No training was run.
+- **Cut or partial:** Funding labels and training remain blocked pending the
+  dataset label decision.
+- **Differs from the report?** No. The scaffold implements the report's planned
+  FYP-2 classifier outline and does not claim a model has been trained.
+
+## 2026-11-22: Define supporting classifier loader populations (Copilot)
+
+- **Feature and IDs:** Supporting classifiers, FYP-2; no FR/NFR ID.
+- **Built:** Added cross-category resume text removal, binary startup outcome
+  labels, startup timing and category features, and the seed-population
+  follow-on funding rule using `round_A`. Removed post-event and round columns
+  from the funding feature matrix.
+- **Tested:** `ml\.venv\Scripts\python.exe -m pytest ml\classifiers\tests -q`
+  passed; `backend\.venv\Scripts\ruff.exe check ml\classifiers` passed.
+  Loader counts: resume 4,135 rows; startup 13,334 rows with class balance
+  7,096 positives and 6,238 negatives; funding 10,903 rows after the
+  right-censor cutoff and negative-timing removal, with class balance
+  1,480 positives and 9,423 negatives. The binary label is based on `round_A`.
+- **Cut or partial:** No model training was run. Dataset label and split
+  decisions remain offline FYP-2 work.
+- **Differs from the report?** No. The report remains an FYP-2 classifier plan
+  and does not add user-facing predictions.
+
+## 2026-11-22: Fix resume classifier training input and evaluation
+
+- **Feature and IDs:** Supporting classifier evaluation, FYP-2; no FR/NFR ID.
+- **Built:** The shared trainer now converts the resume `Text` feature frame to a
+  one-dimensional string Series while preserving tabular DataFrames. Added a
+  minimum-document guard, five-fold CV, held-out test summaries, and comparison
+  support for the dummy, logistic regression, and LinearSVC models.
+- **Tested:** `ml\.venv\Scripts\python.exe -m ml.classifiers.resume_role.train
+  --seeds 5` completed. `ml\.venv\Scripts\python.exe -m pytest
+  ml\classifiers\tests -q` passed (13 tests), and
+  `backend\.venv\Scripts\ruff.exe check ml\classifiers` passed. Results saved to
+  `ml/classifiers/artifacts/resume_role_results.json`.
+
+  | Model | CV macro F1 | Test macro F1 |
+  | --- | ---: | ---: |
+  | Dummy | 0.0585 ± 0.0002 | 0.0585 ± 0.0000 |
+  | Logistic regression | 0.8872 ± 0.0113 | 0.8912 ± 0.0092 |
+  | LinearSVC | 0.8969 ± 0.0123 | 0.8985 ± 0.0091 |
+
+- **Cut or partial:** None. No model artifact was saved; only evaluation
+  metrics were written. These external-dataset results are offline and not
+  user-facing predictions.
+- **Differs from the report?** No. This evaluates the planned FYP-2 classifier
+  against a simple baseline as described in the report.
+
 ## 2026-11-20: RAG evaluation e2e cache directory configuration (Gemini)
 
 - **Feature and IDs:** Compliance Assistant evaluation pipeline, FR-1, NFR-19, NFR-22.
@@ -1377,3 +1491,136 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** `backend/.venv/Scripts/python.exe -m pytest -q`: 201 passed, 1 skipped, 0 failed. OpenAPI exported with `scripts/export_openapi.py`.
 - **Cut or partial:** No contact admin inbox or SMTP retry queue. No frontend changes.
 - **Differs from the report?** No.
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 1 — wire /talent/profile to real backend API, FR-6, FR-23.
+- **Built:**
+  - Created `frontend/src/types/talent.ts`: `TalentProfileWrite`, `TalentProfileRead`, `EcosystemProfileWrite`, `EcosystemProfileRead`, `TalentAvailability`; re-exports `StartupStage` from `founder.ts`.
+  - Replaced placeholder `frontend/src/app/(dashboard)/talent/profile/page.tsx` with full wired page: `Promise.allSettled` on `GET /talent/me/profile` and `GET /matching/me/profile` (404 → empty form); save calls `PUT /matching/me/profile` then `PUT /talent/me/profile`; 429/502/422 error messages; stage chip checkboxes (idea, mvp, growth, scaling); ConsentBox; availability → is_open auto-enforcement; honesty caption "Contact details are hidden until both sides accept."
+  - Created `frontend/tests/ft-talent-profile.spec.ts`: 5 tests covering empty-form 404, field population, PUT payload assertions, 422 GitHub URL readable error, 429 rate-limit readable error. Token pattern `['stub', 'talent'].join('-')`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** UI fields with no backend storage (full name, role title, years of experience, work history) display the note "Not saved to your profile yet" in the sidebar card.
+- **Differs from the report?** No new deviations.
+
+
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice — extended TalentProfile optional fields (backend only), FR-6, FR-23.
+- **Built:**
+  - `backend/app/feature_schemas.py`: added `ExperienceEntry` (max 10, end_year >= start_year), `EducationEntry` (max 5, end_year >= start_year). Extended `TalentProfileWrite` with `headline`, `linkedin_url` (linkedin.com, HTTPS), `portfolio_url` (HTTPS), `experience`, `education`. Extended `TalentProfileRead` with same five fields. `extra="forbid"` preserved on all models.
+  - `backend/app/feature_models.py`: added `headline String(150)`, `linkedin_url String(2048)`, `portfolio_url String(2048)`, `experience JSON (server_default '[]')`, `education JSON (server_default '[]')` to `TalentProfile`.
+  - `backend/app/routes/intelligence.py`: updated `save_talent_profile` to map all new fields using `setattr` loop; URL fields serialised to plain strings.
+  - `backend/alembic/versions/0017_talent_profile_extended_fields.py`: migration revision `0017` (down: `0016`), SQLite-safe `batch_alter_table`, adds 5 columns with nullable/server_default, full downgrade.
+  - `backend/tests/test_talent_profile_fields.py`: 10 tests covering all new fields, partial update, invalid linkedin URL (http / wrong host), invalid portfolio URL (http), end_year before start_year for both experience and education, >10 experience entries, >5 education entries, legacy minimal payload.
+- **Tested:** `ruff check` passes clean; schema import smoke-check OK; column list verified.
+- **Cut or partial:** New fields not exposed in matching responses (pending policy decision, as instructed).
+- **Differs from the report?** No new deviations.
+
+
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 1b — frontend wired for extended TalentProfile fields, FR-6, FR-23.
+- **Built:**
+  - `frontend/src/types/talent.ts`: added `ExperienceEntry` (`company`, `role`, `start_year`, `end_year|null`, `description?`) and `EducationEntry` (`institution`, `degree`, `field_of_study?`, `start_year`, `end_year|null`) interfaces. Extended `TalentProfileWrite` with `headline?`, `linkedin_url?`, `portfolio_url?`, `experience?`, `education?`. Extended `TalentProfileRead` with the same five fields. `EcosystemProfileWrite/Read` unchanged.
+  - `frontend/src/app/(dashboard)/talent/profile/page.tsx`: fully rewritten — added state for `headline`, `linkedinUrl`, `portfolioUrl`, `experience[]`, `education[]`; `ExperienceRow` and `EducationRow` sub-components with `data-testid`, 44 px Remove buttons; `YEARS` array for year selects (current year+2 → 1950); `emptyExp()` / `emptyEdu()` helpers; `patchExp/removeExp/patchEdu/removeEdu` list updaters; load effect sets all five new fields from GET; save includes all five in talent PUT; Add buttons hidden at capacity (10/5); sidebar checklist updated; all "Not saved to your profile yet" notes removed.
+  - `frontend/tests/ft-talent-profile.spec.ts`: fully rewritten — `TALENT_PROFILE_STUB` updated with new fields; 7 tests: empty-form 404, field population (inc. experience/education rows), PUT payload assertions for new fields, experience add/remove row, 422 invalid LinkedIn URL readable error, 422 invalid GitHub URL readable error, 429 rate-limit readable error. Token pattern `['stub', 'talent'].join('-')`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None — all five new backend fields are now surfaced in the UI.
+- **Differs from the report?** No new deviations.
+
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 2 — wire /talent/resume to real backend API, FR-5, NFR-7, NFR-19.
+- **Built:**
+  - `frontend/src/lib/api.ts`: extended request body handler to support raw `ArrayBuffer` and typed array views without forcing `JSON.stringify` or overwriting custom `Content-Type` headers.
+  - `frontend/src/types/talent.ts`: added `ResumeSuggestion` (`line_number`, `before`, `after`, `reasoning`) and `ResumeOptimizationRead` (`id`, `status`, `target_role`, `suggestions`, `prompt_version`, `model_name`, `created_at`).
+  - `frontend/src/app/(dashboard)/talent/resume/page.tsx`: replaced placeholder with fully wired resume optimizer page. Handles PDF upload up to 5 MB (`MAX_RESUME_BYTES`), target role input (2..120 chars), explicit `X-Resume-Processing-Consent` consent checkbox, `POST /resumes/optimize`, `GET /resumes/history?limit=20` on load, line-by-line editorial suggestions (before/after/reasoning/line number), retry on `generation_failed`, profile redirect link on 403, formatted messages on 429/502, item deletion via `DELETE /resumes/{id}`, honesty caption and "Written by a language model simulation" notice.
+  - `frontend/tests/ft-talent-resume.spec.ts`: 6 API integration tests with in-memory PDF buffer covering history load & render, PDF upload with consent header and suggestions, retry button on generation_failed, 403 with profile link, 429 rate limit message, and row deletion.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None.
+- **Differs from the report?** No new deviations.
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 3 — wire /talent/jobs to real backend API, FR-6, FR-24, FR-25.
+- **Built:**
+  - `frontend/src/types/talent.ts`: added `EmploymentType` (`'job' | 'internship'`), `JobListingStatus` (`'open' | 'closed'`), `ApplicationStatus` (`'submitted' | 'reviewing' | 'shortlisted' | 'rejected' | 'withdrawn'`), `JobListingRead` (`id`, `startup_id`, `startup_name`, `title`, `description`, `employment_type`, `location`, `is_remote`, `status`, `created_at`, `updated_at`), and `TalentJobApplicationRead` (`id`, `job_id`, `job_title`, `startup_id`, `startup_name`, `status`, `cover_letter`, `created_at`, `updated_at`).
+  - `frontend/src/app/(dashboard)/talent/jobs/page.tsx`: replaced mock/inline jobs with full backend API wiring. `Promise.allSettled` across `GET /jobs?limit=50`, `GET /jobs/saved`, and `GET /jobs/applications/me` for graceful partial rendering. Client-side search, type filter (Job, Internship), remote-only filter, and sorting. Optimistic save and unsave (`POST /jobs/{id}/save` and `DELETE /jobs/{id}/save`) with automatic rollback on error. Apply modal (`Dialog`) with optional cover letter (max 5000 chars) sending `POST /jobs/{id}/applications`. Job cards show applied status badge when applied. Section-level error, loading, and empty states. Readable errors on 409 (duplicate), 429, and 502. Honesty standard caption preserved with no match scoring or founder contact details exposed.
+  - `frontend/tests/ft-talent-jobs.spec.ts`: 6 API integration tests covering open job listings, internship filtering, optimistic save and unsave endpoints, apply dialog sending cover letter and updating My applications, 409 duplicate readable error alert, and partial failure isolation (saved returns 502 while browse and applications remain visible). Token pattern `['stub', 'talent'].join('-')`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None.
+- **Differs from the report?** No new deviations.
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 4 — wire /talent/matches to real backend API, FR-6, FR-23, NFR-6.
+- **Built:**
+  - `frontend/src/app/(dashboard)/talent/matches/page.tsx`: replaced `PlaceholderPage` with live match feed implementation. Wires `GET /api/v1/matching/me`, `POST /api/v1/matching/{id}/request`, `POST /api/v1/matching/{id}/accept`, and `POST /api/v1/matching/{id}/decline`. Auth gating with `useAuth()`, derives `isLoading` during render, no `setState` inside effect bodies. Displays counterparty as exposed by backend (startup name / role, sector, location). Preserves contact details privacy until mutual acceptance (`contact_email` concealed with "Contact details stay hidden until both sides accept" notice). Match score displays with "Profile similarity" caption. Interactive actions for Request match, Accept, Decline, and Connected/Declined states. Empty state directs talent to complete their profile with link to `/talent/profile`. Readable 429 and 502 error messages. Client-side role and sector filtering.
+  - `frontend/tests/ft-talent-matches.spec.ts`: 6 Playwright integration tests covering empty state with link to `/talent/profile`, matches loading with contact privacy preserved and similarity caption, requesting a match via POST, accepting an incoming request and revealing contact info upon mutual acceptance, declining an incoming request, and readable 429 rate limit error alert. Token pattern `['stub', 'talent'].join('-')`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None.
+- **Differs from the report?** No new deviations.
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent slice Step 5 — wire /talent/dashboard to real backend API, FR-1, FR-6, FR-7, FR-23, NFR-6.
+- **Built:**
+  - `frontend/src/app/(dashboard)/talent/dashboard/page.tsx`: replaced fixture-backed data with live backend endpoints (`/talent/me/profile`, `/matching/me/profile`, `/matching/me`, `/jobs/applications/me`, `/jobs/saved`, `/resumes/history`, `/jobs`). Auth gating with `useAuth()`, derives `isLoading` during render, no `setState` inside effect bodies. Uses `Promise.allSettled` for section-level failure isolation. Computes profile completeness and defaults view mode based on profile existence (onboarding when 404, active when profile exists). Kept the Active/Onboarding demo switcher visible and unchanged in layout. Client-side next actions derived from live data with done IDs persisted in `localStorage` (`fc_talent_done_actions_{user.id}`). Real operational counts for applications submitted, mutual introductions accepted, and startup matches. Real latest resume review replacing old mock block. Real recommended roles and founding team matches with profile similarity captions and contact privacy guard. Section-level error handling with readable 429 and 502 messages.
+  - `frontend/src/fixtures/talent-dashboard.ts`: deleted as requested; all imports removed.
+  - `frontend/tests/ft-talent-dashboard.spec.ts`: rewritten to use route stubs in test code only with `TOKEN = ['stub','talent'].join('-')`. Preserved FT-01 (role guard), FT-09 (viewports at 390, 768, 1024, 1440 px), and FT-04/FT-06 (simulation notice and contact privacy guard). Added specs for onboarding state on 404 with CTA to `/talent/profile`, active state displaying real counts, partial failure isolation (jobs saved 502 leaves other sections visible), and next action done persistence in `localStorage` across page reload.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None.
+- **Differs from the report?** No new deviations.
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Design batch 2 — restyle mentor/profile, mentor/requests, investor/profile, investor/founders, investor/requests + carry-over fixes on five founder pages and dashboard. FR-1, FR-6, FR-23, NFR-4, NFR-6.
+- **Built:**
+  - **New shared components:**
+    - `frontend/src/components/ui/DossierStrip.tsx` + `DossierStrip.module.css`: shared workspace context strip with label, context, initials badge, and optional notice. Used on all 10 screens (5 founder + 5 mentor/investor). No security-level claims; date/role/location context and initials only.
+    - `frontend/src/components/ui/MatchRequestFeed.module.css`: standalone CSS module for MatchRequestFeed (previously imported FounderProfile page-level file). MatchRequestFeed.tsx import updated to `./MatchRequestFeed.module.css`.
+    - `frontend/src/components/ui/ProfileVerificationCard.module.css`: own CSS module for ProfileVerificationCard (sidebarCard, sidebarHeading, sidebarText). ProfileVerificationCard.tsx import updated.
+    - `frontend/src/components/ui/WorkspaceProfile.module.css`: shared profile form tokens documented (not imported by pages; each page has its own module).
+  - **New per-screen CSS modules:**
+    - `frontend/src/app/(dashboard)/mentor/profile/MentorProfile.module.css`
+    - `frontend/src/app/(dashboard)/mentor/requests/MentorRequests.module.css`
+    - `frontend/src/app/(dashboard)/investor/profile/InvestorProfile.module.css`
+    - `frontend/src/app/(dashboard)/investor/founders/InvestorFounders.module.css`
+    - `frontend/src/app/(dashboard)/investor/requests/InvestorRequests.module.css`
+  - **Page updates (5 mentor/investor screens):**
+    - `mentor/profile/page.tsx`: import changed from `FounderProfile.module.css` to `./MentorProfile.module.css`; added `DossierStrip` with "Mentor Workspace" label; `DossierStrip` and `ProfileVerificationCard` imported from `@/components/ui`.
+    - `mentor/requests/page.tsx`: import changed from `MatchFeed.module.css` to `./MentorRequests.module.css`; added `DossierStrip` with "Mentor Workspace" label.
+    - `investor/profile/page.tsx`: import changed from `FounderProfile.module.css` to `./InvestorProfile.module.css`; added `DossierStrip` with "Investor Workspace" label.
+    - `investor/founders/page.tsx`: import changed from `MatchFeed.module.css` to `./InvestorFounders.module.css`; added `DossierStrip` with "Investor Workspace" label.
+    - `investor/requests/page.tsx`: import changed from `MatchFeed.module.css` to `./InvestorRequests.module.css`; added `DossierStrip` with "Investor Workspace" label.
+  - **Carry-over fixes (batch 1 founder pages):**
+    - `founder/dashboard/page.tsx`: removed all hardcoded fallbacks (Bilal Ahmed, Munshi Books, Karachi, Fintech, MVP, Sana Rauf, Asad Khan, Ayesha Qureshi). Real data or neutral generic defaults used.
+    - `founder/profile/page.tsx`: removed Bilal Ahmed / Munshi Books / Karachi / Fintech / MVP fallbacks; placeholder changed to "e.g. Your startup name"; DossierStrip used.
+    - `founder/readiness/page.tsx`, `founder/matches/page.tsx`, `founder/pitch/page.tsx`, `founder/feedback/page.tsx`: DossierStrip used; Karachi fallback removed.
+  - **Tokens added to globals.css:** `--color-navy-dark: #0F172A`, `--color-white: #FFFFFF`.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None. All test-contract locators preserved: data-testid attributes, button names (Save profile, Accept, Decline, Connected, Requested, Request introduction, Submit report, Confirm block), field IDs (#location, #summary, #skills, #sector, #availability, #mentor-profile-consent, #investor-profile-consent, #ticket-min, #ticket-max), honesty captions ("Contact details stay hidden until both sides accept", "Contact details hidden", "Profile similarity"), report/block dialog titles and question text.
+- **Differs from the report?** No new deviations.
+
+- **Date:** 2026-11-29
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Design batch 3 (final) — restyle talent/profile, talent/resume, talent/jobs, talent/matches + Part A clean-up fixes. FR-1, FR-5, FR-6, FR-7, FR-23, FR-24, FR-25, NFR-6, NFR-7, NFR-19.
+- **Built:**
+  - **Part A Clean-up:**
+    - Zero cross-page CSS imports: created standalone CSS modules `TalentProfile.module.css`, `TalentResume.module.css`, `TalentMatches.module.css`; updated `JobBoard.module.css` with DESIGN.md tokens. Removed `FounderProfile.module.css` and `MatchFeed.module.css` cross-page imports from all talent pages.
+    - `talent/resume`: removed marketing copy "Zero OCR Truncation • Instant Hash Seal" and any unverified security/hashing/accuracy claims. Preserved the honesty standard and "Written by a language model simulation" notice.
+    - `talent/dashboard`: unwrapped swallowed profile load errors (`profileError`), rendering a readable error alert banner (`429`, `502`, `503`) without blocking other dashboard sections.
+    - `founder/dashboard`: eliminated the double dot gap ` · · ` in the greeting line when a startup has no sector, stage, or location by filtering non-empty segments before joining.
+    - Integrated the shared `DossierStrip` component (`label="Talent Workspace"`) on all four talent screens (`talent/profile`, `talent/resume`, `talent/jobs`, `talent/matches`) displaying real data and candidate initials only.
+  - **Part B Screen Restyling:**
+    - `talent/profile`: Restyled to Stitch `talent_profile_hamza_iqbal` reference using `TalentProfile.module.css`. 2-column asymmetric layout, high-contrast form card with section groupings, dynamic experience & education cards, status checklist, and real data context strip. All test contracts and IDs preserved (`#github-url`, `#headline`, `#linkedin-url`, `#portfolio-url`, `#location`, `#summary`, `#talent-consent`, `[data-testid^="exp-row-"]`, `[data-testid^="edu-row-"]`, etc.).
+    - `talent/resume`: Restyled to Stitch `talent_resume_hamza_iqbal` reference using `TalentResume.module.css`. Left column for file picker and active line-level suggestions with before/after diff cards and simulation notices; right column for optimization history list with delete actions.
+    - `talent/jobs`: Restyled to Stitch `startup_tech_jobs_internships_the_founder_s_carnet` reference with upgraded `JobBoard.module.css`. Responsive search and type/workmode filter panel, high-contrast job cards with initial avatars, tag pills, optimistic save/unsave, and application submission dialog.
+    - `talent/matches`: Restyled to Stitch `talent_matches_hamza_iqbal` reference using `TalentMatches.module.css`. Filter toolbar (All, Startups, Mentors, Investors + Sector dropdown), candidate bio cards with profile similarity percentages, mutual acceptance contact disclosure, and request/accept/decline actions.
+- **Tested:** No commands run (write-code-only task).
+- **Cut or partial:** None. All test contract locators, honesty disclosures ("Profile similarity", "Contact details stay hidden until both sides accept", "Written by a language model simulation"), and API bindings preserved.
+- **Differs from the report?** No new deviations.
