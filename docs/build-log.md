@@ -62,51 +62,185 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 ## 2026-11-29: Wire mentor/dashboard and investor/dashboard to real backend API (Step 3 of mentor/investor slice)
 
-- **Feature and IDs:** Mentor and investor dashboards replaced fixture-driven pages with live API data, FR-6, FR-23, NFR-6.
+- **Feature and IDs:** Demo dataset, candidate matching, request limiting, and readiness diagnostics; FR-2, FR-3, FR-12, NFR-1, NFR-3, NFR-4.
+- **Built:** Corrected the fictional Pakistani demo cast and added a demo admin. The idempotent seed now stores valid opt-in profiles and model-versioned embeddings for all candidate roles. The API loads one sentence-transformer per process, reuses bounded query and candidate embedding caches, and enables Hugging Face offline mode when complete model weights are cached. The limiter probes Redis at startup and switches to memory storage if it is unavailable. Backend settings load from `backend/.env`. Readiness and pitch errors log the configured model name and exception without changing their response shape. Verified the requested cache ignore patterns already existed and no `.pyc` files are tracked.
+- **Tested:** Full backend pytest passed (246 passed, 1 skipped). The wrong-password login limiter test asserts under 0.5 seconds with Redis failure simulated. Seeded match route test uses SQLite and a fake encoder and passes its 2 second bound. `git diff --check` passed.
+- **Cut or partial:** Ruff could not run because it is not installed in the available virtual environments. NFR-1 load, NFR-3 PostgreSQL latency, real model cache startup, and live Redis recovery were not measured. No live Gemini calls were made.
+- **Differs from the report?** No. Existing route contracts are unchanged. Pre-acceptance founder matches expose candidate role, sector, and location, not candidate name; contact details remain hidden until both sides accept.
+
+## 2026-11-29: Stabilize Gemini feature defaults and readiness output
+
+- **Feature and IDs:** Startup readiness, pitch practice and resume optimization; FR-2, FR-3, FR-5, NFR-2.
+- **Built:** Set Gemini's default model to `gemini-3.1-flash-lite` and the general request timeout to 30 seconds. Readiness and pitch use the same 30 second cap. Removed the slow `gemini-3.8-flash` fallback from the default model list. The backend now overwrites readiness `rubric_version` with `readiness-v1` before schema validation, and prompts for that exact value. Added exception logging to readiness and pitch routes without changing their 502 responses. Matching's status values are database-backed, not model-generated; pitch session version is also server-set.
+- **Tested:** Final full backend pytest passed with 239 passed and 1 skipped. Ruff passed for all changed Python files. No live Gemini calls were made.
+- **Cut or partial:** Fresh-key provider latency and resume generation were not tested against a live Gemini account.
+- **Differs from the report?** No. Model selection and timeout are runtime defaults, and the report's feature contracts remain unchanged.
+
+## 2026-11-29: Resolve Batch 3 OAuth CodeQL finding (Codex)
+
+- **Feature and IDs:** OAuth state storage and Batch 3 security CI; FR-17, NFR-4.
+- **Built:** Replaced raw SHA-256 OAuth state digests with purpose-bound PBKDF2-HMAC-SHA256 using 100,000 iterations and the existing application secret. Updated state lookup tests. Route and database shapes are unchanged.
+- **Tested:** Full backend pytest passed (238 passed, 1 skipped). Ruff passed for the OAuth route and its tests.
+- **Cut or partial:** Full backend Ruff still reports 25 existing findings across the branched Batch 1 and Batch 2 files; they are outside this CodeQL fix.
+- **Differs from the report?** No.
+
+## 2026-11-29: Batch 3 consistency and evidence (Codex)
+
+- **Feature and IDs:** Readiness scoring, corpus ingestion, and performance checks; FR-2, FR-8, NFR-1, NFR-2, NFR-3, NFR-12, NFR-13, NFR-14, NFR-15.
+- **Built:** The backend now loads the canonical v1 readiness prompt and rubric from the existing ML source at runtime, translates its business-model dimension to the unchanged backend response field, and includes the source files in the API image. Corpus indexing now rejects active sources whose HTTPS hostname is absent from the issuer allowlist. Added an authenticated concurrent route load harness and a 50-call test for the five-slot generation queue. Added run instructions and documented evidence limits.
+- **Tested:** Focused pytest passed (68 passed). Final full backend pytest passed (238 passed, 1 skipped). The queue stress test completed 50 synthetic calls with peak active calls capped at 5. Ruff was unavailable in the existing environment.
+- **Cut or partial:** No live Gemini calls. Provider latency, actual 50-user API load, seeded PostgreSQL match latency, and Spearman agreement remain unmeasured. The load harness is ready to run on a disposable seeded database.
+- **Differs from the report?** Yes. See the 2026-11-29 decision and pending report entry.
+
+## 2026-11-29: Batch 2 password reset, OAuth providers, and SECP review gate
+
+- **Feature and IDs:** Account recovery and provider sign-in, FR-17, FR-22, NFR-4, NFR-5, NFR-8, NFR-15, NFR-22.
+- **Built:** Added hashed, single-use 30-minute password reset tokens and provider-bound, single-use OAuth state; implemented Google, GitHub, and LinkedIn code exchange with verified-email checks and safe same-role identity linking. Google linking also requires an authoritative Gmail or verified Workspace email. Retained provider test injection without runtime fake selection; kept SECP manual and forced cases awaiting review into the admin queue. Documented the reviewer steps in `backend/guides/admin.md` and updated the schema ledger, API contract, setup guide, OpenAPI export, test ledger, and migration history through `0021`.
+- **Tested:** Focused auth, OAuth, verification, task, and migration tests passed; focused Google authority tests passed (6 tests). Full backend pytest passed with 230 passed and 1 skipped. Provider HTTP calls were mocked; no live OAuth or SMTP calls were made.
+- **Cut or partial:** GitHub repository count, commit recency, and language mix remain out of the matcher; only the existing optional URL and URL-presence signal remain. Local disposable databases made against the old conflicting revision history must be rebuilt from Alembic base.
+- **Differs from the report?** Yes. The FR-13 GitHub activity cut and the manual SECP gate are recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
+
+## 2026-11-29: Preserve legacy compliance chunks during E5 re-indexing
+
+- **Feature and IDs:** Compliance corpus indexing, FR-8, NFR-12, NFR-13, NFR-20.
+- **Built:** Let the indexer add a model-versioned chunk when a verified source now uses the same chunk ID for different text. Older chunks remain unchanged for their existing citations, and stale chunk IDs no longer prevent an E5 re-index.
+- **Tested:** Python syntax compilation passed. The actual SQLite re-index could not run because Docker Desktop reported that it was unable to start. No pytest suite was run.
+- **Cut or partial:** The local `backend/app.db` still needs the E5 re-index. The running Compose PostgreSQL database has 301 E5 chunks, but it is separate from this SQLite database.
+- **Differs from the report?** No.
+
+## 2026-11-29: Fix E5 corpus indexing token overflow
+
+- **Feature and IDs:** Compliance corpus indexing and retrieval, FR-8, NFR-12, NFR-14, NFR-20, NFR-22, NFR-23.
+- **Built:** Reserved the tokenizer-measured E5 `passage: ` prefix budget when splitting indexed chunks, without storing the prefix in citation text. Added regression test BT-154.
+- **Tested:** Backend pytest passed with 182 passed, 2 skipped, and 1 existing Starlette/AnyIO deprecation warning. The skips are real-weight E5 parity without weights in `rag/cache/models` and the opt-in PostgreSQL test without `DATABASE_URL`; PostgreSQL parity had already passed against an isolated database. All 15 manifest hashes matched, and indexing stored 11 active documents with 301 chunks. The normal local Compose database was also migrated and indexed. Deployed retrieval for "what is secp?" returned 5 passages; top dense similarity was 0.8603 against the 0.8428 threshold. The rebuilt API returned HTTP 200. One out-of-scope API question was refused without an answer or citations.
+- **Cut or partial:** Two supported live questions returned HTTP 503, so dated citations could not be verified. After the user updated the key, a supported recheck still failed: Gemini 2.5 Flash returned HTTP 404 because it is unavailable to new users, and the API recorded the query as failed. The waiting client timed out before the API finished. Gemini 2.5 Flash Lite and 2.5 Pro also returned HTTP 404. The out-of-scope question returned HTTP 200 with a refusal and no citations. No newer or paid model was tried. CI was not rerun, and Ruff is not installed.
+- **Differs from the report?** No.
+
+## 2026-11-29: Verify Batch 0 backend fixes
+
+- **Feature and IDs:** Compliance retrieval and backend maintenance, FR-8, NFR-20, NFR-22, NFR-23.
+- **Built:** Applied the CI-reported import fixes in two routes, changed natural-language compliance instructions to say "refuse" while preserving API and database fields, added PostgreSQL retrieval parity coverage, corrected compliance test tags, and documented the 27 current tables versus 41 planned tables with a report follow-up.
+- **Tested:** Backend pytest passed with 181 passed, 2 skipped, and 1 existing Starlette/AnyIO deprecation warning. The dense retrieval parity test passed against isolated PostgreSQL. All 15 corpus manifest hashes matched. The generated OpenAPI schema matched `backend/openapi.json` at 49 paths and 59 operations. `docker compose build api` passed and resolved the editable RAG package from `/app/rag`. `docker compose up -d api` started the API, PostgreSQL, and Redis; PostgreSQL and Redis became healthy, and `GET /` returned HTTP 200 with `status=ok`. The isolated services were stopped after the check.
+- **Cut or partial:** Corpus indexing and live compliance requests were not run because the E5 model is not cached and its download was not authorized. The configured Gemini model list exceeds the approved 2.5 tier, so no provider call was made. Ruff was unavailable locally, and CI has not rerun with these uncommitted changes.
+- **Differs from the report?** The current 27-table implementation versus the report's 41 planned tables is recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`. The report itself was not changed.
+
+## 2026-11-29: Recover backend merge-conflict damage
+
+- **Feature and IDs:** Backend maintenance only, no FR or NFR behavior change.
+- **Built:** Removed committed Python conflict markers from seven backend modules, retained the documented E5 model and matching refusal threshold, restored documentation sections dropped by the previous commit, and linearized disposable Alembic history through revision `0017`.
+- **Tested:** From `backend/`, `.venv\Scripts\python.exe -m pytest -q` passed with 181 passed, 1 skipped, and 1 Starlette/AnyIO deprecation warning. The migration tests passed 3/3, Alembic reports one head (`0017`), and `python -m compileall -q app` passed.
+- **Cut or partial:** No Docker build, live PostgreSQL migration, corpus indexing, Gemini request, or CI run was performed.
+- **Differs from the report?** No.
+
+## 2026-11-28: Wire /founder/dashboard to real backend API (Step 5)
+
+- **Feature and IDs:** Founder Dashboard Real API Integration, FR-1, FR-2, FR-3, FR-7, FR-10, FR-15, NFR-4, NFR-6.
 - **Built:**
-  - `frontend/src/app/(dashboard)/mentor/dashboard/page.tsx`: Full rewrite. Removes all `INITIAL_MENTOR_DASHBOARD_DATA` fixture imports. Loads `GET /api/v1/matching/me/profile` and `GET /api/v1/matching/me` with `Promise.allSettled`. Auth gating: `const { isLoading: authLoading } = useAuth()`. Derived loading; no synchronous `setState` in effect bodies. 404 on profile → onboarding view with CTA to `/mentor/profile`. Active view: Operational summary (pending incoming count, connected count, total matches — all derived from real response), latest 3 match cards with profile similarity label, pending requests card, profile completeness bar (derived from filled fields: sector, skills, stages, summary, location). Advisory focus tag panel from real `skills` field. Next actions (4 items) persisted in `localStorage` keyed `fc_mentor_done_actions_{userId}`. Readable 429/502/503 messages per section. Availability toggle (local state; no backend write).
-  - `frontend/src/app/(dashboard)/investor/dashboard/page.tsx`: Same pattern as mentor. Adds: PKR ticket range rendered from `ticket_min`/`ticket_max` with `toLocaleString('en-PK')` and displayed in thesis panel (`[data-testid="ticket-range"]`). Completeness also counts ticket fields. Next actions keyed `fc_investor_done_actions_{userId}`. Links to `/investor/founders` and `/investor/requests`.
-  - `frontend/tests/ft-mentor-dashboard-live.spec.ts`: 4 test cases — onboarding on 404; active state counts correct; matches 502 leaves profile completeness and next actions visible; next action done persists after reload.
-  - `frontend/tests/ft-investor-dashboard-live.spec.ts`: 5 test cases — same four plus PKR ticket range rendered.
-- **Tested:** Stubs only via `page.route`. `await expect.poll(...)` not needed (no captured-request assertions in dashboard tests). Alerts filtered with `page.locator('[role="alert"]').filter({ hasText: /\\S/ }).first()`.
-- **Deleted:** `frontend/src/fixtures/mentor-dashboard.ts`, `frontend/src/fixtures/investor-dashboard.ts`.
-- **Cut / deferred:** Availability toggle on mentor dashboard is local-state only (no `PUT /matching/me/profile` on toggle — backend does not expose a standalone availability endpoint separate from the full profile PUT; a full save would require re-sending all fields). Noted in page comment.
-- **Differs from report?** No.
-
----
-
-## 2026-11-29: Wire mentor/requests, investor/requests, investor/founders to real backend API (Step 2 of mentor/investor slice)
-
-- **Feature and IDs:** Mentor requests, investor requests, and investor founders feeds wired to live API, FR-6, FR-23, NFR-6.
-- **Built:**
-  - `frontend/src/components/ui/MatchRequestFeed.tsx`: New shared component (variant: `"mentor"` | `"investor"`) used by both request pages. Renders match cards from `MatchRead[]` with identical contact-privacy rules, action buttons (Request, Accept, Decline), optimistic update via state setter, and disabled states while a request is in flight. Reuses `MatchFeed.module.css` and `@/types/founder.MatchRead`. No fixture data, no mock branches.
-  - `frontend/src/app/(dashboard)/mentor/requests/page.tsx`: Replaced `PlaceholderPage`. Loads `GET /api/v1/matching/me`, shows all matches grouped by status (pending incoming = Accept/Decline; pending outgoing = Requested disabled; connected = contact revealed; declined = Declined disabled). Auth gating: `const { isLoading: authLoading } = useAuth()`.
-  - `frontend/src/app/(dashboard)/investor/requests/page.tsx`: Same pattern as mentor requests. Same endpoint, same card logic.
-  - `frontend/src/app/(dashboard)/investor/founders/page.tsx`: Replaced `PlaceholderPage`. Loads `GET /api/v1/matching/me`, filters client-side to startup/founder counterparties only (`startup_name` present OR `candidate_role === 'founder'`). Sector and stage dropdowns filter the visible list. Only "Request introduction" action (no Accept/Decline — investors initiate, don't respond here). Readable 429/502/503/409/422 messages.
-  - `frontend/tests/ft-mentor-requests.spec.ts`: 5 test cases — empty state; list with contact hidden; accept reveals contact; decline marks card; 429 readable.
-  - `frontend/tests/ft-investor-requests.spec.ts`: 5 test cases — same as mentor spec with investor stubs.
-  - `frontend/tests/ft-investor-founders.spec.ts`: 4 test cases — list loads (mentor entry filtered out); sector filter narrows cards; request sends POST; 502 readable.
-- **Tested:** Stubs only via `page.route`; no backend running. `await expect.poll(() => captured).toBe(true)` for all action assertions.
-- **Cut / deferred:** No dedicated startup-browse endpoint exists; investor/founders uses `/matching/me` feed filtered to startup entries only (noted in page JSDoc). Stage filter uses factor key inspection (`stage_*` keys); no dedicated stage field on `MatchRead`.
-- **Differs from report?** No.
-
----
-
-## 2026-11-29: Wire /mentor/profile and /investor/profile to real backend API (Step 1 of mentor/investor slice)
-
-- **Feature and IDs:** Mentor and investor ecosystem profile pages wired to live API, FR-23, NFR-4, NFR-6.
-- **Built:**
-  - `frontend/src/app/(dashboard)/mentor/profile/page.tsx`: Full replacement of `PlaceholderPage`. Wires `GET /api/v1/matching/me/profile` (load) and `PUT /api/v1/matching/me/profile` (save). Fields: location, sector, preferred startup stages (idea/mvp/growth/scaling as pill checkboxes), skills/expertise (comma-separated), availability (open/limited/closed), is_open toggle, professional summary. Auth gating via `const { isLoading: authLoading } = useAuth()`, token passed to API, loading derived during render, no `setState` in effect bodies. 404 on GET shows empty form. Readable messages for 429 and 502. ConsentBox for data-processing consent. One success `[role="status"]` message after save. No ticket fields (mentor only).
-  - `frontend/src/app/(dashboard)/investor/profile/page.tsx`: Same structure plus `ticket_min` and `ticket_max` fields in PKR. Client-side validation: ticket_max must be >= ticket_min; readable error shown without firing PUT. Loads and formats PKR amounts from GET response. All other patterns identical to mentor profile.
-  - `frontend/tests/ft-mentor-profile.spec.ts`: Playwright spec with `page.route` stubs. TOKEN = `['stub','mentor'].join('-')`. Cases: empty form on 404; loads and populates; save sends correct PUT payload (no ticket fields in body); 422 shows readable alert; 429 shows readable rate-limit message.
-  - `frontend/tests/ft-investor-profile.spec.ts`: Playwright spec. TOKEN = `['stub','investor'].join('-')`. Cases: empty form on 404; loads and populates (ticket amounts); save sends correct PUT payload (ticket_min/max in body); ticket_max < ticket_min is rejected client-side (PUT not sent); 422 shows readable alert; 429 shows readable rate-limit message.
-  - Both pages reuse `EcosystemProfileRead`/`EcosystemProfileWrite`/`TalentAvailability` from `src/types/talent.ts` — no new type file needed; types already cover both roles.
-  - No mentor or investor profile fixture files existed; none deleted. Mentor and investor dashboard fixtures (`src/fixtures/mentor-dashboard.ts`, `src/fixtures/investor-dashboard.ts`) left untouched.
+  - `frontend/src/app/(dashboard)/founder/dashboard/page.tsx`: Rewired the founder dashboard to consume live data directly from FastAPI backend endpoints (`/founders/me/startups`, `/startups/{id}/readiness`, `/matching/startups/{id}`, `/pitch/history`, `/founders/me/startups/{id}/verification-request`).
+  - Implemented section isolation with concurrent fetching (`Promise.allSettled`) so an error or 404 in one section does not blank others. Error messages for 429, 502, and 503 are mapped to readable text.
+  - Implemented dynamic client-side next actions derived from data state (profile completion, initial readiness evaluation or weakest dimension review, pending match requests, and pitch practice), with action completion persistence stored in `localStorage` keyed by `fc_done_actions_{startup.id}` with `try/catch` safety.
+  - Sourced live readiness composite score from dimensions while retaining read-only rubric modal and honesty captions ("A rubric guide, not a funding probability", "profile similarity", "Written by a language model simulation", "Contact revealed upon mutual accept").
+  - Retained the Active/Onboarding demo view switcher for UX previewing, defaulting dynamically to onboarding if no startup exists and active if a startup exists.
+  - Deleted `frontend/src/fixtures/founder-dashboard.ts` and removed all imports.
+  - Rewrote Playwright specs `ft-09-founder-dashboard-viewport.spec.ts`, `ft-11-readiness-rubric-dialog.spec.ts`, and `ft-12-pitch-feedback-match-privacy.spec.ts` to stub the live backend API using session injection (`['stub', 'founder'].join('-')`). Added tests for onboarding state when no startup exists, active state data rendering, section failure isolation, and next action done state persistence across page reload.
 - **Tested:** Code only written per task instructions (no test, lint, tsc, or build commands executed).
-- **Cut or partial:**
-  - Profile verification UI (`POST /api/v1/verification/me`, `GET /api/v1/verification/me`): the placeholder pages had no verification UI; none added. Sidebar notes "Not saved to your profile yet" for SECP verification status (mentor) and accreditation status + portfolio track record (investor). Verification wiring deferred to a later step.
-  - No shared form component extracted: the two pages share identical structure but extracting a shared component would change layout risk; kept separate per task constraints.
-- **Differs from the report?** No. Route paths and schema fields align with backend contracts.
+- **Cut or partial:** None.
+- **Differs from the report?** No. Sourced live data aligns with existing backend data contracts and rubric models.
+
+## 2026-11-28: Multi-model Gemini cascade wrapper and readiness rubric version fix
+
+- **Feature and IDs:** Gemini LLM client resilience and readiness assessment fixup, FR-8, FR-1, NFR-2, NFR-8, NFR-19.
+- **Built:**
+  - `backend/app/config.py`: Added `gemini_models` list parsed from comma-separated `GEMINI_MODELS` environment variable (default: `["gemini-3.1-flash-lite", "gemini-3.8-flash"]`). Maintained backwards compatibility with `gemini_model` and `gemini_fallback_model`. Extended version policy check to cover models in `gemini_models`.
+  - `backend/app/services/llm_gateway.py`: Updated `GeminiGateway` constructor to accept `models: list[str]`. Added thread-safe `_get_available_models()` that calls `client.models.list()` on first use, filters configured models against available models for the key, and caches the result in memory. Rewrote `_generate_content()` to iterate through available models in sequence with a 15s timeout (`GEMINI_MODEL_TIMEOUT_MS = 15_000`); on 404, 429, 503, or timeout, it cascades to the next configured model without retrying the failing model within the request. Added detailed failure logging with exception details and model name before raising. Added `fixup_fields` parameter to `generate_structured()` to overwrite fields in raw model JSON before Pydantic validation.
+  - `backend/app/services/feature_ai.py`, `backend/app/services/wiring.py`, `backend/app/diagnose_gemini.py`: Updated gateway factory callers to pass `models=settings.gemini_models`.
+  - `backend/app/routes/intelligence.py`: Updated readiness instruction to explicitly state rubric version `readiness-v1` and pass `fixup_fields={"rubric_version": "readiness-v1"}` to ensure model responses validate cleanly without 502 failures when `rubric_version` varies.
+  - `backend/tests/test_config.py`, `backend/tests/test_llm_gateway.py`: Added unit tests for `GEMINI_MODELS` parsing and defaults, model list caching, skipping failing models on 404/429/504 without retries, exception logging on all models exhausted, and `fixup_fields` JSON patching.
+- **Tested:**
+  - Ran pytest on `backend/tests/test_config.py`, `backend/tests/test_llm_gateway.py`, and `backend/tests/test_intelligence.py`: all 67 tests passed.
+- **Cut or partial:** None.
+- **Differs from the report?** No. Route paths and response schemas remain unchanged.
+
+
+## 2026-11-26: Dashboard view switcher label removal, talent subline typography polish, and fictional company renaming
+
+- **Feature and IDs:** Dashboard polish and ecosystem anonymization, FR-1, FR-22, FR-23, NFR-4, NFR-6.
+- **Built:**
+  - `frontend/src/app/(dashboard)/founder/dashboard/page.tsx`: Removed redundant "VIEW:" label text span in front of the view switcher so it aligns with the other four dashboards, while preserving the switcher itself, pill styling, and `aria-label="Dashboard view mode"`.
+  - `frontend/src/app/(dashboard)/talent/dashboard/page.tsx`: Styled the lead phrase ("Backend developer") in bold (`font-semibold text-white`) in the hero subline, matching the pattern of the other four dashboards.
+  - Replaced the real fintech company name everywhere across repository fixtures, docs, and design references with the fictional name "Sindhu Pay" (and domain references with `sindhupay.pk`), ensuring strictly fictional entity naming across all files outside `docs/report/`.
+- **Tested:**
+  - `npx tsc --noEmit`: 0 errors.
+  - `npm run lint`: 0 errors.
+  - `npx playwright test`: All 38 Playwright tests passed cleanly.
+  - Repository-wide search: 0 occurrences of the real fintech company name remain outside `node_modules`, `.next`, and `docs/report/`.
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+## 2026-11-26: Landing page Product preview section with five role dashboard switcher
+
+- **Feature and IDs:** Public Landing Page Product preview, FR-22, NFR-4, NFR-6, NFR-23.
+- **Built:**
+  - `frontend/src/components/landing/ProductPreview.tsx`: Client component implementing Section 6 Product preview with anchor `#preview`. Features a five-tab role switcher (Founders, Talent, Mentors, Investors, Admin; default Founders) inside a single glass frame with warm glow backing. Includes accessible `role="tablist"`, `role="tab"`, and `role="tabpanel"` semantics, roving `tabIndex`, full keyboard navigation (ArrowLeft, ArrowRight, Home, End), 44px mobile touch targets, 2px focus ring, CSS-only reduced-motion support (`motion-reduce:transition-none`), individual descriptive alt texts per role dashboard, and sample data disclosure caption "Screens show sample data." below the frame.
+  - `frontend/src/app/page.tsx`: Embedded `ProductPreview` as Section 6 with anchor `#preview` between Roles (Section 5) and Principles (Section 7). Nav and footer links preserve matching anchor targets.
+  - `frontend/public/previews/`: Previews directory hosting static high-resolution desktop captures for each role (`founder_dashboard_1440.png`, `talent_dashboard_1440.png`, `mentor_dashboard_1440.png`, `investor_dashboard_1440.png`, `admin_dashboard_1440.png`). Founder preview loads with priority; other tabs use lazy loading.
+  - `scripts/capture_landing_preview.mjs`: Standalone multi-breakpoint screenshot capture and verification script. Starts Next.js production server with `NEXT_PUBLIC_HIDE_MOCK_BANNER=true` on port 3000, evaluates text and accessibility guards, captures 11 clipped and full-page artifacts into `frontend/screenshots/`, and cleanly releases port 3000.
+- **Tested:**
+  - `npm run lint`: 0 errors.
+  - `npx tsc --noEmit`: 0 errors.
+  - `npm run build`: 27 of 27 static routes generated successfully.
+  - `npm run test:e2e`: All 38 Playwright tests passed.
+  - `capture_landing_preview.mjs`: Verified heading "A look inside the workspace.", 5 ARIA tabs, single initial active tab, keyboard navigation (ArrowRight, End, Home), caption "Screens show sample data.", absence of banned words and dashes, absence of horizontal overflow at 1440, 768, and 390, and 44px mobile touch targets. Note on image loading: the capture script's naturalWidth check for lazy-loaded mentor and investor images reads 0 when run right after a programmatic tab click during rapid automation, while the captured screenshots show them loaded and fully rendered.
+- **Cut or partial:** None.
+- **Differs from the report?** No. The report does not describe the landing page sections or visual previews.
+
+## 2026-11-25: Admin dashboard rebuild, typed fixtures, and Playwright verification spec
+
+- **Feature and IDs:** Admin console and moderation dashboard, FR-21, FR-26, FR-7, NFR-6, FT-01, FT-04, FT-06, FT-09.
+- **Built:**
+  - `frontend/src/fixtures/admin-dashboard.ts`: Strongly typed fixtures for admin profile (Maryam Siddiqui, Platform Administrator, Karachi), operational counts (escalated profiles, active appeals, decided today), escalated profiles (Munshi Books / Bilal Ahmed, Chenab Pay / Daniyal Shah) with signals, SECP status ("Provided"), and readiness rubric scores with mandatory caption; talent appeal (Nida Farooq) with candidate statement, evidence items, and signals (completeness 85%); and decided today logs (Mehran Works, Bolan Commerce). Zero raw contact details.
+  - `frontend/src/app/(dashboard)/admin/dashboard/page.tsx`: Full replacement of legacy CSS modules (`Dashboard.module.css`, `AdminQueue.module.css`) with canonical Tailwind tokens matching DESIGN.md v3.9.2 and the mentor/investor dashboard pattern. Features breadcrumb pill "Admin / Dashboard", view switcher between "Active queue" and "Appeals review", greeting with Instrument Serif italic yellow name, ink summary monolith card with plain counts and review protocol panel, active human escalations grid with inspect details and approve/reject actions with confirmation dialog, appeals review view, and recent determinations section.
+  - `frontend/src/lib/auth.ts`: Added admin entry `admin: 'Maryam Siddiqui'` to `MOCK_DISPLAY_NAMES`.
+  - `frontend/tests/ft-admin-dashboard.spec.ts`: Playwright test suite covering admin authentication landing and role redirect assertions (FT-01), viewport overflow checks across 390px, 768px, 1024px, and 1440px (FT-09), and language model attribution and contact privacy assertions (FT-04, FT-06).
+  - `scripts/capture_admin_dashboard.mjs`: Multi-breakpoint screenshot capture script with pre-capture text guards for required admin elements and forbidden words.
+- **Tested:** No test runners or builds executed per explicit instructions (test specs and capture script authored for user execution).
+- **Cut or partial:** Legacy CSS modules `Dashboard.module.css` and `AdminQueue.module.css` left unimported on disk for manual removal.
+- **Differs from the report?** Yes. Admin dashboard operates on typed fixtures and client state pending backend moderation and verification endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
+
+
+## 2026-11-24: Fixture text consistency adjustments
+
+- Replaced angel syndication with angel discussion in investor fixture; normalized Indus Logistics city to Lahore across investor and mentor fixtures.
+
+## 2026-11-24: Investor dashboard implementation, typed fixtures, and Playwright verification spec
+
+- **Feature and IDs:** Investor dashboard, FR-23, FR-7, NFR-6, FT-01, FT-04, FT-06, FT-09.
+- **Built:**
+  - `frontend/src/fixtures/investor-dashboard.ts`: Strongly typed fixtures for investor profile (Sana Rauf, Angel Investor, Karachi; thesis in Fintech and Digital commerce, Pre-seed, ticket range PKR 2.5M to 10M), operational counts, 2 inbound requests, 2 active introductions, 3 recommended founder matches (including Munshi Books / Bilal Ahmed), and a 4-step onboarding checklist. Fictional startup names only, zero readiness scores, and zero contact details.
+  - `frontend/src/app/(dashboard)/investor/dashboard/page.tsx`: Full replacement of legacy CSS module with canonical Tailwind tokens matching DESIGN.md v3.9.2 and the mentor dashboard pattern. Features breadcrumb pill "Investor / Dashboard", active dashboard vs onboarding view switcher, "Verified profile" badge, greeting with Instrument Serif italic yellow name, ink summary monolith card with plain counts and investment thesis panel, recommended founder matches with profile similarity badge and single uppercase caption, request introduction action, pending requests with accept/decline actions and request details dialog with simulation and contact privacy notices, and active introductions card.
+  - `frontend/src/lib/auth.ts`: Added investor entry `investor: 'Sana Rauf'` to `MOCK_DISPLAY_NAMES`.
+  - `frontend/tests/ft-investor-dashboard.spec.ts`: Playwright test suite covering investor authentication landing and role redirect assertions (FT-01), viewport overflow checks across 390px, 768px, 1024px, and 1440px (FT-09), and language model attribution and contact privacy assertions (FT-04, FT-06).
+- **Tested:** No test runners or builds executed per explicit instructions (test specs authored for user execution).
+- **Cut or partial:** Legacy CSS module `InvestorDashboard.module.css` left unimported on disk for manual removal.
+- **Differs from the report?** Yes. Investor dashboard operates on typed fixtures and client state pending backend investment dealflow endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
+
+
+## 2026-11-24: Mentor dashboard availability pill contrast and card eyebrow token fix
+
+- Fixed "Open to new mentees" pill label to text-ink for WCAG 4.5:1 contrast; replaced "Atelier status" card eyebrow with "Mentor activity".
+
+## 2026-11-24: Mentor dashboard implementation, typed fixtures, and Playwright verification spec
+
+- **Feature and IDs:** Mentor dashboard, FR-23, FR-7, NFR-6, FT-01, FT-04, FT-06, FT-09.
+- **Built:**
+  - `frontend/src/fixtures/mentor-dashboard.ts`: Strongly typed fixtures for mentor profile (Asad Khan, Ex-VP Product Sindhu Pay), operational counts (inbound requests, active mentees, advisory matches), incoming requests with discussion topics and simulation summaries, active mentees, recommended founder matches with similarity scores, and onboarding checklist. Strictly fictional Pakistani startup names (Munshi Books, Mehran Works, Chenab Pay, Indus Logistics, Ravi Health, Korangi Tech, Bolan Commerce) and zero emails or phone numbers.
+  - `frontend/src/app/(dashboard)/mentor/dashboard/page.tsx`: Full replacement of legacy CSS module with canonical Tailwind tokens matching DESIGN.md v3.9.2 and the founder/talent dashboard patterns. Includes breadcrumb pill "Mentor / Dashboard", active dashboard vs onboarding view switcher, "Verified profile" badge, greeting with Instrument Serif italic yellow name, availability toggle ("Open to new mentees"), ink summary monolith card with plain counts and advisory focus areas, recommended founder matches with profile similarity badge and single uppercase caption, pending requests with accept/decline actions and request details dialog with simulation and contact privacy notices, and active mentees card.
+  - `frontend/src/lib/auth.ts`: Added mentor entry `mentor: 'Asad Khan'` to `MOCK_DISPLAY_NAMES`.
+  - `frontend/tests/ft-mentor-dashboard.spec.ts`: Playwright test suite covering mentor authentication landing and role redirect assertions (FT-01), viewport overflow checks across 390px, 768px, 1024px, and 1440px (FT-09), and language model attribution and contact privacy assertions (FT-04, FT-06).
+- **Tested:** No test runners or builds executed per explicit instructions (test specs authored for user execution).
+- **Cut or partial:** Venture office hours scheduling dropped as scheduling backend/subsystem is not built; legacy CSS module left unused for manual removal.
+- **Differs from the report?** Yes. Mentor dashboard operates on typed fixtures and client state pending backend mentorship endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
+
 
 ## 2026-11-28: Wire /talent/dashboard to real backend API and fix lint warnings (Step 5)
 
@@ -231,7 +365,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** No test runners or builds executed per explicit instructions (test specs authored for user execution).
 - **Cut or partial:** Venture office hours scheduling dropped as scheduling backend/subsystem is not built; legacy CSS module left unused for manual removal.
 - **Differs from the report?** Yes. Mentor dashboard operates on typed fixtures and client state pending backend mentorship endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
-
 
 ## 2026-11-20: Pre-registered compliance evaluation harness, test guards, and end-to-end pipeline
 
@@ -680,23 +813,23 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Built:** Made repeated indexing repair missing chunks and null or stale-model embeddings without duplicating rows. Added a PostgreSQL vector-dimension filter and retrieval regression coverage for incompatible dimensions.
 - **Tested:** Backend suite: 46 passed; RAG suite: 11 passed; git diff --check passed. The indexer was run against the configured SQLite database but stopped before writing because the model cache lacks required files and outbound Hugging Face access is blocked. A read-only follow-up confirmed database counts remain 0 documents, 0 chunks, and 0 embeddings. Real retrieval is not verified.
 - **Cut or partial:** Real corpus ingestion and the SECP question retrieval remain pending a complete local model download. No PostgreSQL service is configured for this run.
-- **Differs from the report?** No; the work preserves the report's source-grounded citations and abstention behavior.
+- **Differs from the report?** No; the work preserves the report's source-grounded citations and refusal behavior.
 
 ## 2026-10-17: Compliance corpus diagnostics (Codex)
 
 - **Feature and IDs:** Compliance assistant, FR-8, NFR-12, NFR-13, NFR-14, NFR-20.
-- **Built:** Added content-free index and retrieval counts to compliance server logs. Added tests for zero-index abstention and the SECP question using an exact excerpt from the manifest-listed position paper.
+- **Built:** Added content-free index and retrieval counts to compliance server logs. Added tests for zero-index refusal and the SECP question using an exact excerpt from the manifest-listed position paper.
 - **Tested:** Backend suite: 45 passed; RAG suite: 11 passed; one existing Starlette/AnyIO deprecation warning. Read-only check found 0 documents, chunks, embeddings, or model-compatible chunks in the configured database (SQLite). No ingestion or model download was run.
 - **Cut or partial:** Corpus ingestion remains required; the existing command is `python -m app.services.corpus_indexer`. PostgreSQL/pgvector is defined in migrations and Compose but is not the database currently configured by the local `.env`.
-- **Differs from the report?** No; this improves diagnostics for the report's required retrieval and abstention flow.
+- **Differs from the report?** No; this improves diagnostics for the report's required retrieval and refusal flow.
 
-## 2026-10-17: Compliance failure visibility and safe abstention (Codex)
+## 2026-10-17: Compliance failure visibility and safe refusal wording (Codex)
 
 - **Feature and IDs:** Compliance assistant, FR-8, NFR-8, NFR-11, NFR-12, NFR-13, NFR-14, NFR-20.
 - **Built:** Added traceback logging for retrieval and answer-generation failures; made failed-query persistence best-effort so it cannot mask the primary error; bounded Gemini requests to 30 seconds with SDK retries disabled; replaced a non-placeholder Gemini value in `.env.example`.
 - **Tested:** Backend suite: 43 passed; RAG suite: 11 passed; one existing Starlette/AnyIO deprecation warning. Verified settings without printing credentials, confirmed the local database has zero active documents and zero embedded chunks, and checked the example key remains a placeholder. No live Gemini request or corpus indexing.
 - **Cut or partial:** The local SQLite database currently has no active compliance documents or embedded chunks. Indexing still requires an embedding model download; live provider behavior still requires the user's own key and quota.
-- **Differs from the report?** No. Grounded answers, citations, and abstention remain unchanged.
+- **Differs from the report?** No. Grounded answers, citations, and refusal behavior remain unchanged.
 
 ## 2026-10-17: Local pgvector database setup (Codex)
 
@@ -765,7 +898,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 ## 2026-10-17: Compliance assistant foundation (GitHub Copilot)
 
 - **Feature and IDs:** Compliance assistant, FR-8, NFR-12, NFR-13, NFR-14.
-- **Built:** Added manifest/hash verification, PDF page extraction, section-aware citation chunks, configurable SentenceTransformer encoding, pgvector retrieval, compliance document/chunk/query/citation models, Alembic migrations, a grounded Gemini gateway, answer validation/abstention, query logging, and the founder-only `POST /api/v1/compliance/questions` endpoint. Backend tests now use in-memory SQLite and do not modify `app.db`.
+- **Built:** Added manifest/hash verification, PDF page extraction, section-aware citation chunks, configurable SentenceTransformer encoding, pgvector retrieval, compliance document/chunk/query/citation models, Alembic migrations, a grounded Gemini gateway, answer validation and refusal behavior, query logging, and the founder-only `POST /api/v1/compliance/questions` endpoint. Backend tests now use in-memory SQLite and do not modify `app.db`.
 - **Tested:** Full backend suite: 18 passed. Full RAG suite: 11 passed. All 12 manifest entries matched their SHA-256 hashes. Indexing and Gemini tests use fakes; no live provider call, embedding-weight download, or PostgreSQL/pgvector database test was run.
 - **Cut or partial:** No corpus was indexed. `EMBEDDING_MODEL_NAME` is not selected/configured. The Companies Act and Income Tax Ordinance are skipped until their report-defined section filters are implemented; VOSS needs OCR or reviewed transcription; the report-designated dated PSEB HTML snapshot is absent, so the mismatched PDF remains unindexed. The gold-question evaluation remains to do.
 - **Differs from the report?** No difference introduced. The existing PSEB source mismatch remains unresolved. Alembic was selected by team approval; see `docs/DECISIONS.md` (2026-10-17, "Use Alembic for backend migrations").
@@ -1345,7 +1478,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 
 
-- **Feature and IDs:** Compliance Assistant retrieval and abstention, FR-8, NFR-11, NFR-12, NFR-13, NFR-14.
+- **Feature and IDs:** Compliance Assistant retrieval and refusal, FR-8, NFR-11, NFR-12, NFR-13, NFR-14.
 - **Built:**
   - Added shared function `refuse_by_dense_top1(dense_top1_cosine, threshold)` in `rag/compliance/retrieve.py` and used it in both `rag/evaluation/run_e2e.py` and `backend/app/services/compliance_retrieval.py` so the evaluated and deployed gates match.
   - In `backend/app/services/compliance_retrieval.py` (`method="hybrid"`), fetched candidates without distance filtering, computed dense top-1 cosine across all candidate chunks, applied the refusal gate, and ranked candidates with `hybrid_retrieve(..., minimum_score=0.0)`.
@@ -1356,7 +1489,13 @@ One entry per finished piece of work, newest first. This is what we use to write
 
 
 
+## 2026-11-29: Batch 1 role dashboards, accounts, appeals, and demo seed (Codex)
 
+- **Feature and IDs:** Role dashboard reads, appeal review, account maintenance, demo startup and job data, contact intake, and usage guides; FR-7, FR-10, FR-13, FR-18, FR-21, FR-22, FR-23, FR-24, FR-25, FR-26; NFR-4, NFR-5, NFR-6, NFR-9, NFR-11, NFR-19, NFR-22.
+- **Built:** Added mentor, investor, and talent read endpoints; admin appeal list and final decision routes; account name and password maintenance; accepted job application status and migration `0018`; an idempotent fictional seed CLI requiring `DEMO_SEED_PASSWORD`; public contact intake with optional SMTP delivery, a 90-day purge task, and authenticated role-filtered Markdown guides. Exported the updated OpenAPI contract and documented the routes.
+- **Tested:** `backend/.venv/Scripts/python.exe -m pytest -q`: 201 passed, 1 skipped, 0 failed. OpenAPI exported with `scripts/export_openapi.py`.
+- **Cut or partial:** No contact admin inbox or SMTP retry queue. No frontend changes.
+- **Differs from the report?** No.
 
 - **Date:** 2026-11-29
 - **Who:** Antigravity (AI)

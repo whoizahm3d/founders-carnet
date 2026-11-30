@@ -1,5 +1,4 @@
 import logging
-import secrets
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -20,22 +19,27 @@ from app.feature_models import (
     VerificationAppeal,
     VerificationDecision,
 )
-from app.models import ConsentRecord, OAuthIdentity, User
-from app.rate_limiter import AUTH_LIMIT, limiter
+from app.models import ConsentRecord, User
+from app.rate_limiter import AUTH_LIMIT, configure_rate_limiter_storage, limiter
+from app.routes.accounts import router as accounts_router
+from app.routes.admin_appeals import router as admin_appeals_router
 from app.routes.admin_verification import router as admin_verification_router
 from app.routes.compliance import router as compliance_router
+from app.routes.contact import router as contact_router
+from app.routes.dashboard import router as dashboard_router
 from app.routes.founders import router as founders_router
+from app.routes.guides import router as guides_router
 from app.routes.intelligence import router as intelligence_router
 from app.routes.jobs import router as jobs_router
 from app.routes.market_research import router as market_research_router
+from app.routes.oauth import router as oauth_router
+from app.routes.password_reset import router as password_reset_router
 from app.routes.resumes import router as resumes_router
 from app.routes.startup_verification import router as startup_verification_router
 from app.routes.verification import router as verification_router
 from app.schemas import (
-    AuthSessionResponse,
     ConsentStatusRead,
     DeletionRequestRead,
-    LinkedInSignInRequest,
     TokenResponse,
     UserLoginRequest,
     UserRead,
@@ -43,19 +47,22 @@ from app.schemas import (
     UserRole,
 )
 from app.security import create_access_token, hash_password, verify_password
-from app.services.feature_ai import clear_feature_clients
+from app.services.feature_ai import clear_feature_clients, warm_feature_encoder
 from app.services.llm_cache import clear_structured_response_cache
-from app.services.oauth import linkedin_provider
+from app.services.matching import clear_matching_embedding_caches
 from app.services.wiring import close_compliance_answer_service
 from app.verification_schemas import AdminStatsRead
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(application: FastAPI):
     try:
+        configure_rate_limiter_storage()
+        application.state.embedding_encoder = warm_feature_encoder()
         yield
     finally:
         close_compliance_answer_service()
+        clear_matching_embedding_caches()
         clear_feature_clients()
 
 
@@ -70,11 +77,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(compliance_router)
+app.include_router(contact_router)
+app.include_router(accounts_router)
+app.include_router(admin_appeals_router)
+app.include_router(dashboard_router)
 app.include_router(admin_verification_router)
 app.include_router(founders_router)
+app.include_router(guides_router)
 app.include_router(intelligence_router)
 app.include_router(jobs_router)
 app.include_router(market_research_router)
+app.include_router(oauth_router)
+app.include_router(password_reset_router)
 app.include_router(resumes_router)
 app.include_router(startup_verification_router)
 app.include_router(verification_router)
@@ -164,79 +178,6 @@ def register_user(role: UserRole, payload: UserRegisterRequest, request: Request
     db.commit()
     db.refresh(user)
     return user
-
-
-@app.post("/api/v1/auth/linkedin/{role}", response_model=AuthSessionResponse, status_code=status.HTTP_201_CREATED)
-def linkedin_sign_in(
-    role: UserRole,
-    payload: LinkedInSignInRequest,
-    response: Response,
-    db: Session = Depends(get_db),
-) -> AuthSessionResponse:
-    """Sign in through the provider boundary using the local fake provider (FR-17, FR-22)."""
-    _require_consent(payload.consent_accepted)
-    if get_settings().linkedin_provider.casefold() != "fake":
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Configured LinkedIn provider is unavailable",
-        )
-    try:
-        identity_data = linkedin_provider.authenticate(payload.authorization_code)
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="LinkedIn authentication failed",
-        ) from exc
-
-    identity = (
-        db.query(OAuthIdentity)
-        .filter(
-            OAuthIdentity.provider == "linkedin",
-            OAuthIdentity.provider_subject == identity_data.provider_subject,
-        )
-        .first()
-    )
-    if identity is not None:
-        if not identity.user.is_active:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED, detail="Account is disabled"
-            )
-        response.status_code = status.HTTP_200_OK
-        user = identity.user
-        return AuthSessionResponse(
-            access_token=create_access_token(subject=str(user.id), role=user.role, token_version=user.token_version),
-            user=UserRead.model_validate(user),
-        )
-
-    existing = db.query(User).filter(User.email == identity_data.email.lower()).first()
-    if existing is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail="User already exists"
-        )
-
-    user = User(
-        email=identity_data.email.lower(),
-        full_name=identity_data.full_name,
-        hashed_password=hash_password(secrets.token_urlsafe(32)),
-        role=role,
-        is_active=True,
-    )
-    db.add(user)
-    db.flush()
-    db.add(
-        OAuthIdentity(
-            user_id=user.id,
-            provider="linkedin",
-            provider_subject=identity_data.provider_subject,
-        )
-    )
-    _record_consent(db, user.id, "linkedin_registration")
-    db.commit()
-    db.refresh(user)
-    return AuthSessionResponse(
-        access_token=create_access_token(subject=str(user.id), role=user.role, token_version=user.token_version),
-        user=UserRead.model_validate(user),
-    )
 
 
 @app.post("/api/v1/auth/login", response_model=TokenResponse)

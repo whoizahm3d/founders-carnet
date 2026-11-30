@@ -43,7 +43,7 @@ Rules:
 | Pitch simulator (FR-3) | Multi-turn investor conversation, scored against a fixed rubric |
 | Market research synthesis (FR-4) | Live web sources; evidence kept apart from interpretation |
 | Resume and profile suggestions (FR-5) | Line-level before and after |
-| Compliance answers (FR-8) | Generated only from retrieved passages, with citations and abstention |
+| Compliance answers (FR-8) | Generated only from retrieved passages, with citations and refusal handling |
 | Portfolio link check (FR-20) | Returns consistent, inconsistent, or insufficient |
 
 ## Authored rules, not models

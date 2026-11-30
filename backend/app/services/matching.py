@@ -1,6 +1,10 @@
 """Deterministic FYP-1 matching factors; deliberately contains no LLM calls."""
 
+from collections import OrderedDict
 from collections.abc import Sequence
+from functools import lru_cache
+from threading import Lock
+from typing import Any
 
 from app.models import EcosystemProfile, Startup
 from app.services.compliance_retrieval import cosine_similarity
@@ -14,6 +18,45 @@ MATCH_WEIGHTS = {
     "ticket_fit": 0.15,
 }
 SEMANTIC_SIMILARITY_WEIGHT = 0.5
+_CANDIDATE_EMBEDDING_CACHE_LIMIT = 4096
+_candidate_embedding_cache: OrderedDict[
+    tuple[int, str, str], tuple[float, ...]
+] = OrderedDict()
+_candidate_embedding_cache_lock = Lock()
+
+
+@lru_cache(maxsize=1024)
+def encode_text_cached(encoder: Any, text: str) -> tuple[float, ...]:
+    """Cache a single normalized embedding for this encoder and exact text."""
+    return tuple(encoder.encode([text])[0])
+
+
+def cache_candidate_embedding(
+    profile_id: int,
+    source_hash: str | None,
+    model_name: str | None,
+    embedding: Sequence[float] | None,
+) -> tuple[float, ...]:
+    """Keep recently used, versioned candidate vectors in a bounded process cache."""
+    vector = tuple(float(value) for value in embedding) if embedding is not None else ()
+    if not source_hash or not model_name or not vector:
+        return vector
+    key = (profile_id, source_hash, model_name)
+    with _candidate_embedding_cache_lock:
+        cached = _candidate_embedding_cache.get(key)
+        if cached is not None:
+            _candidate_embedding_cache.move_to_end(key)
+            return cached
+        _candidate_embedding_cache[key] = vector
+        if len(_candidate_embedding_cache) > _CANDIDATE_EMBEDDING_CACHE_LIMIT:
+            _candidate_embedding_cache.popitem(last=False)
+    return vector
+
+
+def clear_matching_embedding_caches() -> None:
+    with _candidate_embedding_cache_lock:
+        _candidate_embedding_cache.clear()
+    encode_text_cached.cache_clear()
 
 
 def startup_match_text(startup: Startup) -> str:

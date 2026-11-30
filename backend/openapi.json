@@ -1,6 +1,122 @@
 {
   "components": {
     "schemas": {
+      "AdminAppealDecisionWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "approved",
+              "rejected"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "notes"
+        ],
+        "title": "AdminAppealDecisionWrite",
+        "type": "object"
+      },
+      "AdminAppealListItem": {
+        "properties": {
+          "added_evidence": {
+            "title": "Added Evidence",
+            "type": "string"
+          },
+          "appeal_id": {
+            "title": "Appeal Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decision_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Reason"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          },
+          "user_role": {
+            "title": "User Role",
+            "type": "string"
+          },
+          "verification_id": {
+            "title": "Verification Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "appeal_id",
+          "verification_id",
+          "user_id",
+          "user_role",
+          "reason",
+          "added_evidence",
+          "status",
+          "decision_reason",
+          "created_at",
+          "reviewed_by",
+          "reviewed_at"
+        ],
+        "title": "AdminAppealListItem",
+        "type": "object"
+      },
       "AdminAppealRead": {
         "properties": {
           "added_evidence": {
@@ -511,6 +627,54 @@
         "title": "ConsentStatusRead",
         "type": "object"
       },
+      "ContactMessageRead": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "status": {
+            "default": "received",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "ContactMessageRead",
+        "type": "object"
+      },
+      "ContactMessageWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "format": "email",
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "message"
+        ],
+        "title": "ContactMessageWrite",
+        "type": "object"
+      },
       "DeletionRequestRead": {
         "properties": {
           "account_disabled": {
@@ -764,6 +928,118 @@
         "title": "EcosystemProfileWrite",
         "type": "object"
       },
+      "EducationEntry": {
+        "additionalProperties": false,
+        "description": "One entry in the talent's education history.",
+        "properties": {
+          "degree": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Degree",
+            "type": "string"
+          },
+          "end_year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1950.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Year"
+          },
+          "field_of_study": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Of Study"
+          },
+          "institution": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Institution",
+            "type": "string"
+          },
+          "start_year": {
+            "maximum": 2100.0,
+            "minimum": 1950.0,
+            "title": "Start Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "institution",
+          "degree",
+          "start_year"
+        ],
+        "title": "EducationEntry",
+        "type": "object"
+      },
+      "ExperienceEntry": {
+        "additionalProperties": false,
+        "description": "One entry in the talent's work-history list.",
+        "properties": {
+          "company": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Company",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "end_year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1950.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Year"
+          },
+          "role": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Role",
+            "type": "string"
+          },
+          "start_year": {
+            "maximum": 2100.0,
+            "minimum": 1950.0,
+            "title": "Start Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "company",
+          "role",
+          "start_year"
+        ],
+        "title": "ExperienceEntry",
+        "type": "object"
+      },
       "FounderJobApplicationRead": {
         "properties": {
           "candidate_email": {
@@ -807,6 +1083,7 @@
               "submitted",
               "reviewing",
               "shortlisted",
+              "accepted",
               "rejected",
               "withdrawn"
             ],
@@ -925,6 +1202,58 @@
         "title": "FounderProfileWrite",
         "type": "object"
       },
+      "GuideListRead": {
+        "properties": {
+          "guides": {
+            "items": {
+              "$ref": "#/components/schemas/GuideRead"
+            },
+            "title": "Guides",
+            "type": "array"
+          }
+        },
+        "required": [
+          "guides"
+        ],
+        "title": "GuideListRead",
+        "type": "object"
+      },
+      "GuideRead": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "all",
+              "founder",
+              "talent",
+              "mentor",
+              "investor",
+              "admin"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "role",
+          "body"
+        ],
+        "title": "GuideRead",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -936,6 +1265,113 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "InvestorFounderMatch": {
+        "properties": {
+          "contact_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Email"
+          },
+          "founder_name": {
+            "title": "Founder Name",
+            "type": "string"
+          },
+          "founder_user_id": {
+            "title": "Founder User Id",
+            "type": "integer"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "match_id": {
+            "title": "Match Id",
+            "type": "integer"
+          },
+          "mutual_acceptance": {
+            "title": "Mutual Acceptance",
+            "type": "boolean"
+          },
+          "profile_similarity": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Profile Similarity",
+            "type": "number"
+          },
+          "request_status": {
+            "enum": [
+              "recommended",
+              "pending",
+              "accepted",
+              "declined"
+            ],
+            "title": "Request Status",
+            "type": "string"
+          },
+          "sector": {
+            "title": "Sector",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "startup_id": {
+            "title": "Startup Id",
+            "type": "integer"
+          },
+          "startup_name": {
+            "title": "Startup Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "match_id",
+          "founder_user_id",
+          "founder_name",
+          "startup_id",
+          "startup_name",
+          "sector",
+          "stage",
+          "location",
+          "profile_similarity",
+          "request_status",
+          "mutual_acceptance",
+          "contact_email"
+        ],
+        "title": "InvestorFounderMatch",
+        "type": "object"
+      },
+      "InvestorFoundersRead": {
+        "properties": {
+          "founders": {
+            "items": {
+              "$ref": "#/components/schemas/InvestorFounderMatch"
+            },
+            "title": "Founders",
+            "type": "array"
+          },
+          "inbound_requests": {
+            "items": {
+              "$ref": "#/components/schemas/InvestorFounderMatch"
+            },
+            "title": "Inbound Requests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "founders",
+          "inbound_requests"
+        ],
+        "title": "InvestorFoundersRead",
         "type": "object"
       },
       "JobApplicationCreate": {
@@ -964,6 +1400,7 @@
             "enum": [
               "reviewing",
               "shortlisted",
+              "accepted",
               "rejected"
             ],
             "title": "Status",
@@ -1434,6 +1871,191 @@
           "contact_email"
         ],
         "title": "MatchRead",
+        "type": "object"
+      },
+      "MentorMatchItem": {
+        "properties": {
+          "contact_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Email"
+          },
+          "founder_name": {
+            "title": "Founder Name",
+            "type": "string"
+          },
+          "founder_user_id": {
+            "title": "Founder User Id",
+            "type": "integer"
+          },
+          "match_id": {
+            "title": "Match Id",
+            "type": "integer"
+          },
+          "mutual_acceptance": {
+            "title": "Mutual Acceptance",
+            "type": "boolean"
+          },
+          "profile_similarity": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Profile Similarity",
+            "type": "number"
+          },
+          "request_status": {
+            "enum": [
+              "recommended",
+              "pending",
+              "accepted",
+              "declined"
+            ],
+            "title": "Request Status",
+            "type": "string"
+          },
+          "startup_id": {
+            "title": "Startup Id",
+            "type": "integer"
+          },
+          "startup_name": {
+            "title": "Startup Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "match_id",
+          "startup_id",
+          "startup_name",
+          "founder_user_id",
+          "founder_name",
+          "profile_similarity",
+          "request_status",
+          "mutual_acceptance",
+          "contact_email"
+        ],
+        "title": "MentorMatchItem",
+        "type": "object"
+      },
+      "MentorRequestsRead": {
+        "properties": {
+          "active_mentees": {
+            "items": {
+              "$ref": "#/components/schemas/MentorMatchItem"
+            },
+            "title": "Active Mentees",
+            "type": "array"
+          },
+          "incoming_requests": {
+            "items": {
+              "$ref": "#/components/schemas/MentorMatchItem"
+            },
+            "title": "Incoming Requests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "incoming_requests",
+          "active_mentees"
+        ],
+        "title": "MentorRequestsRead",
+        "type": "object"
+      },
+      "OAuthStateRead": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "expires_at"
+        ],
+        "title": "OAuthStateRead",
+        "type": "object"
+      },
+      "PasswordChangeWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "current_password": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordChangeWrite",
+        "type": "object"
+      },
+      "PasswordResetMessage": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "PasswordResetMessage",
+        "type": "object"
+      },
+      "PasswordResetRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "PasswordResetRequest",
+        "type": "object"
+      },
+      "PasswordResetWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "new_password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "New Password",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 256,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "new_password"
+        ],
+        "title": "PasswordResetWrite",
         "type": "object"
       },
       "PitchAnswer": {
@@ -2527,6 +3149,7 @@
               "submitted",
               "reviewing",
               "shortlisted",
+              "accepted",
               "rejected",
               "withdrawn"
             ],
@@ -2560,6 +3183,140 @@
         "title": "TalentJobApplicationRead",
         "type": "object"
       },
+      "TalentMatch": {
+        "properties": {
+          "contact_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Email"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "match_id": {
+            "title": "Match Id",
+            "type": "integer"
+          },
+          "mutual_acceptance": {
+            "title": "Mutual Acceptance",
+            "type": "boolean"
+          },
+          "open_roles": {
+            "items": {
+              "$ref": "#/components/schemas/TalentOpenRole"
+            },
+            "title": "Open Roles",
+            "type": "array"
+          },
+          "profile_similarity": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Profile Similarity",
+            "type": "number"
+          },
+          "request_status": {
+            "enum": [
+              "recommended",
+              "pending",
+              "accepted",
+              "declined"
+            ],
+            "title": "Request Status",
+            "type": "string"
+          },
+          "sector": {
+            "title": "Sector",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "startup_id": {
+            "title": "Startup Id",
+            "type": "integer"
+          },
+          "startup_name": {
+            "title": "Startup Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "match_id",
+          "startup_id",
+          "startup_name",
+          "sector",
+          "stage",
+          "location",
+          "profile_similarity",
+          "request_status",
+          "mutual_acceptance",
+          "contact_email",
+          "open_roles"
+        ],
+        "title": "TalentMatch",
+        "type": "object"
+      },
+      "TalentMatchesRead": {
+        "properties": {
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/TalentMatch"
+            },
+            "title": "Matches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "matches"
+        ],
+        "title": "TalentMatchesRead",
+        "type": "object"
+      },
+      "TalentOpenRole": {
+        "properties": {
+          "employment_type": {
+            "enum": [
+              "job",
+              "internship"
+            ],
+            "title": "Employment Type",
+            "type": "string"
+          },
+          "is_remote": {
+            "title": "Is Remote",
+            "type": "boolean"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "integer"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "title",
+          "employment_type",
+          "location",
+          "is_remote"
+        ],
+        "title": "TalentOpenRole",
+        "type": "object"
+      },
       "TalentProfileRead": {
         "properties": {
           "consent_version": {
@@ -2570,6 +3327,22 @@
             "format": "date-time",
             "title": "Consented At",
             "type": "string"
+          },
+          "education": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Education",
+            "type": "array"
+          },
+          "experience": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Experience",
+            "type": "array"
           },
           "github_url": {
             "anyOf": [
@@ -2582,9 +3355,42 @@
             ],
             "title": "Github Url"
           },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "portfolio_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portfolio Url"
           },
           "user_id": {
             "title": "User Id",
@@ -2595,6 +3401,11 @@
           "id",
           "user_id",
           "github_url",
+          "headline",
+          "linkedin_url",
+          "portfolio_url",
+          "experience",
+          "education",
           "consent_version",
           "consented_at"
         ],
@@ -2608,6 +3419,22 @@
             "title": "Consent Accepted",
             "type": "boolean"
           },
+          "education": {
+            "items": {
+              "$ref": "#/components/schemas/EducationEntry"
+            },
+            "maxItems": 5,
+            "title": "Education",
+            "type": "array"
+          },
+          "experience": {
+            "items": {
+              "$ref": "#/components/schemas/ExperienceEntry"
+            },
+            "maxItems": 10,
+            "title": "Experience",
+            "type": "array"
+          },
           "github_url": {
             "anyOf": [
               {
@@ -2620,6 +3447,44 @@
               }
             ],
             "title": "Github Url"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "portfolio_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portfolio Url"
           }
         },
         "required": [
@@ -2663,6 +3528,22 @@
           "password"
         ],
         "title": "UserLoginRequest",
+        "type": "object"
+      },
+      "UserProfileUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "full_name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Full Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name"
+        ],
+        "title": "UserProfileUpdate",
         "type": "object"
       },
       "UserRead": {
@@ -2889,6 +3770,143 @@
           }
         },
         "summary": "Health Check"
+      }
+    },
+    "/api/v1/admin/appeals": {
+      "get": {
+        "operationId": "list_appeals_api_v1_admin_appeals_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "pending",
+              "enum": [
+                "pending",
+                "approved",
+                "rejected"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminAppealListItem"
+                  },
+                  "title": "Response List Appeals Api V1 Admin Appeals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Appeals",
+        "tags": [
+          "admin appeals"
+        ]
+      }
+    },
+    "/api/v1/admin/appeals/{appeal_id}/decision": {
+      "post": {
+        "operationId": "decide_appeal_api_v1_admin_appeals__appeal_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appeal_id",
+            "required": true,
+            "schema": {
+              "title": "Appeal Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminAppealDecisionWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAppealListItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide Appeal",
+        "tags": [
+          "admin appeals"
+        ]
       }
     },
     "/api/v1/admin/startups/verification-queue": {
@@ -3188,10 +4206,50 @@
         ]
       }
     },
-    "/api/v1/auth/linkedin/{role}": {
+    "/api/v1/auth/forgot-password": {
       "post": {
-        "description": "Sign in through the provider boundary using the local fake provider (FR-17, FR-22).",
-        "operationId": "linkedin_sign_in_api_v1_auth_linkedin__role__post",
+        "operationId": "request_password_reset_api_v1_auth_forgot_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResetMessage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Password Reset",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/github/{role}": {
+      "post": {
+        "operationId": "github_sign_in_api_v1_auth_github__role__post",
         "parameters": [
           {
             "in": "path",
@@ -3205,6 +4263,15 @@
                 "investor"
               ],
               "title": "Role",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-OAuth-State",
+            "required": true,
+            "schema": {
+              "title": "X-Oauth-State",
               "type": "string"
             }
           }
@@ -3241,7 +4308,144 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Linkedin Sign In"
+        "summary": "Github Sign In",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/google/{role}": {
+      "post": {
+        "operationId": "google_sign_in_api_v1_auth_google__role__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "enum": [
+                "founder",
+                "talent",
+                "mentor",
+                "investor"
+              ],
+              "title": "Role",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-OAuth-State",
+            "required": true,
+            "schema": {
+              "title": "X-Oauth-State",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkedInSignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Google Sign In",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/linkedin/{role}": {
+      "post": {
+        "operationId": "linkedin_sign_in_api_v1_auth_linkedin__role__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "enum": [
+                "founder",
+                "talent",
+                "mentor",
+                "investor"
+              ],
+              "title": "Role",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-OAuth-State",
+            "required": true,
+            "schema": {
+              "title": "X-Oauth-State",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkedInSignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Linkedin Sign In",
+        "tags": [
+          "authentication"
+        ]
       }
     },
     "/api/v1/auth/login": {
@@ -3356,6 +4560,82 @@
         "summary": "Register User"
       }
     },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "operationId": "reset_password_api_v1_auth_reset_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Password",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/{provider}/state": {
+      "get": {
+        "operationId": "create_oauth_state_api_v1_auth__provider__state_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthStateRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Oauth State",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
     "/api/v1/compliance/questions": {
       "post": {
         "operationId": "ask_compliance_question_api_v1_compliance_questions_post",
@@ -3399,6 +4679,47 @@
         "summary": "Ask Compliance Question",
         "tags": [
           "compliance"
+        ]
+      }
+    },
+    "/api/v1/contact": {
+      "post": {
+        "operationId": "create_contact_message_api_v1_contact_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactMessageWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactMessageRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Contact Message",
+        "tags": [
+          "contact"
         ]
       }
     },
@@ -3703,6 +5024,93 @@
         "summary": "Request Startup Verification",
         "tags": [
           "startup verification"
+        ]
+      }
+    },
+    "/api/v1/guides": {
+      "get": {
+        "operationId": "list_guides_api_v1_guides_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuideListRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Guides",
+        "tags": [
+          "guides"
+        ]
+      }
+    },
+    "/api/v1/investors/me/founders": {
+      "get": {
+        "operationId": "read_investor_founders_api_v1_investors_me_founders_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestorFoundersRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Investor Founders",
+        "tags": [
+          "dashboard reads"
         ]
       }
     },
@@ -4521,6 +5929,67 @@
         ]
       }
     },
+    "/api/v1/mentors/me/requests": {
+      "get": {
+        "operationId": "read_mentor_requests_api_v1_mentors_me_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MentorRequestsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Mentor Requests",
+        "tags": [
+          "dashboard reads"
+        ]
+      }
+    },
     "/api/v1/pitch/history": {
       "get": {
         "operationId": "pitch_history_api_v1_pitch_history_get",
@@ -5262,6 +6731,67 @@
         ]
       }
     },
+    "/api/v1/talent/me/matches": {
+      "get": {
+        "operationId": "read_talent_matches_api_v1_talent_me_matches_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TalentMatchesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Talent Matches",
+        "tags": [
+          "dashboard reads"
+        ]
+      }
+    },
     "/api/v1/talent/me/profile": {
       "get": {
         "operationId": "read_talent_profile_api_v1_talent_me_profile_get",
@@ -5354,6 +6884,50 @@
           }
         ],
         "summary": "Read Current User"
+      },
+      "patch": {
+        "operationId": "update_current_user_api_v1_users_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserProfileUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Current User",
+        "tags": [
+          "account"
+        ]
       }
     },
     "/api/v1/users/me/consent/withdraw": {
@@ -5402,6 +6976,45 @@
           }
         ],
         "summary": "Request Account Deletion"
+      }
+    },
+    "/api/v1/users/me/password": {
+      "post": {
+        "operationId": "change_password_api_v1_users_me_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChangeWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change Password",
+        "tags": [
+          "account"
+        ]
       }
     },
     "/api/v1/verification/me": {

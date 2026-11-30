@@ -120,13 +120,13 @@ Re-embedding is required on any existing database. Two separate steps:
 
 **ruff format status:** `ruff check .` passes on the backend. `ruff format --check .` reports 30 pre-existing files that would be reformatted; none were introduced by this branch. Whether CI enforces format checking should be confirmed before merging.
 
-**Why:** Aligns the production serving path with the evaluated design. The refusal gate threshold 0.8428 was tuned specifically on E5 cosine scores. Using MPNet at serving time while the threshold was tuned on E5 would invalidate the abstention calibration.
+**Why:** Aligns the production serving path with the evaluated design. The refusal gate threshold 0.8428 was tuned specifically on E5 cosine scores. Using MPNet at serving time while the threshold was tuned on E5 would invalidate the refusal calibration.
 
 **Follow-ups:** Run `backend/scripts/reembed_all.py` on any existing database before deploying. Update `docs/ai_rag_and_model_training_playbook.md` Section 4.1. Profile embeddings in `ecosystem_profiles` must also be regenerated since the matching query in `backend/app/routes/intelligence.py` filters candidates by `EcosystemProfile.embedding_model == embedding_model`; existing MPNet-encoded profiles will not be returned.
 
 ## 2026-11-21: Shared dense top-1 cosine refusal gate and hybrid ranking alignment
 
-**Context:** Compliance RAG system retrieval pipeline and abstention gating (FR-8, NFR-11 to NFR-14, Section 4.4 and Section 4.5 of the report). Synchronizing the deployed service refusal logic with the pre-registered evaluation design.
+**Context:** Compliance RAG system retrieval pipeline and refusal gating (FR-8, NFR-11 to NFR-14, Section 4.4 and Section 4.5 of the report). Synchronizing the deployed service refusal logic with the pre-registered evaluation design.
 
 **What we tried:** The previous hybrid retrieval path applied `minimum_score` directly to dense rows, BM25 rows, and the fused reciprocal rank fusion (RRF) score `min(1.0, score * (rrf_k + 1) / 2.0)`.
 
@@ -146,7 +146,7 @@ Re-embedding is required on any existing database. Two separate steps:
 
 **Context:** Compliance RAG system evaluation (FR-8, NFR-11 to NFR-14, Research Question 2, Section 4.5 of the project report and playbook). Establishing the primary deployed retrieval pipeline, refusal gate threshold, and the protocol for the single held-out test split evaluation.
 
-**What we tried:** Benchmarked dense, BM25, and hybrid (RRF k=60) retrieval on the 12 development questions (9 answerable, 3 unanswerable) across MPNet and multilingual-e5-base. Tuned the abstention threshold on the 3 unanswerable dev questions and evaluated default (0.4) vs tuned thresholds.
+**What we tried:** Benchmarked dense, BM25, and hybrid (RRF k=60) retrieval on the 12 development questions (9 answerable, 3 unanswerable) across MPNet and multilingual-e5-base. Tuned the refusal threshold on the 3 unanswerable dev questions and evaluated default (0.4) vs tuned thresholds.
 
 **What we found:** On the development split (n=9 answerable questions), MPNet hybrid and E5 hybrid both achieved 8/9 Recall@5 hits (88.9%, Wilson 95% interval [0.565, 0.980]), and E5 BM25 also scored 8/9 hits. With n=9, confidence intervals are broad and dev results do not statistically separate the configurations. However, BM25 alone cannot match across English queries and Urdu or mixed-language statutory texts, which is a core project requirement. On the 3 unanswerable dev questions, E5 dense top-1 cosine scores separated negatives from positives with an optimal threshold of 0.8428 (tied range 0.842750 to 0.842938).
 
@@ -162,17 +162,17 @@ Re-embedding is required on any existing database. Two separate steps:
 
 ## 2026-11-20: BM25 score normalization fix and dev-12 re-run
 
-**Context:** The BM25 retriever in `rag/compliance/retrieve.py` is used in the hybrid retrieval pipeline and its top score drives abstention threshold tuning. The score feeds directly into the hybrid RRF signal and determines whether a question is abstained on.
+**Context:** The BM25 retriever in `rag/compliance/retrieve.py` is used in the hybrid retrieval pipeline and its top score drives refusal-threshold tuning. The score feeds directly into the hybrid RRF signal and determines whether a question is refused.
 
 **What we tried:** Inspected the original `bm25()` function in `rag/compliance/retrieve.py`. The old normalization divided each BM25Plus raw score by `max(scores)`, which forces the top result of every query to score exactly 1.0 regardless of actual match quality.
 
-**What we found:** Scores normalized to the query-specific maximum are not comparable across queries. Every query's top result gets 1.0, so the abstention threshold cannot distinguish a strong match from a weak one. After the fix, the BM25 top score for a question like q017 (outside corpus) is visibly lower than for q001 (strong lexical match). The old retrieval results show all BM25 top scores as 1.0, confirming the bug.
+**What we found:** Scores normalized to the query-specific maximum are not comparable across queries. Every query's top result gets 1.0, so the refusal threshold cannot distinguish a strong match from a weak one. After the fix, the BM25 top score for a question like q017 (outside corpus) is visibly lower than for q001 (strong lexical match). The old retrieval results show all BM25 top scores as 1.0, confirming the bug.
 
 **Decision:** Replace the in-query maximum normalization with a theoretical upper bound: `sum(IDF(token) * (k1 + 1 + delta) for token in unique_query_tokens)`. This bound is the maximum score any single document could receive for the query given the corpus IDF values, so scores are calibrated and cross-query comparable. All returned scores are still clamped to [0, 1].
 
-**Why:** Cross-query comparable BM25 scores are required for the hybrid abstention threshold to generalize. With the old normalization the threshold had no signal from BM25 top scores.
+**Why:** Cross-query comparable BM25 scores are required for the hybrid refusal threshold to generalize. With the old normalization the threshold had no signal from BM25 top scores.
 
-**Follow-ups:** Dev-12 re-run results (retrieval.csv, retrieval_summary.csv, abstention_tuning.csv) supersede the dev-6 results archived as `retrieval_dev6_superseded.csv`. The report must reflect the new BM25 normalization method and the tuned abstention threshold from the dev-12 run. Update pending-report-changes.md.
+**Follow-ups:** Dev-12 re-run results (retrieval.csv, retrieval_summary.csv, abstention_tuning.csv) supersede the dev-6 results archived as `retrieval_dev6_superseded.csv`. The report must reflect the new BM25 normalization method and the tuned refusal threshold from the dev-12 run. Update pending-report-changes.md.
 
 ## 2026-11-19: Expand the compliance evaluation development split
 
@@ -182,7 +182,7 @@ Re-embedding is required on any existing database. Two separate steps:
 
 **What we found:** Six new answerable questions were written after that first development run. Adding them grows the development split from 6 to 12 questions. The test split remains unchanged at 14 questions.
 
-**Decision:** Add the six new answerable questions to the development split only. Re-run the development retrieval evaluation and tune abstention thresholds again before relying on any development metrics. Do not change or run the test split.
+**Decision:** Add the six new answerable questions to the development split only. Re-run the development retrieval evaluation and tune refusal thresholds again before relying on any development metrics. Do not change or run the test split.
 
 **Why:** The prior development metrics and tuned thresholds were based on six questions, so they do not measure the expanded development set. Preserving the test split protects its held-out status.
 
@@ -838,11 +838,21 @@ Dated entries, newest first. Each entry has the context, what was tried, what wa
 
 **Context:** Background profile embeddings could not distinguish unchanged source text from a profile requiring regeneration.
 
-**Decision:** Add nullable `ecosystem_profiles.source_hash` in migration 0015. Embedding tasks compare SHA-256 source text and encoder model before writing, and a batch task repairs missing, stale, or model-mismatched vectors.
+**Decision:** Add nullable `ecosystem_profiles.source_hash` in migration 0017. Embedding tasks compare SHA-256 source text and encoder model before writing, and a batch task repairs missing, stale, or model-mismatched vectors.
 
 **Why:** A nullable migration keeps existing databases upgrade-safe; the batch task fills legacy hashes and is safe to rerun.
 
 **Follow-ups:** Track task outcomes without logging profile content or identifiers.
+
+## 2026-11-29: Linearize Alembic history after conflict recovery
+
+**Context:** The startup verification migration and profile verification migration reused revision identifiers, and both compliance metadata repair and profile embedding freshness declared revision `0016`. The conflict markers also prevented Alembic from loading the startup migration.
+
+**Decision:** Keep compliance metadata at `0013`, startup verification at `0014`, verification blocks and talent SECP support at `0015`, compliance metadata repair at `0016`, and profile `source_hash` at `0017`. Rebuild disposable databases from `base`; no shared database has been migrated with this repaired sequence.
+
+**Why:** A single linear revision chain gives fresh databases one unambiguous upgrade and downgrade path without changing the migration operations.
+
+**Follow-ups:** Rebuild local disposable databases from base before using the repaired schema.
 ## 2026-11-17: Remove cohort metrics, stage label, and vetted-investor claim from Founder Dashboard
 
 **Context:** The Founder Dashboard prototype displayed a "Cohort target" stat, an "SME bookings" stat, a "Series Seed" stage label in the breadcrumb, and a "Visible to vetted investors" badge subline. None of these appears in DESIGN.md as a required element, and they all constitute either invented statistics or premature claims about investor access.
@@ -870,3 +880,14 @@ Dated entries, newest first. Each entry has the context, what was tried, what wa
 - Decision: raised max_output_tokens from 1200 to 4096 on the shared JSON generation call (_generate_json), the path used for compliance answers. Nothing else changed: temperature stays 0, prompts and prompt versions are unchanged, and retrieval is untouched.
 - Scope: this only gives the model room to finish. It does not change what the evaluation measures. It is committed before the test split so that dev and test use the same gateway.
 - Open: the final model id is pinned after the dev e2e completes. The free tier allows 20 requests per day per model, so runs resume from the disk cache.
+
+
+## 2026-11-29: Store dashboard guides as Markdown and retain contact messages for 90 days
+
+**Context:** Batch 1 needed authenticated role-specific guides and a public contact form. The guide storage mechanism and contact retention period were undecided in the implementation plan.
+
+**Decision:** Store shared and role-specific guides as Markdown files in `backend/guides/`. Store contact form submissions in the database, enable SMTP notification only when `ADMIN_CONTACT_EMAIL` and required SMTP settings are configured, and purge messages after 90 days.
+
+**Why:** Markdown keeps guide content versioned without another database table. A fixed 90-day retention period gives the public form an explicit deletion schedule; message delivery failure does not discard the saved submission.
+
+**Follow-ups:** Celery Beat runs the scheduled purge daily. No admin inbox or SMTP retry queue is included.

@@ -1,10 +1,10 @@
 # Data dictionary
 
-Generated from SQLAlchemy `Base.metadata` on 2026-11-22. Physical table and column names below are model-backed. The 37-table FYP-1 design comparison is in `schema_gap_report.md`; unbuilt design concepts remain designed for FYP-2.
+Generated from SQLAlchemy `Base.metadata` on 2026-11-29. Physical table and column names below are model-backed. The 37-table FYP-1 design comparison is in `schema_gap_report.md`; unbuilt design concepts remain designed for FYP-2.
 
 Implementation choice: Option A, regenerate this dictionary from real models; the report schema is tracked separately in the schema gap report.
 
-Physical SQLAlchemy tables: 27
+Physical SQLAlchemy tables: 28
 
 | Physical table | Columns (name: type; nullable; foreign key) |
 |---|---|
@@ -12,6 +12,7 @@ Physical SQLAlchemy tables: 27
 | `compliance_citations` | `id`: INTEGER; required; `query_id`: INTEGER; required; FK `compliance_queries.id`; `chunk_id`: INTEGER; required; FK `compliance_chunks.id`; `rank`: INTEGER; required |
 | `compliance_documents` | `id`: INTEGER; required; `file_name`: VARCHAR(255); required; `title`: VARCHAR(255); required; `issuing_body`: VARCHAR(100); required; `document_type`: VARCHAR(50); required; `source_url`: TEXT; required; `effective_date`: VARCHAR(32); nullable; `consolidation_date`: VARCHAR(32); nullable; `retrieved_at`: VARCHAR(32); nullable; `content_sha256`: VARCHAR(64); required; `scope_note`: TEXT; required; `is_active`: BOOLEAN; required |
 | `compliance_queries` | `id`: INTEGER; required; `user_id`: INTEGER; required; FK `users.id`; `question`: TEXT; required; `answer_text`: TEXT; nullable; `outcome`: VARCHAR(20); required; `abstention_reason`: VARCHAR(100); nullable; `passage_count`: INTEGER; required; `latency_ms`: INTEGER; required; `prompt_version`: VARCHAR(100); nullable; `created_at`: DATETIME; required |
+| `contact_messages` | `id`: INTEGER; required; `name`: VARCHAR(120); required; `email`: VARCHAR(254); required; `message`: TEXT; required; `created_at`: DATETIME; required |
 | `consent_records` | `id`: INTEGER; required; `user_id`: INTEGER; required; FK `users.id`; `consent_type`: VARCHAR(80); required; `consent_version`: VARCHAR(80); required; `accepted_at`: DATETIME; required; `withdrawn_at`: DATETIME; nullable; `source`: VARCHAR(30); required |
 | `ecosystem_profiles` | `id`: INTEGER; required; `user_id`: INTEGER; required; FK `users.id`; `sector`: VARCHAR(100); required; `stages`: JSON; required; `skills`: JSON; required; `availability`: VARCHAR(30); required; `ticket_min`: FLOAT; nullable; `ticket_max`: FLOAT; nullable; `location`: VARCHAR(255); required; `summary`: TEXT; required; `consent_version`: VARCHAR(50); required; `consented_at`: DATETIME; required; `is_open`: BOOLEAN; required; `embedding`: VECTOR; nullable; `embedding_model`: VARCHAR(255); nullable; `source_hash`: VARCHAR(64); nullable; `updated_at`: DATETIME; required |
 | `founder_profiles` | `id`: INTEGER; required; `user_id`: INTEGER; required; FK `users.id`; `bio`: TEXT; nullable; `location`: VARCHAR(255); nullable; `consent_version`: VARCHAR(50); required; `consented_at`: DATETIME; required; `created_at`: DATETIME; required; `updated_at`: DATETIME; required |
@@ -22,6 +23,8 @@ Physical SQLAlchemy tables: 27
 | `market_research_reports` | `id`: INTEGER; required; `startup_id`: INTEGER; required; FK `startups.id`; `question`: TEXT; required; `status`: VARCHAR(30); required; `interpretation`: JSON; nullable; `evidence`: JSON; required; `prompt_version`: VARCHAR(80); required; `model_name`: VARCHAR(100); required; `created_at`: DATETIME; required |
 | `match_records` | `id`: INTEGER; required; `startup_id`: INTEGER; required; FK `startups.id`; `candidate_user_id`: INTEGER; required; FK `users.id`; `factors`: JSON; required; `similarity`: FLOAT; required; `score`: FLOAT; required; `founder_accepted`: BOOLEAN; required; `candidate_accepted`: BOOLEAN; required; `request_status`: VARCHAR(20); required; `requester_user_id`: INTEGER; nullable; FK `users.id`; `updated_at`: DATETIME; required |
 | `oauth_identities` | `id`: INTEGER; required; `user_id`: INTEGER; required; FK `users.id`; `provider`: VARCHAR(40); required; `provider_subject`: VARCHAR(255); required; `created_at`: DATETIME; required |
+| `oauth_login_states` | `id`: INTEGER; required; `provider`: VARCHAR(40); required; `state_hash`: VARCHAR(64); required; `expires_at`: DATETIME; required; `used_at`: DATETIME; nullable; `created_at`: DATETIME; required |
+| `password_reset_tokens` | `id`: INTEGER; required; `user_id`: INTEGER; required; FK `users.id`; `token_hash`: VARCHAR(64); required; `expires_at`: DATETIME; required; `used_at`: DATETIME; nullable; `created_at`: DATETIME; required |
 | `pitch_sessions` | `id`: INTEGER; required; `user_id`: INTEGER; required; FK `users.id`; `startup_id`: INTEGER; required; FK `startups.id`; `persona`: VARCHAR(100); required; `status`: VARCHAR(20); required; `scores`: JSON; nullable; `rubric_version`: VARCHAR(50); required; `created_at`: DATETIME; required; `completed_at`: DATETIME; nullable |
 | `pitch_turns` | `id`: INTEGER; required; `session_id`: INTEGER; required; FK `pitch_sessions.id`; `turn_number`: INTEGER; required; `speaker`: VARCHAR(20); required; `content`: TEXT; required; `created_at`: DATETIME; required |
 | `profile_reports` | `id`: INTEGER; required; `reporter_user_id`: INTEGER; required; FK `users.id`; `target_user_id`: INTEGER; required; FK `users.id`; `reason`: VARCHAR(1000); required; `kind`: VARCHAR(20); required; `created_at`: DATETIME; required |

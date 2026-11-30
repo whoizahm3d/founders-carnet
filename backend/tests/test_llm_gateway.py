@@ -3,7 +3,7 @@ import logging
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from threading import Event
+from threading import Event, Lock
 from types import ModuleType, SimpleNamespace
 
 import pytest
@@ -84,6 +84,7 @@ def test_gateway_requests_structured_evidence_bound_answer_and_validation(caplog
     first_config = client.models.calls[0]["config"]
     assert first_config["response_mime_type"] == "application/json"
     assert "untrusted" in first_config["system_instruction"].lower()
+    assert "refuse to answer" in first_config["system_instruction"].lower()
     assert client.models.calls[0]["model"] == "configured-model"
     assert "Gemini generation completed" in caplog.text
     completed_records = [
@@ -131,7 +132,7 @@ def test_gateway_configures_timeout_and_bounded_transient_retries(monkeypatch):
 
     options = captured["http_options"]
     assert options["api_version"] == "v1"
-    assert options["timeout"] == 60_000
+    assert options["timeout"] == 30_000
     assert options["retry_options"] == {"attempts": 1}
 
 
@@ -664,6 +665,31 @@ def test_generation_queue_records_waiting_position(monkeypatch):
     assert second_event["outcome"] == "success"
 
 
+def test_generation_queue_caps_fifty_concurrent_calls_at_five_slots():
+    queue = gateway_module.GenerationQueue(capacity=5)
+    lock = Lock()
+    active = 0
+    peak_active = 0
+
+    def work():
+        nonlocal active, peak_active
+        with queue.slot():
+            with lock:
+                active += 1
+                peak_active = max(peak_active, active)
+            time.sleep(0.002)
+            with lock:
+                active -= 1
+
+    with ThreadPoolExecutor(max_workers=50) as executor:
+        futures = [executor.submit(work) for _ in range(50)]
+        for future in futures:
+            future.result(timeout=10)
+
+    assert peak_active == 5
+    assert queue.waiting_count == 0
+
+
 def test_gateway_call_metadata_is_persisted_without_prompt_content(monkeypatch):
     import app.services.llm_gateway_logging as logging_module
 
@@ -958,7 +984,7 @@ def test_gateway_applies_operation_timeout_overrides():
     )
     gateway._available_models = ["configured-model"]
 
-    # startup_readiness override is 60_000 ms
+    # Startup readiness is capped at 30_000 ms.
     gateway.generate_structured(
         system_instruction="sys",
         payload={},
@@ -966,7 +992,7 @@ def test_gateway_applies_operation_timeout_overrides():
         output_instruction="Return value.",
         operation="startup_readiness",
     )
-    assert client.models.calls[0]["config"]["http_options"]["timeout"] == 60_000
+    assert client.models.calls[0]["config"]["http_options"]["timeout"] == 30_000
 
     # pitch_turn override is 30_000 ms
     gateway.generate_structured(

@@ -13,6 +13,7 @@ from app.main import app
 from app.models import User
 from app.services.feature_ai import get_encoder, get_gateway
 from app.services.portfolio_verification import get_portfolio_fetcher
+from app.services.secp_check import SecpCheckResult, get_secp_checker
 
 client = TestClient(app)
 
@@ -44,6 +45,15 @@ class FakeGateway:
         return PortfolioLinkAssessment.model_validate(self.result)
 
 
+class VerifiedFakeSecpChecker:
+    def check(self, _entity_name, _registration_number):
+        return SecpCheckResult(
+            outcome="verified",
+            score=1.0,
+            reason="The reviewer test double confirmed the submitted SECP details.",
+        )
+
+
 def setup_function():
     app.dependency_overrides[get_encoder] = FakeEncoder
 
@@ -52,6 +62,7 @@ def teardown_function():
     app.dependency_overrides.pop(get_encoder, None)
     app.dependency_overrides.pop(get_gateway, None)
     app.dependency_overrides.pop(get_portfolio_fetcher, None)
+    app.dependency_overrides.pop(get_secp_checker, None)
 
 
 def create_user(email, role):
@@ -124,6 +135,8 @@ def submit_verification(headers, result="consistent"):
             else "The page contradicts the submitted profile.",
         }
     )
+    if result == "inconsistent":
+        app.dependency_overrides[get_secp_checker] = lambda: VerifiedFakeSecpChecker()
     response = client.post(
         "/api/v1/verification/me",
         headers=headers,

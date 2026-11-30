@@ -2,7 +2,7 @@
 
 import hashlib
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from celery.utils.log import get_task_logger
 from sqlalchemy import select
@@ -10,7 +10,7 @@ from sqlalchemy import select
 from app.celery_app import celery_app
 from app.database import SessionLocal
 from app.feature_models import EcosystemProfile, ResumeOptimization
-from app.models import User
+from app.models import ContactMessage, OAuthLoginState, PasswordResetToken, User
 from app.services.corpus_indexer import main as index_corpus_main
 from app.services.feature_ai import get_encoder
 from app.services.llm_cache import clear_structured_response_cache
@@ -138,6 +138,77 @@ def purge_due_accounts(cutoff_iso: str | None = None, batch_size: int = 100) -> 
     if purged_count:
         logger.info("Purged %d due account(s)", purged_count)
     return purged_count
+
+
+@celery_app.task(
+    name="app.tasks.purge_expired_contact_messages",
+    ignore_result=True,
+    autoretry_for=(Exception,),
+    retry_backoff=True,
+    retry_backoff_max=300,
+    max_retries=5,
+)
+def purge_expired_contact_messages(
+    cutoff_iso: str | None = None, batch_size: int = 1000
+) -> int:
+    """Delete public contact messages once their 90-day retention expires (NFR-9)."""
+    if not 1 <= batch_size <= 1000:
+        raise ValueError("batch_size must be between 1 and 1000")
+    cutoff = _parse_cutoff(cutoff_iso) - timedelta(days=90) if cutoff_iso else (
+        datetime.now(UTC).replace(tzinfo=None) - timedelta(days=90)
+    )
+    with database_session_factory() as session:
+        rows = session.scalars(
+            select(ContactMessage)
+            .where(ContactMessage.created_at <= cutoff)
+            .order_by(ContactMessage.created_at, ContactMessage.id)
+            .limit(batch_size)
+            .with_for_update(skip_locked=True)
+        ).all()
+        count = len(rows)
+        for row in rows:
+            session.delete(row)
+        session.commit()
+    if count:
+        logger.info("Purged %d expired contact message(s)", count)
+    return count
+
+
+@celery_app.task(
+    name="app.tasks.purge_expired_auth_tokens",
+    ignore_result=True,
+    autoretry_for=(Exception,),
+    retry_backoff=True,
+    retry_backoff_max=300,
+    max_retries=5,
+)
+def purge_expired_auth_tokens(cutoff_iso: str | None = None, batch_size: int = 1000) -> int:
+    """Remove expired reset tokens and OAuth states (NFR-4, NFR-9)."""
+    if not 1 <= batch_size <= 1000:
+        raise ValueError("batch_size must be between 1 and 1000")
+    cutoff = _parse_cutoff(cutoff_iso)
+    with database_session_factory() as session:
+        reset_rows = session.scalars(
+            select(PasswordResetToken)
+            .where(PasswordResetToken.expires_at <= cutoff)
+            .order_by(PasswordResetToken.expires_at, PasswordResetToken.id)
+            .limit(batch_size)
+            .with_for_update(skip_locked=True)
+        ).all()
+        state_rows = session.scalars(
+            select(OAuthLoginState)
+            .where(OAuthLoginState.expires_at <= cutoff)
+            .order_by(OAuthLoginState.expires_at, OAuthLoginState.id)
+            .limit(batch_size)
+            .with_for_update(skip_locked=True)
+        ).all()
+        count = len(reset_rows) + len(state_rows)
+        for row in (*reset_rows, *state_rows):
+            session.delete(row)
+        session.commit()
+    if count:
+        logger.info("Purged %d expired authentication token(s)", count)
+    return count
 
 
 def _parse_cutoff(value: str | None) -> datetime:

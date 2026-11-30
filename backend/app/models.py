@@ -16,6 +16,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -88,6 +89,21 @@ class ConsentRecord(Base):
     user: Mapped[User] = relationship(back_populates="consent_records")
 
 
+class ContactMessage(Base):
+    """Public contact submissions retained for 90 days (FR-22, NFR-9)."""
+
+    __tablename__ = "contact_messages"
+    __table_args__ = (Index("ix_contact_messages_created_at", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(254), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=func.now(), nullable=False
+    )
+
+
 class OAuthIdentity(Base):
     """External identity mapping without storing provider access tokens (FR-22, NFR-4)."""
 
@@ -110,6 +126,46 @@ class OAuthIdentity(Base):
     )
 
     user: Mapped[User] = relationship(back_populates="oauth_identities")
+
+
+class PasswordResetToken(Base):
+    """Hashed, single-use password reset tokens (FR-22, NFR-4)."""
+
+    __tablename__ = "password_reset_tokens"
+    __table_args__ = (
+        UniqueConstraint("token_hash", name="uq_password_reset_tokens_hash"),
+        Index("ix_password_reset_tokens_expires_at", "expires_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=func.now(), nullable=False
+    )
+
+
+class OAuthLoginState(Base):
+    """Provider-bound, single-use OAuth state values (NFR-4, NFR-8)."""
+
+    __tablename__ = "oauth_login_states"
+    __table_args__ = (
+        UniqueConstraint("state_hash", name="uq_oauth_login_states_hash"),
+        Index("ix_oauth_login_states_provider_expires", "provider", "expires_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    state_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=func.now(), nullable=False
+    )
 
 
 class FounderProfile(Base):
@@ -204,10 +260,22 @@ class Startup(Base):
 
 class ComplianceDocument(Base):
     __tablename__ = "compliance_documents"
-    __table_args__ = (Index("ix_compliance_documents_active", "is_active"),)
+    __table_args__ = (
+        UniqueConstraint(
+            "file_name", "content_sha256", name="uq_compliance_documents_file_hash"
+        ),
+        Index("ix_compliance_documents_active", "is_active"),
+        Index(
+            "uq_compliance_documents_active_file",
+            "file_name",
+            unique=True,
+            postgresql_where=text("is_active IS TRUE"),
+            sqlite_where=text("is_active IS TRUE"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    file_name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    file_name: Mapped[str] = mapped_column(String(255), nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     issuing_body: Mapped[str] = mapped_column(String(100), nullable=False)
     document_type: Mapped[str] = mapped_column(String(50), nullable=False)

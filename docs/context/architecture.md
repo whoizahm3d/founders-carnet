@@ -37,7 +37,7 @@ Collection:          Firecrawl (regulatory and market sources), Playwright (publ
 
 **Matching.** A background job embeds a profile when it is saved. Stage 1: top-K by pgvector cosine similarity with hard filters (sector, stage, geography). Stage 2: rank by five factors and weights (FYP-1) or the trained re-ranker (FYP-2). Each result stores its factors. Mutual acceptance gate last.
 
-**Compliance retrieval.** Embed the question, retrieve top passages. If nothing supports an answer, decline before generating. Otherwise generate with citations (issuing body, section, effective date) and run a validation step that checks nothing goes beyond the passages. If validation fails, or the question asks for case-specific advice, abstain. Every query is logged with outcome, passage count, latency, and abstention reason. English only in FYP-1.
+**Compliance retrieval.** Embed the question, retrieve top passages. If nothing supports an answer, refuse before generating. Otherwise generate with citations (issuing body, section, effective date) and run a validation step that checks nothing goes beyond the passages. If validation fails, or the question asks for case-specific advice, refuse. Every query is logged with outcome, passage count, latency, and refusal reason. English only in FYP-1.
 
 **Profile verification.** Five signals: LinkedIn OAuth, SECP cross-check, profile completeness, GitHub activity (talent), portfolio link consistency. High score verifies, low score rejects with a reason, middle goes to a human reviewer. An auto-rejected user can appeal once. A reviewer's decision is final. Every decision logs reason, signals, threshold version, and consent record.
 
@@ -48,7 +48,7 @@ Collection:          Firecrawl (regulatory and market sources), Playwright (publ
 - One LLM Gateway, not an SDK per service (changing provider is a config change).
 - pgvector in PostgreSQL, not a dedicated vector database (one store, one query for filters and vectors).
 - Two-stage matching (cheap first stage, costlier second on a short list).
-- Grounded generation with abstention, no fine-tuning on the corpus.
+- Grounded generation with refusal handling, no fine-tuning on the corpus.
 - Services split by responsibility in code, deployed together as a few containers. Full microservices rejected for a team of three and free-tier limits.
 - Slow work in a queue, never in the request path.
 - Visible degradation: queue at the concurrency limit and show "queued"; keep the previous readiness assessment if a model call fails; if a verification signal is missing, score with the rest and send more profiles to a reviewer.

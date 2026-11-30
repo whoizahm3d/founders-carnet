@@ -8,7 +8,7 @@ Authentication, role-based access, and user profiles. Every feature depends on t
 
 ## Then, in this order
 
-1. Compliance assistant with citations and abstention, and its evaluation.
+1. Compliance assistant with citations and refusal handling, and its evaluation.
 2. Matching engine: baseline prototype in FYP-1, trained re-ranker in FYP-2 (labels depend on a partner).
 3. Readiness score, then pitch simulator, then market research synthesis.
 4. Resume optimizer and the job and internship board.
@@ -23,7 +23,7 @@ All 12 FYP-1 features from the Chapter 4 table are attempted. Anything not finis
 
 ## The FYP-1 checkpoint
 
-The checkpoint is the end of FYP-1. If the compliance assistant cannot give cited answers and abstain correctly on a held-out question set by then, no lower item is extended in FYP-2 until it can.
+The checkpoint is the end of FYP-1. If the compliance assistant cannot give cited answers and refuse correctly on a held-out question set by then, no lower item is extended in FYP-2 until it can.
 
 If there are too few labeled pairs for the re-ranker, the matching result reported is the cosine baseline plus a hand-weighted feature score, stated as a pilot result.
 
@@ -35,7 +35,7 @@ Foundations, the compliance assistant, matching, then the remaining prompted mod
 
 | Phase | Work | Exit criterion |
 | --- | --- | --- |
-| 1 | Close the FYP-1 checkpoint: finish gold set, expand corpus, evaluate citations, recall, abstention | Correct citations and abstention on the held-out set |
+| 1 | Close the FYP-1 checkpoint: finish gold set, expand corpus, evaluate citations, recall, refusal | Correct citations and refusal on the held-out set |
 | 2 | Matching: collect 150 to 300 labeled pairs, train re-ranker, compare with cosine baseline | NDCG@K and MRR against the baseline, or a stated pilot result |
 | 3 | Prompted modules: readiness, pitch simulator, market research, resume optimizer, job board | Readiness score vs. 2 or 3 human reviewers on 10 to 15 ideas (Spearman) |
 | 4 | Benchmark English, Urdu, Roman Urdu on 30 to 50 parallel descriptions per language, then add FR-9 | Results per language; fine-tuning only if a gap is found |
@@ -49,4 +49,4 @@ Foundations, the compliance assistant, matching, then the remaining prompted mod
 - Start with the simplest thing we can evaluate and measure against a stated baseline.
 - Requirements and design come before code, but parts are still built and revised inside a sprint.
 - Code reaches `main` only through pull requests that run linting and tests (NFR-23).
-- Testing plan: unit tests on scoring and ranking; integration tests on role-scoped access (no token, wrong role, before and after acceptance) and on no contact details before mutual acceptance; the compliance assistant on a hand-verified gold question set (citation correctness, retrieval recall, correct abstention).
+- Testing plan: unit tests on scoring and ranking; integration tests on role-scoped access (no token, wrong role, before and after acceptance) and on no contact details before mutual acceptance; the compliance assistant on a hand-verified gold question set (citation correctness, retrieval recall, correct refusal).

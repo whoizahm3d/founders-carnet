@@ -54,7 +54,9 @@ GatewayDep = Annotated[GeminiGateway, Depends(get_gateway)]
 SecpCheckerDep = Annotated[SecpChecker, Depends(get_secp_checker)]
 
 
-@router.post("/me", response_model=ProfileVerificationRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/me", response_model=ProfileVerificationRead, status_code=status.HTTP_201_CREATED
+)
 @limiter.limit(AI_LIMIT, error_message="Rate limit exceeded")
 def submit_verification(
     request: Request,
@@ -81,7 +83,10 @@ def submit_verification(
         select(EcosystemProfile).where(EcosystemProfile.user_id == user.id)
     )
     if ecosystem_profile is None:
-        raise HTTPException(status_code=409, detail="Create a matching profile before requesting verification")
+        raise HTTPException(
+            status_code=409,
+            detail="Create a matching profile before requesting verification",
+        )
     if user.role != "talent" and (
         payload.secp_entity_name is None or payload.secp_registration_number is None
     ):
@@ -147,9 +152,16 @@ def submit_verification(
         )
     ) is not None
     secp_result = (
-        SecpCheckResult(outcome="not_provided", score=0.0, reason="Talent profiles do not have a SECP entity signal.")
+        SecpCheckResult(
+            outcome="not_provided",
+            score=0.0,
+            reason="Talent profiles do not have a SECP entity signal.",
+        )
         if user.role == "talent"
-        else secp_checker.check(payload.secp_entity_name, payload.secp_registration_number)
+        else secp_checker.check(
+            payload.secp_entity_name.strip(),
+            payload.secp_registration_number.strip(),
+        )
     )
     result = score_profile_verification(
         ecosystem_profile,

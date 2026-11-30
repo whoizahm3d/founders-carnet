@@ -28,6 +28,10 @@ def test_celery_schedules_due_account_purges() -> None:
     schedule = celery_app.conf.beat_schedule["purge-due-accounts"]
     assert schedule["task"] == "app.tasks.purge_due_accounts"
     assert schedule["schedule"].minute == {0, 15, 30, 45}
+    auth_cleanup = celery_app.conf.beat_schedule["purge-expired-auth-tokens"]
+    assert auth_cleanup["task"] == "app.tasks.purge_expired_auth_tokens"
+    assert auth_cleanup["schedule"].hour == {2}
+    assert auth_cleanup["schedule"].minute == {15}
 
 
 def test_compose_declares_database_redis_api_worker_and_beat_services() -> None:
@@ -42,6 +46,11 @@ def test_openapi_export_contains_existing_api_routes(tmp_path: Path) -> None:
     assert output_path.exists()
     schema = output_path.read_text(encoding="utf-8")
     assert '"/api/v1/auth/register/{role}"' in schema
+    assert '"/api/v1/auth/forgot-password"' in schema
+    assert '"/api/v1/auth/reset-password"' in schema
+    assert '"/api/v1/auth/{provider}/state"' in schema
+    assert '"/api/v1/auth/google/{role}"' in schema
+    assert '"/api/v1/auth/github/{role}"' in schema
     assert '"/api/v1/jobs"' in schema
     assert '"/api/v1/verification/me"' in schema
 

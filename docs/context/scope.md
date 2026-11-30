@@ -48,6 +48,6 @@ No lawyer or SECP has reviewed the fee model (R-15). We claim no regulatory comp
 
 ## FYP-1 and FYP-2 split
 
-FYP-1: SRS and design documents, interactive prototypes, code for main flows, a compliance assistant prototype with citations and abstention, a hybrid matching prototype (cosine baseline plus feature weights).
+FYP-1: SRS and design documents, interactive prototypes, code for main flows, a compliance assistant prototype with citations and refusal handling, a hybrid matching prototype (cosine baseline plus feature weights).
 
 FYP-2: re-ranker training and testing, training and evaluating the three supporting classifiers, the Urdu and Roman Urdu benchmark, a larger compliance corpus, placement fee billing (mocked), events calendar, resource links, user manual.
