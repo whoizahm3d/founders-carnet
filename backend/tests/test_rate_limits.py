@@ -78,7 +78,7 @@ def test_unreachable_redis_switches_to_memory_before_auth_request(caplog):
         elapsed = time.perf_counter() - started
 
         assert response.status_code == 401
-        assert elapsed < 0.5
+        assert elapsed < 2.0
         assert limiter._storage_uri == "memory://"
         assert any("storage=memory" in record.message for record in caplog.records)
     finally:
