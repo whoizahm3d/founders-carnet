@@ -33,9 +33,9 @@ main.tex describes a full AI design, but no model has been trained or evaluated,
 
 | Area | Fixed commitment in main.tex |
 | --- | --- |
-| Compliance assistant | Answers only from 11 official documents (SECP, FBR, PSEB and the Finance Act 2026). Cites source and effective date. Abstains when evidence is missing. |
+| Compliance assistant | Answers only from 11 official documents (SECP, FBR, PSEB and the Finance Act 2026). Cites source and effective date. Refuses when evidence is missing. |
 | Matching | Two stages: pgvector retrieval with hard filters on sector, stage and geography, then a re-ranker. FYP-1 uses feature weights. The trained re-ranker is the only trained model in the platform. |
-| Evaluation | Re-ranker: NDCG@K and MRR against a cosine-only baseline, with two members labeling independently and agreement reported. Assistant: hand-written question set, measuring citation correctness, retrieval recall and correct abstention, with RAGAS as support. |
+| Evaluation | Re-ranker: NDCG@K and MRR against a cosine-only baseline, with two members labeling independently and agreement reported. Assistant: hand-written question set, measuring citation correctness, retrieval recall and correct refusal, with RAGAS as support. |
 | Readiness score | Prompted module, 7 dimensions, score 1 to 5 with reason and next action. Compared with human ratings by Spearman correlation on 10 to 15 ideas. Not a funding probability. |
 | Classifiers | Resume role, startup outcome, follow-on funding. Offline studies, macro F1 against a simple baseline. Never shown to users as a probability. |
 | Multilingual | English, Urdu and Roman Urdu benchmark with off-the-shelf models such as LaBSE and multilingual-e5. Planned for FYP-2. |
@@ -72,7 +72,7 @@ The plan below assumes four weeks. If you only have two, stop after step 2 and d
 
 1. Finish the question set to about 27 questions and freeze a test split.
 2. Run the retrieval comparison (dense, BM25, hybrid) on the dev split, then confirm on the test split.
-3. Build the generation, validator and abstention steps and run the no-retrieval baseline.
+3. Build the generation, validator and refusal handling, then run the no-retrieval baseline.
 4. In parallel, generate synthetic profiles and start hand-labeling the 100 evaluation pairs.
 
 ### Week 3: re-ranker and prompted modules
@@ -93,7 +93,7 @@ The plan below assumes four weeks. If you only have two, stop after step 2 and d
 | Work | Lead | Second |
 | --- | --- | --- |
 | Gateway, corpus processing, retrieval | Shahzeb | Ali |
-| Question set, validator, abstention | Ali | Shahzeb |
+| Question set, validator, refusal handling | Ali | Shahzeb |
 | Synthetic data and re-ranker | Shahzeb | Ali |
 | Hand-labeling of evaluation pairs | Both, independently |  |
 | Prompted modules and classifiers | Ali | Shahzeb |
@@ -103,13 +103,13 @@ Adjust this to your real availability. The one fixed rule is that both of you la
 
 ## 4. RAG compliance assistant
 
-The assistant retrieves passages from the indexed official documents, writes an answer from those passages alone, checks the answer, and abstains if it cannot be supported. We measure it against an assistant that answers freely, because that comparison is Research Question 2 in main.tex.
+The assistant retrieves passages from the indexed official documents, writes an answer from those passages alone, checks the answer, and refuses if it cannot be supported. We measure it against an assistant that answers freely, because that comparison is Research Question 2 in main.tex.
 
 ### 4.1 Decisions
 
 | Decision | Choice | Status |
 | --- | --- | --- |
-| Architecture | Retrieval-augmented generation with a validation step and abstention | Fixed |
+| Architecture | Retrieval-augmented generation with a validation step and refusal handling | Fixed |
 | Chunking | By legal section, with the heading path attached to each chunk | Proposed |
 | Embedding model | Pick by bake-off on the question set. Candidates: multilingual-e5-base, bge-m3, and a small English model as a floor | Proposed |
 | Vector store | pgvector in the existing PostgreSQL (NFR-20) | Fixed |
@@ -139,19 +139,19 @@ The assistant retrieves passages from the indexed official documents, writes an 
 **Answering**
 
 1. Embed the question and retrieve the top 5 to 8 chunks (dense, or hybrid if it wins).
-2. If the best score is below a threshold chosen on the dev split, abstain without calling the model.
+2. If the best score is below a threshold chosen on the dev split, refuse without calling the model.
 3. Send only the retrieved chunks to the model. The prompt forbids outside knowledge and requires JSON with `answer`, `citations` (chunk ids), `abstain` and `abstain_reason`.
-4. Run the checks in 4.4. If any check fails, abstain.
+4. Run the checks in 4.4. If any check fails, refuse.
 5. Return the answer with each cited chunk's document title, section and effective date, and the informational note.
 
 **Conflicting sources.** Two cases already exist in main.tex: the PSEB page against the Ordinance on a tax exemption, and two FBR sources on company registration. Proposed rule: statute outranks circular, and circular outranks web page. If retrieved passages disagree, the answer states both with their dates and says they conflict. The PSEB conflict is limited by scope, since main.tex indexes that page for registration procedure only. Confirm this rule with your supervisor before you build it.
 
-### 4.4 The checks that make abstention real
+### 4.4 The checks that make refusal handling reliable
 
 - **Citation check (rule):** every cited chunk id must be in the retrieved set.
 - **Number check (rule):** every rupee amount, percentage, date and section number in the answer must appear in a cited chunk. This catches the most dangerous errors cheaply, with no model call.
 - **Support check (model):** a second call splits the answer into claims and asks whether each is supported by its cited chunk. Treat this as a helper, not as ground truth, since main.tex already warns that a model judging a model repeats its mistakes.
-- **Scope check:** questions asking whether a license or registration is required in a particular case get the procedure-only response from the abstain use case.
+- **Scope check:** questions asking whether a license or registration is required in a particular case get the procedure-only response from the refusal use case.
 
 ### 4.5 Evaluation
 
@@ -167,7 +167,7 @@ Split into 13 dev questions for tuning and 14 test questions that nobody looks a
 | Dense retrieval only | Retrieval baseline |
 | BM25 only | Retrieval baseline |
 | Hybrid (reciprocal rank fusion) | Kept only if it beats dense |
-| Full pipeline (retrieval, generation, checks, abstention) | The system we describe |
+| Full pipeline (retrieval, generation, checks, refusal handling) | The system we describe |
 
 **Metrics**
 
@@ -176,20 +176,20 @@ Split into 13 dev questions for tuning and 14 test questions that nobody looks a
 | Recall@5 and MRR | Whether retrieval finds the supporting section |
 | Citation correctness | Whether the cited chunk really supports the claim (manual on all test answers, since n is small) |
 | Unsupported-claim rate | Share of answers with a claim no source supports. Mark spans by the RAGTruth types |
-| Abstention precision and recall | Refuses what it should, answers what it should |
+| Refusal precision and recall | Refuses what it should, answers what it should |
 | Date correctness | Right rate or fee for the right effective date |
 | Latency | Checked against NFR-2 (about 8 seconds) |
 
 With 14 test questions (9 answerable, 5 out of scope), one question moves a rate by about 7 points, and a rate on 9 answerable questions has a very wide interval (9 of 9 still has a Wilson lower bound near 70%). Present results as a small-sample check, not a precise accuracy figure. Report counts next to percentages and give a Wilson confidence interval. Do not claim a difference you cannot show.
 
-**Pass rules to fix now (proposed targets, change them before you run, not after):** the full pipeline has a lower unsupported-claim rate than the no-retrieval baseline, and it abstains correctly on most of the refused questions. If it does not, report that plainly and name the failure causes.
+**Pass rules to fix now (proposed targets, change them before you run, not after):** the full pipeline has a lower unsupported-claim rate than the no-retrieval baseline, and it refuses correctly on most of the refused questions. If it does not, report that plainly and name the failure causes.
 
 ### 4.6 Build steps
 
 1. Write `ingest.py`: text extraction, section splitting, metadata, hashing. Use PyMuPDF or pdfplumber for the PDFs. Check the section splits by hand on the Companies Act first, since legal numbering breaks naive rules.
 2. Write `embed.py`: batch embedding on Colab or Kaggle, saved to disk, then loaded into pgvector.
 3. Write `retrieve.py` with dense, BM25 (`rank_bm25`) and fusion as three functions with one shared output format.
-4. Write `answer.py`: prompt template (versioned), JSON parsing, the four checks, abstention.
+4. Write `answer.py`: prompt template (versioned), JSON parsing, the four checks, and refusal handling.
 5. Write `eval_rag.py`: reads the question file, runs each system, writes one CSV of per-question results. The report tables come from this CSV, never from memory.
 6. Expose one endpoint, `POST /compliance/ask`, returning the fields listed in Section 11.
 
@@ -455,7 +455,7 @@ This one table answers the D2 question "which model, why, and what is the plan" 
 | Component | Method | Chosen over | Baseline | Metric | Data |
 | --- | --- | --- | --- | --- | --- |
 | Compliance retrieval | Hybrid or dense retrieval, chosen on the question set | Fine-tuning, free answering | Dense only, BM25 only, no retrieval | Recall@5, MRR | 11 documents, question set |
-| Compliance answer | Grounded generation with checks and abstention | Free answering | Same model without retrieval | Unsupported-claim rate, abstention precision and recall | Test split |
+| Compliance answer | Grounded generation with checks and refusal handling | Free answering | Same model without retrieval | Unsupported-claim rate, refusal precision and recall | Test split |
 | Re-ranker | LightGBM lambdarank | Cross-encoder, neural re-rankers | Cosine only, hand-weighted | NDCG@5, NDCG@10, MRR | Synthetic training, hand-labeled test |
 | Readiness | Rubric prompt | Open-ended prompt | Repeat-run spread | Spearman, repeatability, sensitivity | 10 to 15 ideas |
 | Pitch simulator | Persona prompt with rubric | None | Scripted answers | Relevance rating, ordering of strong against weak | 8 to 10 sessions |
@@ -521,15 +521,15 @@ Every AI response also carries `model_id` and `prompt_version`, which the fronte
 | Queued | `202` with a job id and queue position | "High demand, you are number N" with cancel |
 | Loading | request in progress | Generating, about 8 seconds |
 | Success | `200` with data | Structured output with the AI-generated label and time |
-| Abstain | `200` with `abstain: true` and a reason | The no-grounded-answer or procedures-only message |
+| Refusal | `200` with `abstain: true` and a reason | The no-grounded-answer or procedures-only message |
 | Failure | `5xx` or model error | Failure message, retry, previous result kept |
 
-Abstain is a successful response, not an error. That distinction matters for the logs and for the abstention metric.
+A refusal is a successful response, not an error. That distinction matters for the logs and refusal metric.
 
 ### 11.3 Working in parallel
 
 1. Write the response schemas first, as shared type definitions used by both sides.
-2. The frontend builds against mock JSON that already contains abstain, queued and failure cases.
+2. The frontend builds against mock JSON that already contains refusal, queued and failure cases.
 3. As each module passes its test, swap its mock for the real endpoint. Do not swap one that has not been evaluated.
 4. Keep sample numbers on screens clearly marked as samples, and never show a metric on a screen that the models have not produced.
 
@@ -566,7 +566,7 @@ Short answers you can say aloud. Each is consistent with main.tex and with the e
 
 **Why RAG and not fine-tuning?** The documents change every year, and a fine-tuned model cannot point to the passage that supports its answer. With retrieval we re-index, and every answer cites a section and an effective date.
 
-**How do you know it does not hallucinate?** We do not claim zero. We measure the unsupported-claim rate on a held-out set, check every number against the cited text by rule, and abstain when a check fails.
+**How do you know it does not hallucinate?** We do not claim zero. We measure the unsupported-claim rate on a held-out set, check every number against the cited text by rule, and refuse when a check fails.
 
 **What happens when two official sources disagree?** They do disagree in places, for example two FBR sources on company registration. The assistant shows both with their dates and says they conflict, instead of choosing one silently.
 
@@ -584,7 +584,7 @@ Short answers you can say aloud. Each is consistent with main.tex and with the e
 
 **Why pgvector and not a vector database?** One store holds profiles and embeddings, and a match query can filter on columns and search vectors together. At our size, exact search is enough.
 
-**What is new compared with existing platforms?** We do not claim to be first. The difference is a startup job path, a cited and abstaining compliance assistant, a separate mentor role, and matching we actually evaluate.
+**What is new compared with existing platforms?** We do not claim to be first. The difference is a startup job path, a cited compliance assistant that refuses unsupported questions, a separate mentor role, and matching we actually evaluate.
 
 **What about Urdu and Roman Urdu?** The first version is English only. We run a small benchmark first, because Roman Urdu has no standard spelling and we cannot assume it works.
 
@@ -603,7 +603,7 @@ The template asks for algorithmic and procedural detail, not code, and allows th
 | Report section | Content from this playbook |
 | --- | --- |
 | Prototype overview | Stack, gateway, how components connect (Sections 10 and 11) |
-| Compliance assistant | Corpus processing, chunking, retrieval comparison, generation, checks, abstention, results (Section 4) |
+| Compliance assistant | Corpus processing, chunking, retrieval comparison, generation, checks, refusal handling, results (Section 4) |
 | Matching and re-ranker | Synthetic data, features, model selection, hand-labeled test, results (Section 5) |
 | Prompted modules | Rubrics, schemas, small test results (Section 6) |
 | Verification scoring | Signals, bands, injected-case test (Section 7) |
@@ -728,7 +728,7 @@ main.tex says ten screens are "added in D3" and four requirements have no screen
 | Screen | Requirement | AI states needed |
 | --- | --- | --- |
 | Appeal form | FR-21 | None |
-| Compliance assistant panel | FR-8 | All five (Section 11.2) and both abstain messages |
+| Compliance assistant panel | FR-8 | All five (Section 11.2) and both refusal messages |
 | Talent profile | FR-5, FR-13 | None |
 | Resume optimizer | FR-5 | All five |
 | Talent matches | FR-7 | Success, empty, locked contact |
@@ -767,7 +767,7 @@ The template skips Chapters 5, 8 and 9 for development projects, so your Impleme
 
 The template marks test case design FYP-II, but a short start is cheap and uses work you are already doing.
 
-- **Starter test cases,** in the template table format, for four use cases that map to this playbook: ask a compliance question, abstain when no answer exists, request a match and keep contact details locked until acceptance (NFR-6), and verify a profile automatically.
+- **Starter test cases,** in the template table format, for four use cases that map to this playbook: ask a compliance question, refuse when no answer exists, request a match and keep contact details locked until acceptance (NFR-6), and verify a profile automatically.
 - **Test metrics table:** number of test cases, passed, failed, defect density (failed times 100 over executed), and a traceability matrix that links each requirement to at least one test. Fill only what you really ran.
 - **Rule:** put numbers in the table only from executed tests. A planned test is listed as not executed.
 
@@ -838,12 +838,12 @@ Extend tests/test_llm_gateway.py with a fake provider: cache hit returns identic
 ### 18.3 Prompt 2: question set, retrieval comparison and end-to-end evaluation
 
 ```text
-Read rag/, backend/app/services/compliance_retrieval.py, compliance_assistant.py, docs/context/corpus.md and rag/corpus_manifest.md. Already built: section-aware chunking, a provisional default embedding model (paraphrase-multilingual-mpnet-base-v2), dense top-5 retrieval, answer generation with an LLM grounding validator, abstention reasons, citations and a query log. Not built: a question set, an evaluation harness, BM25 or hybrid retrieval, and any model comparison.
+Read rag/, backend/app/services/compliance_retrieval.py, compliance_assistant.py, docs/context/corpus.md and rag/corpus_manifest.md. Already built: section-aware chunking, a provisional default embedding model (paraphrase-multilingual-mpnet-base-v2), dense top-5 retrieval, answer generation with an LLM grounding validator, refusal reasons, citations and a query log. Not built: a question set, an evaluation harness, BM25 or hybrid retrieval, and any model comparison.
 Show a plan and wait for my yes, then build in rag/evaluation/:
 1) A question file format (rag/evaluation/gold_questions.jsonl): id, question, answerable true or false, the supporting section references, a category tag for out-of-scope questions, and a dev or test split. Build the loader and a ten-question starter file. I will write the real questions by hand. Do not generate reference answers.
 2) A retrieval harness that compares dense (current), BM25 and hybrid with reciprocal rank fusion, for each embedding model in config: the current default, multilingual-e5-base and bge-m3. Compute Recall@5 and MRR on the dev split and write results/retrieval.csv. Tell me before installing anything and pin the versions.
-3) An end-to-end run of ComplianceAnswerService over the question set that measures citation correctness, unsupported-claim rate, and abstention precision and recall, with a no-retrieval baseline using the same model. Use the gateway cache.
-4) A rule-based check in the answer service, in addition to the existing LLM validator: every number and date in the answer must appear in a cited chunk, otherwise abstain. Add tests.
+3) An end-to-end run of ComplianceAnswerService over the question set that measures citation correctness, unsupported-claim rate, and refusal precision and recall, with a no-retrieval baseline using the same model. Use the gateway cache.
+4) A rule-based check in the answer service, in addition to the existing LLM validator: every number and date in the answer must appear in a cited chunk, otherwise refuse. Add tests.
 Verify corpus file hashes against the manifest before indexing. Never index a superseded version. Make no accuracy claim until a results CSV exists, and say what was and was not run. If the default embedding model changes, add the DECISIONS entry and the pending-report row. Do not commit.
 ```
 
@@ -882,7 +882,7 @@ Ask before installing lightgbm and pin the version. Do not commit.
 
 ### 18.7 Order and checks
 
-1. Prompts 1 and 2 first. The compliance assistant is the FYP-1 checkpoint in your build order, and no lower item is extended until it gives cited answers and abstains correctly on a held-out set.
+1. Prompts 1 and 2 first. The compliance assistant is the FYP-1 checkpoint in your build order, and no lower item is extended until it gives cited answers and refuses correctly on a held-out set.
 2. Prompt 3 next, in the order the coding plan gives: readiness and pitch exist, then market research, then the resume optimizer.
 3. Prompts 4 and 5 last, because they need the manual labeling. Draft the generation script earlier if you like, but run it only after the gateway cache exists and you know your daily quota.
 4. Reserve at least four to five days at the end for Prompt 5. If you run out of time, report a stated pilot result against the baseline, and make no accuracy claim.
@@ -909,7 +909,7 @@ The chapter is not only about models. template.tex asks you to elaborate whateve
 | 6.1.2 Database | Tables actually created and migrated, pgvector columns, data dictionary (the GUI section promised it in D3) | Schema export |
 | 6.1.3 Frontend | Design system tokens, screens built per role (use the P-list from the prototype work), the five-state pattern for AI screens, mobile layouts, what runs on mocks | Screenshots with captions |
 | 6.1.4 LLM gateway | Cache, logging, queue of five (NFR-2), provider swap by configuration (NFR-19) | Gateway tests output |
-| 6.1.5 Compliance assistant | Section 4 of this playbook: processing, retrieval comparison, grounded generation, validators, abstention (NFR-13) | rag\_retrieval.csv, rag\_answers.csv |
+| 6.1.5 Compliance assistant | Section 4 of this playbook: processing, retrieval comparison, grounded generation, validators, refusal handling (NFR-13) | rag\_retrieval.csv, rag\_answers.csv |
 | 6.1.6 Matching and re-ranker | Section 5: cosine stage with hard filters, features, LightGBM, synthetic training, hand-labeled test. Written last, as results arrive | ranker.csv |
 | 6.1.7 Prompted modules | Section 6: readiness, pitch simulator, market research, resume optimizer, with rubrics and schemas | Small test tables |
 | 6.1.8 Verification and classifiers | Sections 7 and 8, each in half a page | Injected-case results, macro F1 |
@@ -922,7 +922,7 @@ For each algorithm, write the procedure as numbered steps in plain English (inpu
 ### 19.3 Test cases: two kinds, kept apart
 
 - **Pass or fail tests** (backend, frontend, security). These use the template's test case table.
-- **Model evaluations** (Recall@5, MRR, NDCG, abstention rates). These are measurements, not pass or fail. Report them in the implementation subsection of that component, or in a results table, and do not count them in the test-case metrics.
+- **Model evaluations** (Recall@5, MRR, NDCG, refusal rates). These are measurements, not pass or fail. Report them in the implementation subsection of that component, or in a results table, and do not count them in the test-case metrics.
 
 Starter set, using only requirements that main.tex actually states. Status stays "Not executed" until you run it.
 
@@ -931,14 +931,14 @@ Starter set, using only requirements that main.tex actually states. Status stays
 | TC-01 | Auth | A user signs in and is routed to the dashboard of their own role only | Role-based access |
 | TC-02 | Gateway | A repeated identical request returns the cached answer and makes no provider call | NFR-19 |
 | TC-03 | Gateway | Six simultaneous requests: five run, one waits and shows a queue position | NFR-2 |
-| TC-04 | Compliance | A question with no supporting passage returns abstain true with a reason | NFR-13 |
-| TC-05 | Compliance | Every non-abstaining answer carries at least one citation with a date | NFR-12 |
+| TC-04 | Compliance | A question with no supporting passage returns a refusal response with a reason | NFR-13 |
+| TC-05 | Compliance | Every answer that is not a refusal carries at least one citation with a date | NFR-12 |
 | TC-06 | Matching | Candidates in the wrong sector, stage or geography never appear in the results | Hard filters |
 | TC-07 | Matching | Contact details stay hidden until both sides accept | NFR-6 |
 | TC-08 | Matching | Each match response lists its factors | NFR-15 |
 | TC-09 | Re-ranker | No startup appears in both the training and the test split | Method |
 | TC-10 | Verification | A deliberately incomplete profile lands in a lower band than a complete one | Verification rules |
-| TC-11 | Frontend | An AI screen renders all five states: queued, loading, success, abstain, failure | Playbook 11.2 |
+| TC-11 | Frontend | An AI screen renders all five states: queued, loading, success, refusal, failure | Playbook 11.2 |
 | TC-12 | Frontend | AI output is marked as written by a language model | Use case text |
 
 Check each requirement ID against main.tex before you write it into a test case.
@@ -965,7 +965,7 @@ Read from github.com/whozahm3d/founders-carnet (latest commit: merge of pull req
 | --- | --- | --- |
 | Auth (FR-22, FR-23) | register, login, logout, current user; roles; token version; sanitized validation errors; 8 tests | LinkedIn sign-in; a consent record table (consent is stored inside the founder and ecosystem profile rows); account deletion; withdrawal of consent |
 | Founder data (FR-1) | profile and startups: create, read, update; consent version stored | readiness gating of investor visibility (FR-10) |
-| Compliance assistant (FR-8) | corpus indexer; section-aware chunking; provisional embedding default (paraphrase-multilingual-mpnet-base-v2); dense top-5 retrieval; answer generation; LLM grounding validator; abstention with reasons; citation fields with dates; query log; about 20 tests | question set; evaluation harness; BM25 and hybrid retrieval; embedding comparison; rule-based number and date check |
+| Compliance assistant (FR-8) | corpus indexer; section-aware chunking; provisional embedding default (paraphrase-multilingual-mpnet-base-v2); dense top-5 retrieval; answer generation; LLM grounding validator; refusal with reasons; citation fields with dates; query log; about 20 tests | question set; evaluation harness; BM25 and hybrid retrieval; embedding comparison; rule-based number and date check |
 | LLM gateway (NFR-2, NFR-19) | Gemini client; five-slot semaphore; retry; fallback model; logging through the logger; prompt version strings; 11 tests | disk cache; persisted call log; queue position visible to callers; one prompt registry |
 | Matching (FR-7) | ecosystem profiles; five factor weights (0.25, 0.20, 0.25, 0.15, 0.15) blended 0.5 with semantic similarity; factors stored; accept by both sides; contact email only after mutual acceptance; no model call | I could not confirm that candidate search uses pgvector with hard filters. The matching code imports a Python cosine function. Check this against the report, which says pgvector with filters. No re-rank score column |
 | Readiness (FR-2), pitch (FR-3, FR-28) | endpoints, schemas, tables; four-area pitch rubric; history | calibration against human reviewers (FYP-2) |

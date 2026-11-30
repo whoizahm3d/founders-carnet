@@ -37,9 +37,12 @@ Status meanings:
 | missing | 2 |
 | **Total FYP-1 tables** | **37** |
 
-The backend currently materializes 27 physical tables (SQLAlchemy metadata and migration head 0015). Several physical tables
-cover multiple baseline concepts, so the physical-table count is lower than the
-37-table FYP-1 design count.
+The report's database design specifies 41 planned tables across FYP-1 and FYP-2,
+with later-phase tables created when those features are built. This gap report
+tracks 37 FYP-1 table concepts. At migration head 0017, the backend materializes
+27 physical tables because some concepts share a table or are stored inline as
+JSON, while design-only tables remain unimplemented. The tables below map those
+concepts to the current implementation.
 
 ## Accounts and profiles
 
@@ -119,7 +122,7 @@ step.
   mapping; the test ledger records that limitation instead of inventing IDs.
 
 
-## Physical tables at migration head 0015
+## Physical tables at migration head 0017
 
 These names and the physical table count are regenerated from SQLAlchemy `Base.metadata`; field-level details are in `docs/data_dictionary.md`.
 

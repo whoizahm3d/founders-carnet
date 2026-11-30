@@ -22,9 +22,14 @@ from app.feature_models import (
 )
 from app.models import ConsentRecord, OAuthIdentity, User
 from app.rate_limiter import AUTH_LIMIT, limiter
+from app.routes.accounts import router as accounts_router
+from app.routes.admin_appeals import router as admin_appeals_router
 from app.routes.admin_verification import router as admin_verification_router
 from app.routes.compliance import router as compliance_router
+from app.routes.contact import router as contact_router
+from app.routes.dashboard import router as dashboard_router
 from app.routes.founders import router as founders_router
+from app.routes.guides import router as guides_router
 from app.routes.intelligence import router as intelligence_router
 from app.routes.jobs import router as jobs_router
 from app.routes.market_research import router as market_research_router
@@ -70,8 +75,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(compliance_router)
+app.include_router(contact_router)
+app.include_router(accounts_router)
+app.include_router(admin_appeals_router)
+app.include_router(dashboard_router)
 app.include_router(admin_verification_router)
 app.include_router(founders_router)
+app.include_router(guides_router)
 app.include_router(intelligence_router)
 app.include_router(jobs_router)
 app.include_router(market_research_router)

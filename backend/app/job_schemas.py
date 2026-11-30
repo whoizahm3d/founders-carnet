@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 EmploymentType = Literal["job", "internship"]
 ApplicationStatus = Literal[
-    "submitted", "reviewing", "shortlisted", "rejected", "withdrawn"
+    "submitted", "reviewing", "shortlisted", "accepted", "rejected", "withdrawn"
 ]
 
 
@@ -79,7 +79,7 @@ class JobApplicationCreate(BaseModel):
 class JobApplicationStatusUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    status: Literal["reviewing", "shortlisted", "rejected"]
+    status: Literal["reviewing", "shortlisted", "accepted", "rejected"]
 
 
 class TalentJobApplicationRead(BaseModel):

@@ -23,5 +23,9 @@ celery_app.conf.update(
             "task": "app.tasks.purge_due_accounts",
             "schedule": crontab(minute="*/15"),
         },
+        "purge-expired-contact-messages": {
+            "task": "app.tasks.purge_expired_contact_messages",
+            "schedule": crontab(hour=2, minute=0),
+        },
     },
 )

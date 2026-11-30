@@ -108,7 +108,9 @@ TalentUser = Annotated[User, Depends(require_roles("talent"))]
 
 
 @router.put("/matching/me/profile", response_model=EcosystemProfileRead)
-def save_ecosystem_profile(payload: EcosystemProfileWrite, user: CurrentUser, db: SessionDep) -> EcosystemProfile:
+def save_ecosystem_profile(
+    payload: EcosystemProfileWrite, user: CurrentUser, db: SessionDep
+) -> EcosystemProfile:
     ensure_processing_consent(db, user.id)
     if user.role not in {"mentor", "investor", "talent"}:
         raise HTTPException(
@@ -200,7 +202,9 @@ def read_ecosystem_profile(user: CurrentUser, db: SessionDep) -> EcosystemProfil
 
 
 @router.put("/talent/me/profile", response_model=TalentProfileRead)
-def save_talent_profile(payload: TalentProfileWrite, user: TalentUser, db: SessionDep) -> TalentProfile:
+def save_talent_profile(
+    payload: TalentProfileWrite, user: TalentUser, db: SessionDep
+) -> TalentProfile:
     ensure_processing_consent(db, user.id)
     if not payload.consent_accepted:
         raise HTTPException(
@@ -245,9 +249,13 @@ def read_talent_profile(user: TalentUser, db: SessionDep) -> TalentProfile:
 
 
 @router.get("/matching/startups/{startup_id}", response_model=list[MatchRead])
-def recommend_profiles(startup_id: int, user: Founder, db: SessionDep,
-                       encoder: EncoderDep,
-                       top_k: int = Query(default=3, ge=1, le=3)) -> list[MatchRead]:
+def recommend_profiles(
+    startup_id: int,
+    user: Founder,
+    db: SessionDep,
+    encoder: EncoderDep,
+    top_k: int = Query(default=3, ge=1, le=3),
+) -> list[MatchRead]:
     ensure_processing_consent(db, user.id)
     startup = _owned_startup(db, startup_id, user.id)
     readiness_exists = (
@@ -334,6 +342,8 @@ def list_my_matches(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> list[MatchRead]:
+    if user.role not in {"founder", "talent", "mentor", "investor"}:
+        raise HTTPException(status_code=403, detail="You do not have access to this resource")
     if user.role in {"mentor", "investor"}:
         verification_status = db.scalar(
             select(ProfileVerification.status).where(
@@ -525,9 +535,13 @@ def decline_match(match_id: int, user: CurrentUser, db: SessionDep) -> MatchRead
     )
 
 
-@router.post("/startups/{startup_id}/readiness", response_model=ReadinessRead, status_code=201)
+@router.post(
+    "/startups/{startup_id}/readiness", response_model=ReadinessRead, status_code=201
+)
 @limiter.limit(AI_LIMIT, error_message="Rate limit exceeded")
-def assess_readiness(startup_id: int, request: Request, user: Founder, db: SessionDep, gateway: GatewayDep) -> ReadinessAssessment:
+def assess_readiness(
+    startup_id: int, request: Request, user: Founder, db: SessionDep, gateway: GatewayDep
+) -> ReadinessAssessment:
     ensure_processing_consent(db, user.id)
     startup = _owned_startup(db, startup_id, user.id)
     try:
@@ -592,7 +606,9 @@ def readiness_history(
 
 @router.post("/pitch/sessions", response_model=PitchSessionRead, status_code=201)
 @limiter.limit(AI_LIMIT, error_message="Rate limit exceeded")
-def start_pitch_session(payload: PitchStart, request: Request, user: Founder, db: SessionDep) -> PitchSessionRead:
+def start_pitch_session(
+    payload: PitchStart, request: Request, user: Founder, db: SessionDep
+) -> PitchSessionRead:
     ensure_processing_consent(db, user.id)
     startup = _owned_startup(db, payload.startup_id, user.id)
     session = PitchSession(
@@ -619,9 +635,20 @@ def start_pitch_session(payload: PitchStart, request: Request, user: Founder, db
 
 @router.post("/pitch/sessions/{session_id}/turns", response_model=PitchSessionRead)
 @limiter.limit(AI_LIMIT, error_message="Rate limit exceeded")
-def answer_pitch_turn(session_id: int, payload: PitchAnswer, request: Request, user: Founder, db: SessionDep, gateway: GatewayDep) -> PitchSessionRead:
+def answer_pitch_turn(
+    session_id: int,
+    payload: PitchAnswer,
+    request: Request,
+    user: Founder,
+    db: SessionDep,
+    gateway: GatewayDep,
+) -> PitchSessionRead:
     ensure_processing_consent(db, user.id)
-    session = db.scalar(select(PitchSession).where(PitchSession.id == session_id, PitchSession.user_id == user.id))
+    session = db.scalar(
+        select(PitchSession).where(
+            PitchSession.id == session_id, PitchSession.user_id == user.id
+        )
+    )
     if session is None:
         raise HTTPException(status_code=404, detail="Pitch session not found")
     if session.status != "active":

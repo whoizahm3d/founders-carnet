@@ -13,7 +13,7 @@ Updated 12 November 2026 after reading github.com/whozahm3d/founders-carnet and 
 | Stack | FastAPI 0.115, SQLAlchemy 2.0, Alembic 1.14, psycopg 3, pgvector, passlib with bcrypt, python-jose, google-genai, pydantic 2 | No Celery, Redis or ruff in requirements.txt. compose.yaml runs only the database, and as PostgreSQL 17 (the report says 16) |
 | Auth | register (founder, talent, mentor or investor only), login, logout, current user, token version, sanitized validation errors | No consent record at registration, no LinkedIn, no consent withdrawal, no deletion request |
 | Founder data | profile (with consent version) and startups: create, read, update |  |
-| Compliance (FR-8) | indexer, chunking, embeddings, dense retrieval, answer, LLM grounding check, abstention with reasons, citations, query log | Gold set, evaluation, BM25 or hybrid, rule-based number check |
+| Compliance (FR-8) | indexer, chunking, embeddings, dense retrieval, answer, LLM grounding check, refusal with reasons, citations, query log | Gold set, evaluation, BM25 or hybrid, rule-based number check |
 | LLM gateway | five-slot semaphore, retry, fallback model, logging | Disk cache, persisted call log, visible queue position |
 | Matching (FR-7) | ecosystem profiles, five weighted factors blended with semantic similarity, stored factors, accept by both sides, contact email only after mutual acceptance | Confirm hard filters on sector, stage and geography; confirm pgvector use (the code imports a Python cosine function); investor visibility rule (FR-10); no re-rank score column |
 | Readiness, pitch | endpoints, schemas, tables, four-area pitch rubric | Calibration (FYP-2) |
@@ -187,7 +187,7 @@ Use the template's test case table for each. The status stays Not executed until
 | BT-11 | An unverified founder cannot post a listing, and a founder cannot see another founder's applicants | FR-24 |
 | BT-12 | Migrating the empty database up and down works, and the table count matches the data dictionary | Database chapter |
 
-The AI tests (gateway cache, queue of five, abstention, citations, split leakage) are in the playbook, Section 19.3. Together with these they make one table in the chapter.
+The AI tests (gateway cache, queue of five, refusal, citations, split leakage) are in the playbook, Section 19.3. Together with these they make one table in the chapter.
 
 Metrics for the template table: number of test cases, passed, failed, defect density (failed times 100 divided by executed), and a traceability matrix with one row per requirement above. Add the coverage percentage from B8 as a line of text, and do not present it as proof of quality. Test case effectiveness needs a log of defects found, so leave it for FYP-II if you have not kept one.
 

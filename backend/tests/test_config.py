@@ -18,6 +18,17 @@ def test_settings_load_repository_root_env_and_use_documented_embedding_default(
     )
 
 
+def test_compliance_refusal_threshold_matches_embedding_model() -> None:
+    assert Settings(_env_file=None).compliance_refusal_threshold == 0.8428
+    assert (
+        Settings(
+            _env_file=None,
+            EMBEDDING_MODEL_NAME="intfloat/multilingual-e5-base",
+        ).compliance_refusal_threshold
+        == 0.8428
+    )
+
+
 def test_settings_accept_documented_jwt_names_and_psycopg3_url() -> None:
     jwt_stub = "unit-test-secret"
     settings = Settings(
@@ -36,6 +47,25 @@ def test_settings_provide_bounded_gemini_request_timeout() -> None:
     assert (
         Settings(GEMINI_REQUEST_TIMEOUT_MS=45_000).gemini_request_timeout_ms == 45_000
     )
+
+
+def test_optional_smtp_settings_allow_blanks_and_validate_enabled_configuration():
+    settings = Settings(
+        _env_file=None,
+        admin_contact_email="",
+        smtp_host="",
+        smtp_from_email="",
+        smtp_username="",
+        smtp_password="",
+    )
+    assert settings.admin_contact_email is None
+    assert settings.smtp_password is None
+
+    with pytest.raises(ValueError, match="SMTP_HOST and SMTP_FROM_EMAIL are required"):
+        Settings(_env_file=None, admin_contact_email="admin@example.com")
+
+    with pytest.raises(ValueError, match="must be configured together"):
+        Settings(_env_file=None, smtp_username="mailer")
 
 
 def test_settings_read_optional_gemini_fallback_model() -> None:
