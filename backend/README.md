@@ -38,8 +38,8 @@ uvicorn app.main:app --env-file .env --reload --port 8000
 ```
 
 If Redis is unavailable, the rate limiter selects in-memory storage at startup and
-logs that choice. In-memory limits are per process. To force this mode, uncomment
-`RATE_LIMIT_STORAGE_URI=memory://` in the optional `backend/.env.example` settings.
+logs that choice. In-memory limits are per process. To force this mode, add
+`RATE_LIMIT_STORAGE_URI=memory://` to `backend/.env`.
 When Redis is selected, the limiter uses bounded connection timeouts and falls back
 to in-memory storage if Redis later becomes unreachable.
 
