@@ -3,9 +3,16 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
-import { ChevronDownIcon, ArrowRightIcon } from '@/components/ui/icons';
+import { ChevronDownIcon, ArrowRightIcon, AlertCircleIcon } from '@/components/ui/icons';
 import { PublicNav, PublicFooter } from '@/components/layout';
 import { ProductPreview } from '@/components/landing/ProductPreview';
+import {
+  ReadinessRubricExplainer,
+  SampleMatchSection,
+  VerificationTimeline,
+  WhatThisIsNotStrip,
+} from '@/components/landing/LandingSections';
+import { api, ApiError } from '@/lib/api';
 
 const PLATFORM_NOTES = [
   'Mutual consent introductions: Contact details remain hidden until both parties accept an introduction request.',
@@ -46,23 +53,55 @@ const ROLES_ITEMS = [
     purpose: 'You are building a company and need the right people around you.',
     whatYouGet:
       'a readiness guide on a 1 to 5 rubric, pitch practice, pitch feedback, and matches.',
+    howItWorks: [
+      'Register as a founder and enter your startup sector, stage, and traction summary in cities such as Karachi, Lahore, or Islamabad.',
+      'Automated checks and a human reviewer verify your profile, and SECP registration details can be submitted when applicable.',
+      'Run the readiness guide and simulated investor pitch practice, then review mentor and investor matches ranked by profile similarity.',
+      'Send an introduction request; contact details are shared only after both sides accept.',
+    ],
+    whatItIsNot:
+      'The readiness guide is a rubric guide, not a funding probability, and the platform does not take equity or broker capital.',
   },
   {
     title: 'Talent',
     purpose: 'You are looking for a role at an early-stage startup.',
     whatYouGet:
       'a profile, a resume section, job listings, and matches with founding teams.',
+    howItWorks: [
+      'Create your profile with your skills, experience, and preferred startup roles across Pakistan.',
+      'Automated checks and a human reviewer verify your profile before introduction requests become active.',
+      'Upload a resume for line-level feedback and browse curated startup roles and internships.',
+      'Review founding team matches ranked by profile similarity and accept introductions when you want to share contact details.',
+    ],
+    whatItIsNot:
+      'Profiles are self-submitted with consent rather than scraped, and the platform only makes introductions rather than acting as a hiring agency.',
   },
   {
     title: 'Mentors',
     purpose: 'You have advised companies and want to give back selectively.',
     whatYouGet: 'a profile and a requests queue to accept or decline.',
+    howItWorks: [
+      'Set up your mentor profile with your domain background, preferred startup stages, and availability.',
+      'Complete automated checks and human verification so founders can trust who they are meeting.',
+      'Review incoming advisory requests ranked by profile similarity and inspect startup context.',
+      'Accept or decline each request; contact details remain hidden unless you both accept.',
+    ],
+    whatItIsNot:
+      'Mentors connect directly through mutual introductions; the platform does not run paid cohort training or manage sessions.',
   },
   {
     title: 'Investors',
     purpose: 'You are evaluating early-stage companies in Pakistan.',
     whatYouGet:
       'a profile, a founders feed, and introduction requests to accept or decline.',
+    howItWorks: [
+      'Add your investment thesis, target sectors, stages, and typical PKR ticket range.',
+      'Complete automated checks and human verification, including optional SECP or accreditation details.',
+      'Browse the founders feed ranked by profile similarity and review incoming introduction requests.',
+      'Accept or decline requests; contact details are revealed only after mutual acceptance.',
+    ],
+    whatItIsNot:
+      'The platform does not broker investments, handle payment flows, or charge fees tied to investment outcomes.',
   },
 ];
 
@@ -106,6 +145,73 @@ const FAQ_ITEMS = [
     q: 'What happens if my profile is rejected?',
     a: 'You can appeal once with updated information. If the profile is rejected after the appeal, the decision is final.',
   },
+  {
+    q: 'What is the readiness guide and what is it not?',
+    a: 'The readiness guide evaluates a founder profile across seven dimensions on a 1 to 5 rubric and suggests next actions. It is a structured preparation guide, not a funding probability or a guarantee of startup success.',
+  },
+  {
+    q: 'What does a match percentage mean?',
+    a: 'A match percentage reflects profile similarity based on sector, stage, skills, and thesis alignment. It indicates how closely two profiles fit on paper, not the likelihood of raising funds or closing a hire.',
+  },
+  {
+    q: 'Who can see my contact details and when?',
+    a: 'Your email and contact details stay hidden while browsing or receiving recommendations. They are revealed only to a specific match after both you and the other party accept the introduction request.',
+  },
+  {
+    q: 'How does profile verification work in practice?',
+    a: 'Automated checks score profile completeness and consistency first, and a human reviewer examines unclear cases. Every decision is logged, and rejected profiles may submit one appeal with updated details.',
+  },
+  {
+    q: 'What does each role need to complete before matching?',
+    a: 'Founders need a completed startup profile and readiness evaluation before investor matching opens. Talent, mentors, and investors need a completed matching profile with explicit data-processing consent and verified status.',
+  },
+  {
+    q: 'Does the platform handle payments, investments, or equity?',
+    a: 'No. The Founder\'s Carnet never takes equity in any startup, does not broker or hold investment money, and does not process payments between investors, founders, or talent.',
+  },
+  {
+    q: 'Does the platform give legal or tax advice?',
+    a: 'No. Any regulatory reference material is strictly informational and cites official sources where available. The platform does not provide legal, tax, or licensing advice for your specific situation.',
+  },
+  {
+    q: 'How can I contact the team?',
+    a: 'Use the Get in touch form on this page to send your name, email address, and question directly to the team.',
+    hasContactLink: true,
+  },
+];
+
+const CLOSING_ROLE_CARDS = [
+  {
+    role: 'Founder',
+    description: 'Build your startup profile, run the readiness guide, and practice your pitch.',
+  },
+  {
+    role: 'Talent',
+    description: 'Share your skills, refine your resume, and connect with founding teams.',
+  },
+  {
+    role: 'Mentor',
+    description: 'Review inbound advisory requests matched to your domain background.',
+  },
+  {
+    role: 'Investor',
+    description: 'Discover verified startups aligned with your sector, stage, and PKR thesis.',
+  },
+];
+
+const CLOSING_NEXT_STEPS = [
+  {
+    index: '01',
+    text: 'Create an account and choose your role.',
+  },
+  {
+    index: '02',
+    text: 'Build your profile for automated checks and a human review.',
+  },
+  {
+    index: '03',
+    text: 'Request or accept an introduction; contact details unlock after mutual acceptance.',
+  },
 ];
 
 export default function LandingPage() {
@@ -113,6 +219,12 @@ export default function LandingPage() {
   const [noteDirection, setNoteDirection] = useState<'in' | 'out'>('in');
   const [isNotePaused, setIsNotePaused] = useState(false);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
+  const [contactName, setContactName] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactMessage, setContactMessage] = useState('');
+  const [contactSending, setContactSending] = useState(false);
+  const [contactError, setContactError] = useState('');
+  const [contactSuccess, setContactSuccess] = useState('');
   const prefersReducedMotionRef = useRef(false);
 
   useEffect(() => {
@@ -158,6 +270,66 @@ export default function LandingPage() {
     setOpenFaqIndex((current) => (current === idx ? null : idx));
   };
 
+  const handleContactSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setContactError('');
+    setContactSuccess('');
+
+    const trimmedName = contactName.trim();
+    const trimmedEmail = contactEmail.trim().toLowerCase();
+    const trimmedMessage = contactMessage.trim();
+
+    if (!trimmedName || trimmedName.length > 120) {
+      setContactError('Please enter your name (1 to 120 characters).');
+      return;
+    }
+    if (
+      !trimmedEmail ||
+      trimmedEmail.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
+    ) {
+      setContactError('Please enter a valid email address.');
+      return;
+    }
+    if (!trimmedMessage || trimmedMessage.length > 5000) {
+      setContactError('Please enter a message (1 to 5000 characters).');
+      return;
+    }
+
+    try {
+      setContactSending(true);
+      await api.post(
+        '/contact',
+        {
+          name: trimmedName,
+          email: trimmedEmail,
+          message: trimmedMessage,
+        },
+        { skipAuthRedirect: true }
+      );
+      setContactName('');
+      setContactEmail('');
+      setContactMessage('');
+      setContactSuccess('Thank you. Your message has been received.');
+    } catch (err: unknown) {
+      if (err instanceof ApiError) {
+        if (err.status === 429) {
+          setContactError('Too many messages sent. Please wait a while before trying again.');
+        } else if (err.status === 503) {
+          setContactError('Contact service is temporarily unavailable. Please try again later.');
+        } else if (err.status === 422) {
+          setContactError(err.detail || 'Please check your name, email, and message.');
+        } else {
+          setContactError(err.detail || 'Could not send your message. Please try again.');
+        }
+      } else {
+        setContactError('Could not reach the server. Please check your connection and try again.');
+      }
+    } finally {
+      setContactSending(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col selection:bg-accent-wash selection:text-accent-deep">
       {/* 1. Glass Pill TopNav */}
@@ -181,7 +353,14 @@ export default function LandingPage() {
 
             <div className="flex flex-col sm:flex-row gap-4 mt-8">
               <Link href="/register" className="w-full sm:w-auto">
-                <Button variant="primary" size="lg" className="w-full sm:w-auto" hasBadge onDark>
+                <Button
+                  variant="primary"
+                  size="lg"
+                  className="w-full sm:w-auto"
+                  hasBadge
+                  badgeIcon={<ArrowRightIcon size={16} direction="up-right" />}
+                  onDark
+                >
                   Create account
                 </Button>
               </Link>
@@ -205,7 +384,7 @@ export default function LandingPage() {
               aria-label="Platform note"
             >
               <div className="flex items-center justify-between mb-4">
-                <span className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-white/90">
+                <span className="inline-flex items-center gap-2 font-mono text-sm font-semibold uppercase tracking-wider text-white/90">
                   <svg
                     className="w-4 h-4 text-carnet-yellow"
                     fill="currentColor"
@@ -218,7 +397,7 @@ export default function LandingPage() {
                 </span>
 
                 <div className="flex items-center gap-3">
-                  <span className="font-mono text-xs font-medium text-white/80">
+                  <span className="font-mono text-sm font-medium text-white/80">
                     {noteIndex + 1} of {PLATFORM_NOTES.length}
                   </span>
                   <div className="flex items-center gap-2">
@@ -226,7 +405,7 @@ export default function LandingPage() {
                       type="button"
                       onClick={prevNote}
                       aria-label="Previous note"
-                      className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-accent"
+                      className="min-w-[44px] min-h-[44px] rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-accent"
                     >
                       <svg
                         className="w-4 h-4 text-white"
@@ -243,7 +422,7 @@ export default function LandingPage() {
                       type="button"
                       onClick={nextNote}
                       aria-label="Next note"
-                      className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-accent"
+                      className="min-w-[44px] min-h-[44px] rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-accent"
                     >
                       <svg
                         className="w-4 h-4 text-white"
@@ -271,7 +450,7 @@ export default function LandingPage() {
 
             {/* Trust chip without yellow dot, sentence-case Hanken Grotesk */}
             <div className="glass-note-card p-4 sm:p-6 text-white w-full rounded-card flex items-center justify-center text-center">
-              <p className="font-sans text-xs text-white/90 font-medium">
+              <p className="font-sans text-sm text-white/95 font-medium">
                 Contact details after mutual acceptance
               </p>
             </div>
@@ -324,7 +503,7 @@ export default function LandingPage() {
                       <h3 className="text-lg sm:text-xl font-medium text-ink tracking-tight">
                         {item.title}
                       </h3>
-                      <p className="text-sm sm:text-base text-text-secondary mt-2 leading-relaxed max-w-2xl">
+                      <p className="text-base text-text-secondary mt-2 leading-normal max-w-2xl">
                         {item.description}
                       </p>
                     </div>
@@ -339,6 +518,10 @@ export default function LandingPage() {
         </div>
       </section>
 
+      <ReadinessRubricExplainer />
+      <SampleMatchSection />
+      <VerificationTimeline />
+
       {/* 5. Roles Section (hairline table on canvas) */}
       <section id="roles" className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row">
         <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto">
@@ -350,23 +533,41 @@ export default function LandingPage() {
             {ROLES_ITEMS.map((role) => (
               <div
                 key={role.title}
-                className="py-8 border-b border-hairline-row grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-start"
+                className="py-8 border-b border-hairline-row grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start"
               >
                 <div className="lg:col-span-5">
-                  <h3 className="text-xl sm:text-2xl font-semibold text-ink tracking-tight">
+                  <h3 className="text-2xl sm:text-3xl font-semibold text-ink tracking-tight">
                     {role.title}
                   </h3>
-                  <p className="text-sm sm:text-base text-text-secondary mt-1 leading-relaxed">
+                  <p className="text-lg text-text-secondary mt-2 leading-normal">
                     {role.purpose}
                   </p>
                 </div>
-                <div className="lg:col-span-7">
-                  {/* Sentence-case Hanken Grotesk label */}
-                  <p className="font-sans text-xs text-text-muted mb-1">
-                    What you get
-                  </p>
-                  <p className="text-base text-ink font-medium leading-relaxed">
-                    {role.whatYouGet}
+                <div className="lg:col-span-7 space-y-5">
+                  <div>
+                    {/* Sentence-case Hanken Grotesk label */}
+                    <p className="font-sans text-sm font-semibold text-text-secondary mb-1">
+                      What you get
+                    </p>
+                    <p className="text-lg text-ink font-medium leading-normal">
+                      {role.whatYouGet}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="font-sans text-sm font-semibold text-text-secondary mb-2">
+                      How it works
+                    </p>
+                    <ul className="space-y-2 text-base text-text-secondary leading-normal list-disc pl-5">
+                      {role.howItWorks.map((step) => (
+                        <li key={step}>{step}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <p className="text-base text-text-secondary leading-normal border-l-2 border-accent pl-4">
+                    <span className="font-semibold text-ink">What it is not: </span>
+                    {role.whatItIsNot}
                   </p>
                 </div>
               </div>
@@ -397,7 +598,7 @@ export default function LandingPage() {
                   <h3 className="text-lg sm:text-xl font-medium text-white tracking-tight">
                     {item.title}
                   </h3>
-                  <p className="text-sm sm:text-base text-white/70 leading-relaxed font-normal">
+                  <p className="text-base text-white/80 leading-normal font-normal">
                     {item.body}
                   </p>
                 </div>
@@ -406,6 +607,8 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      <WhatThisIsNotStrip />
 
       {/* 8. FAQ Accordion Section */}
       <section id="faq" className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row">
@@ -422,14 +625,14 @@ export default function LandingPage() {
                   <button
                     type="button"
                     onClick={() => toggleFaq(idx)}
-                    className="w-full py-6 flex items-center justify-between text-left focus:outline-none group"
+                    className="w-full min-h-[44px] py-6 flex items-center justify-between text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control group"
                     aria-expanded={isOpen}
                   >
-                    <span className="text-lg sm:text-xl font-medium text-ink group-hover:text-accent transition-colors">
+                    <span className="text-xl font-medium text-ink group-hover:text-accent transition-colors">
                       {item.q}
                     </span>
                     <span
-                      className={`ml-4 text-text-muted transition-transform duration-200 ${
+                      className={`ml-4 text-text-secondary transition-transform duration-200 shrink-0 ${
                         isOpen ? 'rotate-180 text-ink' : ''
                       }`}
                     >
@@ -437,8 +640,18 @@ export default function LandingPage() {
                     </span>
                   </button>
                   {isOpen && (
-                    <div className="pb-6 pr-6 text-base text-text-secondary leading-relaxed">
-                      {item.a}
+                    <div className="pb-6 pr-6 text-lg text-text-secondary leading-normal space-y-2">
+                      <p>{item.a}</p>
+                      {'hasContactLink' in item && item.hasContactLink && (
+                        <p>
+                          <a
+                            href="#contact"
+                            className="font-semibold text-accent-deep underline hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm"
+                          >
+                            Go to the Get in touch form
+                          </a>
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -456,81 +669,184 @@ export default function LandingPage() {
               Get in touch
             </h2>
             <p className="text-base text-text-secondary leading-relaxed">
-              Questions about the platform can be sent with this form once it is available.
+              Questions about the platform can be sent with this form.
             </p>
           </div>
 
           <div className="lg:col-span-7">
-            <div className="bg-card rounded-card p-6 sm:p-8 border border-hairline-row shadow-glass space-y-4">
+            <form
+              onSubmit={handleContactSubmit}
+              noValidate
+              className="bg-card rounded-card p-6 sm:p-8 border border-hairline-row shadow-glass space-y-4"
+            >
+              {contactError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 px-4 py-3 rounded-control bg-status-error-wash border border-status-error/20 text-sm text-status-error"
+                >
+                  <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
+                  <span>{contactError}</span>
+                </div>
+              )}
+
+              {contactSuccess && (
+                <div
+                  role="status"
+                  className="px-4 py-3 rounded-control bg-status-success-wash border border-status-success/20 text-sm text-status-success font-medium"
+                >
+                  {contactSuccess}
+                </div>
+              )}
+
               <div className="space-y-2">
-                <label className="block text-sm font-medium text-ink">
+                <label htmlFor="contact-name" className="block text-sm font-medium text-ink">
                   Your name
                 </label>
                 <input
+                  id="contact-name"
                   type="text"
-                  disabled
+                  maxLength={120}
+                  value={contactName}
+                  onChange={(e) => setContactName(e.target.value)}
+                  disabled={contactSending}
                   placeholder="Enter your name"
-                  className="w-full h-12 px-4 rounded-control border border-input-border bg-fill text-ink/60 cursor-not-allowed text-base"
+                  className="w-full h-12 px-4 rounded-control border border-input-border bg-white text-ink placeholder:text-text-muted text-base focus:border-accent focus:ring-[3px] focus:ring-accent-wash outline-none transition-all disabled:bg-fill disabled:cursor-not-allowed"
                 />
               </div>
 
               <div className="space-y-2">
-                <label className="block text-sm font-medium text-ink">
+                <label htmlFor="contact-email" className="block text-sm font-medium text-ink">
                   Email address
                 </label>
                 <input
+                  id="contact-email"
                   type="email"
-                  disabled
+                  maxLength={254}
+                  value={contactEmail}
+                  onChange={(e) => setContactEmail(e.target.value)}
+                  disabled={contactSending}
                   placeholder="name@company.com"
-                  className="w-full h-12 px-4 rounded-control border border-input-border bg-fill text-ink/60 cursor-not-allowed text-base"
+                  className="w-full h-12 px-4 rounded-control border border-input-border bg-white text-ink placeholder:text-text-muted text-base focus:border-accent focus:ring-[3px] focus:ring-accent-wash outline-none transition-all disabled:bg-fill disabled:cursor-not-allowed"
                 />
               </div>
 
               <div className="space-y-2">
-                <label className="block text-sm font-medium text-ink">
+                <label htmlFor="contact-message" className="block text-sm font-medium text-ink">
                   Message
                 </label>
                 <textarea
-                  disabled
+                  id="contact-message"
                   rows={4}
+                  maxLength={5000}
+                  value={contactMessage}
+                  onChange={(e) => setContactMessage(e.target.value)}
+                  disabled={contactSending}
                   placeholder="Write your message here"
-                  className="w-full p-4 rounded-control border border-input-border bg-fill text-ink/60 cursor-not-allowed text-base resize-none"
+                  className="w-full p-4 rounded-control border border-input-border bg-white text-ink placeholder:text-text-muted text-base resize-none focus:border-accent focus:ring-[3px] focus:ring-accent-wash outline-none transition-all disabled:bg-fill disabled:cursor-not-allowed"
                 />
               </div>
 
               <div className="pt-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <button
-                  type="button"
-                  disabled
-                  className="px-6 py-3 rounded-pill bg-disabled text-text-muted cursor-not-allowed font-medium text-sm"
+                <Button
+                  type="submit"
+                  variant="primary"
+                  loading={contactSending}
+                  disabled={contactSending}
                 >
-                  Send message
-                </button>
-                <span className="font-mono text-xs text-text-muted">
-                  (Not available yet)
-                </span>
+                  {contactSending ? 'Sending...' : 'Send message'}
+                </Button>
               </div>
-            </div>
+            </form>
           </div>
         </div>
       </section>
 
-      {/* 10. Closing Section and Footer (full-bleed sign-in gradient) */}
-      <section className="bg-hero-gradient px-4 sm:px-6 md:px-16 py-16 sm:py-20 lg:py-20 text-center text-white">
-        <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto flex flex-col items-center">
-          <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight mb-8 max-w-2xl leading-tight">
-            Ready for an introduction?
-          </h2>
-          <Link href="/register">
-            <Button variant="primary" size="lg" hasBadge onDark>
-              Create account
-            </Button>
-          </Link>
+      {/* 10. Closing Section (flat ink container above floating footer) */}
+      <section className="bg-canvas px-4 sm:px-6 lg:px-8 pt-12 pb-8">
+        <div className="w-full max-w-[1280px] mx-auto bg-ink border border-ink-border rounded-card p-6 sm:p-10 lg:p-12 text-white space-y-10">
+          <div className="space-y-4 max-w-3xl">
+            <div className="w-12 h-1 bg-accent rounded-pill" aria-hidden="true" />
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight text-white">
+              Ready for an introduction?
+            </h2>
+            <p className="text-lg text-white/90 leading-normal">
+              Create an account, choose your role, build a profile, and receive matches ranked by profile similarity. Contact details stay private until both sides accept an introduction request.
+            </p>
+          </div>
+
+          {/* Four role cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {CLOSING_ROLE_CARDS.map((card) => (
+              <Link
+                key={card.role}
+                href="/register"
+                className="min-h-[44px] rounded-control bg-ink-raised border border-ink-border p-5 flex flex-col justify-between gap-3 hover:border-accent transition-colors duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                <div className="space-y-2">
+                  <span className="inline-block w-2 h-2 rounded-pill bg-accent" aria-hidden="true" />
+                  <h3 className="text-xl font-semibold text-white">
+                    {card.role}
+                  </h3>
+                  <p className="text-base text-white/80 leading-normal">
+                    {card.description}
+                  </p>
+                </div>
+                <span className="font-mono text-sm uppercase tracking-wider text-carnet-yellow">
+                  Register &rarr;
+                </span>
+              </Link>
+            ))}
+          </div>
+
+          {/* What happens next */}
+          <div className="pt-6 border-t border-ink-border space-y-4">
+            <p className="font-mono text-sm uppercase tracking-wider text-white/80">
+              What happens next
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {CLOSING_NEXT_STEPS.map((step) => (
+                <div key={step.index} className="flex items-start gap-3">
+                  <span className="font-mono text-sm font-semibold text-accent-soft pt-0.5 select-none">
+                    {step.index}
+                  </span>
+                  <p className="text-base text-white/90 leading-normal">
+                    {step.text}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Actions & honesty caption */}
+          <div className="pt-6 border-t border-ink-border flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="flex flex-col sm:flex-row gap-4">
+              <Link href="/register" className="w-full sm:w-auto">
+                <Button
+                  variant="accent"
+                  size="lg"
+                  className="w-full sm:w-auto"
+                  hasBadge
+                  badgeIcon={<ArrowRightIcon size={16} direction="up-right" />}
+                  onDark
+                >
+                  Create account
+                </Button>
+              </Link>
+              <Link href="/login" className="w-full sm:w-auto">
+                <Button variant="secondary" size="lg" className="w-full sm:w-auto" onDark>
+                  Sign in
+                </Button>
+              </Link>
+            </div>
+
+            <p className="text-base text-white/80 leading-normal max-w-xl">
+              Match percentages mean profile similarity, and the readiness guide is a rubric guide, not a funding probability.
+            </p>
+          </div>
         </div>
       </section>
 
       {/* Footer */}
-            {/* Footer */}
       <PublicFooter />
     </div>
   );

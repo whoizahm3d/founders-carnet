@@ -60,12 +60,12 @@ export function ConsentBox({
       <div className="flex-1">
         <label
           htmlFor={id}
-          className="block font-sans font-bold text-sm text-ink cursor-pointer leading-snug"
+          className="block font-sans font-bold text-base text-ink cursor-pointer leading-snug"
         >
           {label}
         </label>
         {(children || details) && (
-          <div className="font-sans text-xs text-text-secondary leading-relaxed mt-1">
+          <div className="font-sans text-base text-text-secondary leading-normal mt-1">
             {children ?? details}
           </div>
         )}

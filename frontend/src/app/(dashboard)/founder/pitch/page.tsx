@@ -31,6 +31,65 @@ const PERSONA_OPTIONS = [
   'Angel investor (B2B SaaS)',
   'Growth VC investor',
 ];
+const MAX_FOUNDER_TURNS = 5;
+
+function getSessionStatusLabels(session: PitchSessionRead | null): {
+  headerLabel: string;
+  cardLabel: string;
+  isActive: boolean;
+} {
+  if (!session) {
+    return { headerLabel: 'Ready', cardLabel: 'Not started', isActive: false };
+  }
+  if (session.status === 'active') {
+    return { headerLabel: 'Session active', cardLabel: 'Active', isActive: true };
+  }
+  return { headerLabel: 'Session ended', cardLabel: 'Ended', isActive: false };
+}
+
+function describePitchError(
+  err: unknown,
+  fallback: string
+): { message: string; retryable: boolean } {
+  if (err instanceof ApiError) {
+    if (err.status === 429) {
+      return {
+        message: 'Too many requests. Please wait a moment before trying again.',
+        retryable: true,
+      };
+    }
+    if (err.status === 502) {
+      return {
+        message:
+          'Pitch response could not be generated; the transcript is preserved. You can retry sending your response.',
+        retryable: true,
+      };
+    }
+    if (err.status === 503) {
+      return {
+        message: 'Service is temporarily unavailable. Please try again shortly.',
+        retryable: true,
+      };
+    }
+    if (err.status === 409) {
+      return {
+        message: err.detail || 'This pitch session has already ended.',
+        retryable: false,
+      };
+    }
+    if (err.status === 422) {
+      return {
+        message: err.detail || 'Please enter a valid response before sending.',
+        retryable: false,
+      };
+    }
+    return { message: err.detail || fallback, retryable: false };
+  }
+  return {
+    message: err instanceof Error ? err.message : fallback,
+    retryable: false,
+  };
+}
 
 export default function PitchPracticePage() {
   const router = useRouter();
@@ -51,7 +110,7 @@ export default function PitchPracticePage() {
     let cancelled = false;
     const token = authStorage.getToken();
 
-    async function loadStartup() {
+    async function loadStartupAndSession() {
       try {
         setIsLoading(true);
         setError('');
@@ -61,6 +120,59 @@ export default function PitchPracticePage() {
 
         if (cancelled) return;
         setStartup(activeStartup);
+
+        if (!activeStartup) {
+          return;
+        }
+
+        let latestSession: PitchSessionRead | null = null;
+        try {
+          const history = await api.get<PitchSessionRead[]>('/pitch/history?limit=5', { token });
+          latestSession =
+            history.find((item) => item.startup_id === activeStartup.id) ?? null;
+        } catch {
+          latestSession = null;
+        }
+
+        if (cancelled || !latestSession) return;
+        setSession(latestSession);
+        if (PERSONA_OPTIONS.includes(latestSession.persona)) {
+          setPersona(latestSession.persona);
+        }
+
+        const lastTurn = latestSession.turns[latestSession.turns.length - 1];
+        if (
+          latestSession.status === 'active' &&
+          lastTurn &&
+          lastTurn.speaker === 'founder'
+        ) {
+          try {
+            setIsSending(true);
+            const resumed = await api.post<PitchSessionRead>(
+              `/pitch/sessions/${latestSession.id}/turns`,
+              { answer: lastTurn.content },
+              { token }
+            );
+            if (cancelled) return;
+            setSession(resumed);
+            if (resumed.status === 'completed') {
+              router.push(`/founder/feedback?session_id=${resumed.id}`);
+            }
+          } catch (resumeErr) {
+            if (!cancelled) {
+              const info = describePitchError(
+                resumeErr,
+                'Could not fetch the investor response. You can retry below.'
+              );
+              setRetryableTurn(lastTurn.content);
+              setError(info.message);
+            }
+          } finally {
+            if (!cancelled) {
+              setIsSending(false);
+            }
+          }
+        }
       } catch (err) {
         if (!cancelled) {
           if (err instanceof ApiError) {
@@ -76,11 +188,11 @@ export default function PitchPracticePage() {
       }
     }
 
-    loadStartup();
+    loadStartupAndSession();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [router]);
 
   const handleStartSession = async () => {
     if (!startup) return;
@@ -146,22 +258,38 @@ export default function PitchPracticePage() {
 
       if (updated.status === 'completed') {
         router.push(`/founder/feedback?session_id=${updated.id}`);
+        return;
+      }
+
+      const founderTurnCount = updated.turns.filter(
+        (turn) => turn.speaker === 'founder'
+      ).length;
+      if (updated.status === 'active' && founderTurnCount >= MAX_FOUNDER_TURNS) {
+        const completed = await api.post<PitchSessionRead>(
+          `/pitch/sessions/${updated.id}/complete`,
+          {},
+          { token }
+        );
+        setSession(completed);
+        router.push(`/founder/feedback?session_id=${completed.id}`);
       }
     } catch (err) {
-      if (err instanceof ApiError) {
-        if (err.status === 429) {
-          setError('Too many requests. Please wait a moment before trying again.');
-        } else if (err.status === 502) {
-          setRetryableTurn(textToSend);
-          setError('Pitch response could not be generated; the transcript is preserved. You can retry sending your response.');
-        } else if (err.status === 503) {
-          setError('Service is temporarily unavailable. Please try again shortly.');
-        } else {
-          setError(err.detail || 'Failed to submit response.');
+      if (err instanceof ApiError && err.status === 409) {
+        try {
+          const refreshed = await api.get<PitchSessionRead>(
+            `/pitch/sessions/${session.id}`,
+            { token: authStorage.getToken() }
+          );
+          setSession(refreshed);
+        } catch {
+          // Keep existing session if refresh fails
         }
-      } else {
-        setError(err instanceof Error ? err.message : 'Network error.');
       }
+      const info = describePitchError(err, 'Failed to submit response.');
+      if (info.retryable) {
+        setRetryableTurn(textToSend);
+      }
+      setError(info.message);
     } finally {
       setIsSending(false);
     }
@@ -223,6 +351,7 @@ export default function PitchPracticePage() {
   }
 
   const turns = session?.turns || [];
+  const statusLabels = getSessionStatusLabels(session);
 
   return (
     <div className={styles.container}>
@@ -302,7 +431,7 @@ export default function PitchPracticePage() {
           <div className={styles.chatHeader}>
             <span className={styles.chatTitle}>Practice chat</span>
             <span className={styles.mobileTimerText}>
-              {session?.status === 'active' ? 'Session active' : 'Ready'}
+              {statusLabels.headerLabel}
             </span>
           </div>
 
@@ -340,7 +469,30 @@ export default function PitchPracticePage() {
             )}
           </div>
 
-          {session && session.status === 'active' && (
+          {session && !statusLabels.isActive && (
+            <div className={styles.inputBar}>
+              <span className="text-sm text-text-secondary mr-auto">
+                This session has ended.
+              </span>
+              {session.status === 'completed' && (
+                <Link href={`/founder/feedback?session_id=${session.id}`}>
+                  <Button type="button" variant="secondary">
+                    View feedback
+                  </Button>
+                </Link>
+              )}
+              <Button
+                type="button"
+                variant="primary"
+                onClick={handleStartSession}
+                disabled={isStarting}
+              >
+                {isStarting ? 'Starting session...' : 'Start pitch session'}
+              </Button>
+            </div>
+          )}
+
+          {session && statusLabels.isActive && (
             <form onSubmit={handleSend} className={styles.inputBar}>
               <input
                 type="text"
@@ -411,7 +563,7 @@ export default function PitchPracticePage() {
           <div className={styles.timerCard}>
             <div className={styles.timerTitle}>Session status</div>
             <div className={styles.timerValue}>
-              {session?.status === 'active' ? 'Active' : 'Not started'}
+              {statusLabels.cardLabel}
             </div>
             <p className="text-xs text-text-muted mt-1">
               Turns: {turns.length}

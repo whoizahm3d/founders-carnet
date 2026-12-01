@@ -1,5 +1,70 @@
 # Decisions log
 
+## 2026-12-01: Sticky scroll-linked preview instead of scroll lock
+
+**Context:** Locking `document.body.style.overflow = 'hidden'` during the landing page workspace preview auto-play could leave the page half-aligned and block user scrolling up or down.
+
+**Decision:** Removed every scroll lock, `overflow: hidden` mutation, `scrollbar-gutter` hack, and `Escape`-to-release handler. Replaced them with a CSS-only `position: sticky` container inside a tall `.pinWrapper` (`260vh` mobile / `350vh` desktop), scroll-linked progress via passive `scroll` + `requestAnimationFrame`, and a non-blocking idle auto-advance timer (1.5s idle delay, 2s per role) that cancels on any scroll input. Tab clicks scroll smoothly to the role's offset, `"Skip preview"` scrolls past the section, and `prefers-reduced-motion: reduce` disables pinning, auto-advance, and slide transitions.
+
+**Why:** Native CSS `position: sticky` never traps the user or blocks wheel/touch/keyboard scrolling while still keeping the workspace preview pinned during scroll-through.
+
+**Follow-ups:** Run `frontend/tests/ft-landing-preview.spec.ts` on the next Playwright pass.
+
+## 2026-12-01: Opaque warm-paper surfaces for floating nav, footer, and time chip pills
+
+**Context:** Translucent `rgba(255, 255, 255, 0.75)` pills with `backdrop-filter: blur(12px)` reduced text contrast when positioned over the dark (`#130100`) and orange stops of `--gradient-artwork`.
+
+**Decision:** Added `--surface-pill` (`var(--color-canvas)` `#FAF9F7`), `--surface-pill-border` (`var(--color-hairline)` `#E2DFD9`), `--shadow-pill` (`var(--shadow-card)`), `--color-pill-text` (`var(--color-ink)`), and `--color-pill-text-muted` (`var(--color-text-secondary)`) in `frontend/src/app/globals.css`, and updated `.glass-nav`, `.glass-chip`, `PublicNav.tsx`, `(auth)/layout.tsx`, `TopNav.tsx`, `PublicFooter.tsx`, and `DESIGN.md` to use opaque warm-paper pill surfaces without translucency or backdrop blur.
+
+**Why:** Guarantees at least 4.5:1 contrast (7.1:1 for muted text, 18.7:1 for ink) across every background stop while keeping the editorial warm-paper aesthetic consistent across public, auth, and dashboard routes.
+
+**Follow-ups:** None.
+
+## 2026-12-01: One-time scroll hold and Skip preview exit for landing workspace preview
+
+**Context:** The landing page workspace preview (`ProductPreview`) needed to cycle through all five roles automatically when scrolled into view so visitors see each role, while remaining accessible and never trapping keyboard focus or locking scroll permanently.
+
+**Decision:** Trigger a one-time `IntersectionObserver` (`0.6` threshold) sequence (~2.2s per role, 500ms `--transition-layout` horizontal slide+fade) that holds scroll via `document.body.style.overflow = 'hidden'` with `document.documentElement.style.scrollbarGutter = 'stable'` until the final role completes. Always provide a visible 44px `"Skip preview"` button, `Escape` key exit, tab-click interruption, hover/focus/hidden-tab pause, full unmount cleanup, and complete bypass under `prefers-reduced-motion: reduce`.
+
+**Why:** Avoids scroll-jacking libraries and layout shift while guaranteeing users and assistive technologies (`aria-live="off"`, roving `tabIndex`) retain full control.
+
+**Follow-ups:** Run `frontend/tests/ft-landing-preview.spec.ts` on the next Playwright pass.
+
+## 2026-12-01: Supervisor typography floor (14px captions, 16px body/helpers) and landing up-right arrow
+
+**Context:** The project supervisor requested raising small text sizes across all screens for readability (14px floor for captions, badges, mono labels, and footers; 16px for paragraphs, helper text, form hints, error text, and primary buttons) and using a north-east up-right arrow inside the circular badge on landing page pill buttons.
+
+**Decision:** Updated `--font-size-xs` in `frontend/src/app/globals.css` and `fontSize.xs` in `frontend/tailwind.config.ts` from `12px` to `14px` (with proportional line heights `20px` / `22px` / `1.5`), updated shared UI/layout components (`Button`, `Input`, `ConsentBox`, `EmptyState`, `AuthHeroPanel`, `PublicNav`, `PublicFooter`, `TopNav`, `DossierStrip.module.css`, `PitchPractice.module.css`, `page.tsx`, `styleguide/page.tsx`) and `DESIGN.md` to match. Added `direction?: 'right' | 'up-right'` to `ArrowRightIcon` for the landing page pill buttons without changing arrows on other routes.
+
+**Why:** Eliminates sub-14px readable text across the application via shared tokens while keeping 44px touch targets and responsive layout safety at 390px, 768px, and 1440px.
+
+**Follow-ups:** Verify visual rendering and Playwright viewport checks at 390px, 768px, and 1440px on the next test pass.
+
+## 2026-12-01: Token-rotating password change endpoint and contact recipient setting
+
+**Context:** Account settings across all roles require changing the password while invalidating other active sessions (`token_version += 1`) without logging out the current browser session. The public contact form also needed an optional recipient email setting (`CONTACT_RECIPIENT_EMAIL`) distinct from `ADMIN_CONTACT_EMAIL`.
+
+**Decision:** Added `POST /api/v1/auth/change-password` returning `TokenResponse` with a freshly signed access token after bumping `token_version` (while keeping `POST /api/v1/users/me/password` intact for backward compatibility). Added `contact_recipient_email` (`CONTACT_RECIPIENT_EMAIL`, default `""`) in `Settings`, checked before `admin_contact_email` in `POST /api/v1/contact` for best-effort SMTP notification.
+
+**Why:** Returning a fresh `TokenResponse` keeps the active session authenticated after `token_version` rotation while invalidating all prior tokens. Supporting `CONTACT_RECIPIENT_EMAIL` allows configuring contact form notifications independently without changing the `201` persistence contract.
+
+**Follow-ups:** Configure `CONTACT_RECIPIENT_EMAIL` and `SMTP_*` in deployed environments when email notifications are desired.
+
+## 2026-12-01: Re-ranker trained on AI-labeled synthetic pairs
+
+**Context:** Evaluators asked for a re-ranker trained on synthetic data labeled by AI and tested on real data later. This touches report Chapter 5 (two-stage matching), the `match_result` data dictionary rows, and Research Question 1.
+**What we tried:** Nothing is built yet. This entry sets the rules first.
+**What we found:** We found no public labeled dataset for Pakistani founder and mentor or founder and investor matching.
+**Decision:** Train the re-ranker on synthetic startup and mentor or investor pairs labeled by a language model using a fixed rubric. The labeler sees profile text only, never the factor scores or cosine similarity. Check the AI labels on a pilot set of about 30 pairs labeled by hand by the team. That hand-labeled set is never used for training. Compare the re-ranker against the cosine baseline and the current hand-set weights using NDCG@K and MRR on a held-out split. Real-data evaluation moves to FYP-2.
+
+Frozen feature contract from `backend/app/services/matching.py`:
+- Exact factor keys in `MATCH_WEIGHTS` and `score_profile`: `"sector_fit"` (0.25), `"stage_fit"` (0.20), `"skill_overlap"` (0.25), `"availability_fit"` (0.15), `"ticket_fit"` (0.15).
+- Current score formula: in the live endpoint `GET /matching/startups/{startup_id}` (`recommend_profiles` in `backend/app/routes/intelligence.py`), Stage 1 retrieves `top_k` candidates by cosine distance or `cosine_similarity` (`rank_profiles` in `matching.py` is unused). Stage 2 calls `score_profile` and `combined_match_score(similarity, factors)`, which clamps `similarity` to `[0.0, 1.0]` as `normalized_similarity`, computes `factor_score = weighted_match_score(factors)` as `round(sum(factors[key] * weight for key, weight in MATCH_WEIGHTS.items()), 6)`, and returns `round(normalized_similarity * 0.5 + factor_score * (1.0 - 0.5), 6)` using `SEMANTIC_SIMILARITY_WEIGHT = 0.5`. This value is stored as `MatchRecord.score` and returned as `MatchRead.score`.
+- Model inputs: these factor scores plus cosine similarity. No additions.
+
+**Why:** This tests the training and evaluation pipeline when real labels do not exist. It is not evidence of how real mentors and investors choose, and the report must say so.
+**Follow-ups:** Add the synthetic pair dataset entry in `docs/datasets.md`, and update `main.tex` at the end (Research Question 1, Chapter 5, and FYP-2 plan). Owners: Ali and Shahzeb.
+
 ## 2026-12-01: Non-blocking link-based email verification and OAuth auto-verification
 
 **Context:** Email/password registration previously created accounts without verifying email ownership, while OAuth sign-in already requires verified provider emails (`email_verified=True`). Blocking dashboard access immediately on registration would lock out local and demo users when SMTP is unconfigured.

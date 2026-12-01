@@ -29,9 +29,51 @@ async function seedOAuthPending(page: import('playwright/test').Page, rawValue: 
   }, rawValue);
 }
 
+async function measurePasswordLoginDashboardBg(
+  browser: import('playwright/test').Browser
+): Promise<string> {
+  const loginPage = await browser.newPage();
+  try {
+    await loginPage.route('**/api/v1/auth/login', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          access_token: OAUTH_CRED,
+          token_type: 'bearer',
+        }),
+      });
+    });
+
+    await loginPage.route('**/api/v1/users/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 42,
+          email: 'founder@example.com',
+          full_name: 'Bilal Ahmed',
+          role: 'founder',
+        }),
+      });
+    });
+
+    await loginPage.goto('/login');
+    await loginPage.fill('#login-email', 'founder@example.com');
+    await loginPage.fill('#login-password', ['demo', 'pass', '1234'].join('-'));
+    await loginPage.click('button[type="submit"]');
+    await expect(loginPage).toHaveURL(/\/founder\/dashboard$/);
+
+    return await loginPage.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  } finally {
+    await loginPage.close();
+  }
+}
+
 test.describe('OAuth callback flow', () => {
   test('successful google callback posts code and X-OAuth-State and redirects to role dashboard', async ({
     page,
+    browser,
   }) => {
     await seedOAuthPending(page, PENDING_GOOGLE_FOUNDER);
 
@@ -92,6 +134,10 @@ test.describe('OAuth callback flow', () => {
     });
     expect(capturedStateHeader).toBe('valid-state-1234567890');
     await expect(page).toHaveURL(/\/founder\/dashboard$/);
+
+    const oauthBodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const passwordBodyBg = await measurePasswordLoginDashboardBg(browser);
+    expect(oauthBodyBg).toBe(passwordBodyBg);
   });
 
   test('google callback with remember false stores session in sessionStorage only', async ({

@@ -2,6 +2,94 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-01: Four landing page explainer sections (rubric, sample match, verification, boundaries)
+
+- **Feature and IDs:** Landing page explainer sections; FR-2, FR-12, FR-22, NFR-4, NFR-6.
+- **Built:**
+  - `frontend/src/components/ui/MatchCard.tsx` & `MatchCard.module.css`: Added optional `scoreLabel`, `badgeLabel`, and `footerNote` props and raised explanation text to `16px` (`--font-size-base`).
+  - `frontend/src/components/landing/LandingSections.tsx` & `frontend/src/app/page.tsx`: Added `ReadinessRubricExplainer` (all 7 exact dimensions from `readiness/page.tsx`, 1–5 scale in words with `ProgressBar`, and `"A rubric guide, not a funding probability."`), `SampleMatchSection` (reusing `MatchCard` with `"Sample"` badge, fictional Pakistani startup/investor data, `"Profile similarity"`, hidden contact note, and 3 annotations), `VerificationTimeline` (5-step `<ol>` stepper highlighting human reviewer decisions and appeal finality), and `WhatThisIsNotStrip` (5 boundary statements from `docs/context/scope.md` next to Principles).
+  - `frontend/tests/ft-landing-sections.spec.ts`: Added Playwright spec verifying all 4 headings, rubric caption, `"Sample"` badge, and zero horizontal overflow at 390px.
+- **Tested:** Written, not run (code-only task; no lint, tsc, build, or Playwright commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+## 2026-12-01: Sticky scroll-linked workspace preview (no scroll lock)
+
+- **Feature and IDs:** Landing page workspace preview sticky pin and scroll-linked progress; FR-22, NFR-4, NFR-6, NFR-23.
+- **Built:**
+  - `frontend/src/components/landing/ProductPreview.module.css` & `ProductPreview.tsx`: Removed all `document.body.style.overflow` scroll locks, `scrollbarGutter` hacks, and `Escape` hold handlers. Implemented CSS `position: sticky` inside `.pinWrapper` (`260vh` mobile / `350vh` desktop, `max-height: 52vh`/`56vh` viewport), passive `scroll` + `requestAnimationFrame` progress mapping across the 5 roles, idle auto-advance (1.5s delay, 2s step) that cancels on scroll, smooth scroll on tab click, `"Skip preview"` scroll-past action, and full disablement under `prefers-reduced-motion: reduce`.
+  - `frontend/tests/ft-landing-preview.spec.ts`: Rewrote spec to verify free mouse wheel scrolling down and up, no `overflow: hidden` on `html`/`body`, tab selection, `"Skip preview"` scroll-past, and reduced-motion static tabbed preview.
+- **Tested:** Written, not run (code-only task; no lint, tsc, build, or Playwright commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+## 2026-12-01: Opaque warm-paper floating pills across nav, auth, and footer
+
+- **Feature and IDs:** Opaque warm-paper pill surfaces for floating navigation, time chips, and footer; NFR-4, NFR-6, NFR-23.
+- **Built:** Added `--surface-pill`, `--surface-pill-border`, `--shadow-pill`, `--color-pill-text`, and `--color-pill-text-muted` tokens in `frontend/src/app/globals.css`, and removed `rgba` translucency and `backdrop-filter` from `.glass-nav` and `.glass-chip`. Applied the opaque pill tokens to `PublicNav.tsx`, `(auth)/layout.tsx`, `TopNav.tsx` (active nav pill `bg-ink text-canvas`), and `PublicFooter.tsx` with `focus-visible:ring-2 focus-visible:ring-accent` and high-contrast `text-text-secondary` / `text-ink` states. Updated `DESIGN.md` and `docs/DECISIONS.md`.
+- **Tested:** Written, not run (code-only task; no lint, tsc, build, or Playwright commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+## 2026-12-01: Animated workspace preview with one-time scroll hold and accessible controls
+
+- **Feature and IDs:** Landing page workspace preview auto-play, horizontal slide+fade transition, and one-time scroll hold; FR-22, NFR-4, NFR-6, NFR-23.
+- **Built:**
+  - `frontend/src/components/landing/ProductPreview.module.css` & `ProductPreview.tsx`: Added `IntersectionObserver` (`0.6` threshold) auto-play across Founders, Talent, Mentors, Investors, and Admin (~2.2s per role) using `--transition-layout` (`500ms cubic-bezier(0.22, 1, 0.36, 1)`) for horizontal slide and fade. Added one-time `document.body.style.overflow = 'hidden'` + `scrollbarGutter = 'stable'` hold that releases automatically on completion, tab click, `Escape` key, `"Skip preview"` button, or unmount, and pauses on hover/focus/`visibilitychange`. Disabled auto-play, hold, and slide under `prefers-reduced-motion: reduce`. Added `aria-live="off"` on the `tabpanel` while preserving roving `tabIndex` and arrow/Home/End navigation.
+  - `frontend/tests/ft-landing-preview.spec.ts`: Added Playwright spec covering reduced-motion tab switching/free scroll, normal-motion tab selection, and `"Skip preview"` overflow release.
+- **Tested:** Written, not run (code-only task; no lint, tsc, build, or Playwright commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+## 2026-12-01: Landing page Roles detail, expanded FAQ, non-overlapping arrow button, and flat closing banner
+
+- **Feature and IDs:** Landing page content, button badge layout, and flat closing section; FR-22, NFR-4, NFR-6, NFR-23.
+- **Built:**
+  - `frontend/src/components/ui/Button.tsx` and `frontend/src/app/globals.css`: Removed the absolute `.btn-badge` slide animation and CSS; replaced with an inline flex `32px` circle and `gap-3` spacing so the arrow is always visible without overlapping button labels, with 300ms colour-only hover transitions and 44px+ touch targets.
+  - `frontend/src/app/page.tsx`: Raised Roles section typography (`24px+` titles, `18px` descriptions and "What you get" copy, `14px` label with `text-text-secondary` contrast) and added per-role "How it works" lists and honest "What it is not" boundaries aligned with `docs/context/scope.md`. Expanded FAQ with 8 additional grounded questions (`20px` questions, `18px` answers, `#contact` link). Replaced the gradient closing banner with a flat `bg-ink` `rounded-card` container containing 4 role cards linking to `/register`, 3 "What happens next" steps, "Create account" (up-right arrow) + "Sign in" buttons, and the honesty caption.
+- **Tested:** Written, not run (code-only task; no lint, tsc, build, or Playwright commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+## 2026-12-01: Floating glass pill footer matching TopNav
+
+- **Feature and IDs:** Floating glass pill footer across all public, auth, and dashboard screens; NFR-4, NFR-6, NFR-23.
+- **Built:** Restyled `frontend/src/components/layout/PublicFooter.tsx` (`compact` and `default` variants, reused by `Footer.tsx`) from the full-width dark `bg-ink` bar to a centered `max-w-[1280px]` floating `.glass-nav` pill matching `TopNav.tsx`. Uses non-inverted `Logo`, `text-text-secondary` / `hover:text-ink` / `active:text-accent` high-contrast links on translucent surface, 44px mobile touch targets, 2px `focus-visible:ring-accent` rings, `text-sm` (14px) links and copyright, and `#contact` / `/#contact` anchor routing.
+- **Tested:** Written, not run (code-only task; no lint, tsc, build, or Playwright commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+## 2026-12-01: Landing up-right arrow and typography readability floor
+
+- **Feature and IDs:** Landing page pill arrow variant and supervisor-requested typography readability update; NFR-4, NFR-6, NFR-23.
+- **Built:**
+  - Added `direction?: 'right' | 'up-right'` to `ArrowRightIcon` in `frontend/src/components/ui/icons/index.tsx` and applied `direction="up-right"` on landing page `hasBadge` pill buttons (`frontend/src/app/page.tsx` and landing state of `PublicNav.tsx`).
+  - Raised `--font-size-xs` in `frontend/src/app/globals.css` and `fontSize.xs` in `frontend/tailwind.config.ts` from `12px` to `14px` (and `sm` line-height to `22px`, `body` base `16px` / `1.5`).
+  - Upgraded helper paragraphs, hints, error messages, descriptions, and primary buttons to `16px` (`text-base`), and badges/captions/mono/footer/nav labels to `14px` (`text-sm`/`text-xs`) with 44px touch targets across `Button.tsx`, `Input.tsx`, `ConsentBox.tsx`, `EmptyState.tsx`, `AuthHeroPanel.tsx`, `PublicNav.tsx`, `PublicFooter.tsx`, `TopNav.tsx`, `DossierStrip.module.css`, `PitchPractice.module.css`, `page.tsx`, and `styleguide/page.tsx`.
+  - Updated `DESIGN.md` typography scale/notes and recorded the override in `docs/DECISIONS.md`.
+- **Tested:** Written, not run (code-only task; no lint, tsc, build, or Playwright commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+## 2026-12-01: Pitch practice fixes, contact form wiring, and role account settings
+
+- **Feature and IDs:** Pitch practice resume/completion, public contact form, and account settings across all roles; FR-1, FR-3, FR-17, FR-22, FR-23, FR-27, NFR-4, NFR-5, NFR-6, NFR-9.
+- **Built:**
+  - **Pitch practice (`backend/app/routes/intelligence.py`, `frontend/src/app/(dashboard)/founder/pitch/page.tsx`):** Added `GET /api/v1/pitch/sessions/{session_id}` and `POST /api/v1/pitch/sessions/{session_id}/complete`; prevented duplicate founder `PitchTurn` insertion on retry; enforced `MAX_PITCH_FOUNDER_TURNS = 5`; updated `pitch/page.tsx` to load the latest session via `/pitch/history`, auto-retry once if the last turn is an unanswered founder turn, derive `Active`/`Ended`/`Not started` strictly from `session.status`, handle `409`/`422`/`429`/`502`/`503` with transcript-preserving Retry, and complete/redirect to `/founder/feedback`. Added `backend/tests/test_pitch_routes.py` and updated `frontend/tests/ft-founder-pitch.spec.ts`.
+  - **Contact form (`backend/app/config.py`, `backend/app/routes/contact.py`, `backend/.env.example`, `frontend/src/app/page.tsx`):** Added optional `contact_recipient_email` (`CONTACT_RECIPIENT_EMAIL`) setting with best-effort notification delivery; enabled the "Get in touch" form on `/` with client validation matching `ContactMessageWrite`, `POST /api/v1/contact` submission, `422`/`429`/`503` alerts, field clearing on success, and removal of `(Not available yet)`. Added `backend/tests/test_contact_routes.py` and `frontend/tests/ft-contact.spec.ts`.
+  - **Account settings (`backend/app/main.py`, `backend/app/account_schemas.py`, `frontend/src/lib/auth.ts`, `src/components/account/AccountSettings.tsx`, `AccountSettings.module.css`, `src/app/(dashboard)/<role>/settings/page.tsx`, `TopNav.tsx`, `MenuOverlay.tsx`):** Added `POST /api/v1/auth/change-password` returning `TokenResponse` while bumping `token_version` to invalidate older sessions; built shared `AccountSettings` (profile name update, read-only email/role, email verification status with resend, password change with mismatch check and show/hide toggles, and account deletion request with confirmation for public roles); linked avatar in `TopNav` and `MenuOverlay` to `/<role>/settings` without adding a primary nav item. Added `backend/tests/test_account_settings_routes.py` and `frontend/tests/ft-account-settings.spec.ts`.
+- **Tested:** Written, not run (code-only task; no lint, tsc, build, pytest, or Playwright commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** Yes: `POST /api/v1/auth/change-password` returns a fresh `TokenResponse` so the active session remains signed in when `token_version` increments, and `CONTACT_RECIPIENT_EMAIL` supplements `ADMIN_CONTACT_EMAIL` for contact notifications. Recorded in `docs/DECISIONS.md`.
+
+## 2026-12-01: OAuth dashboard background parity check and redirect alignment
+
+- **Feature and IDs:** OAuth callback redirect and dashboard background parity; FR-1, FR-17, NFR-4.
+- **Built:** Audited `OAuthCallback.module.css`, `auth/callback/[provider]/page.tsx`, `lib/oauth.ts`, `AuthContext.tsx`, `lib/auth.ts`, `globals.css`, and `layout.tsx`. Root cause: `globals.css` applies `background: var(--gradient-artwork) fixed` on `body` (whose outer 70%-100% stop is `#130100` per `DESIGN.md`) across all routes regardless of auth path; `OAuthCallback.module.css`, `oauth.ts`, and `AuthContext.tsx` do not write any theme/DOM styles and store the identical `carnet_token`/`carnet_user`/`carnet_remember` keys and `User` shape via `authStorage.setSession`. Aligned `auth/callback/[provider]/page.tsx` to use `router.push` (matching `login/page.tsx`) and added a Playwright assertion in `frontend/tests/ft-oauth-callback.spec.ts` verifying `getComputedStyle(document.body).backgroundColor` after OAuth callback equals that after stubbed password login on `/founder/dashboard`.
+- **Tested:** Written, not run (code-only task; no lint, tsc, build, or Playwright commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
 ## 2026-12-01: OAuth Remember me support
 
 - **Feature and IDs:** Respect Remember me during OAuth sign-in; FR-1, FR-17, NFR-4.

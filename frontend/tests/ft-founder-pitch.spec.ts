@@ -320,4 +320,124 @@ test.describe('FT-founder-pitch: Pitch simulation and feedback', () => {
     await page.waitForURL('**/founder/feedback?session_id=42');
     expect(page.url()).toContain('/founder/feedback?session_id=42');
   });
+
+  test('stale completed session shows as ended and allows starting a new session', async ({ page }) => {
+    await injectSession(page);
+    await stubUsersMe(page);
+
+    await page.route('**/api/v1/founders/me/startups', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([STARTUP_STUB]),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.route('**/api/v1/pitch/history**', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([COMPLETED_SESSION]),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.goto('/founder/pitch');
+
+    await expect(page.getByText('Session ended')).toBeVisible();
+    await expect(page.getByText('Ended', { exact: true })).toBeVisible();
+    await expect(page.getByText('This session has ended.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /start pitch session/i })).toBeVisible();
+  });
+
+  test('refresh resumes active session with unanswered founder turn and fetches investor answer', async ({ page }) => {
+    await injectSession(page);
+    await stubUsersMe(page);
+
+    const pendingActiveSession = {
+      id: 42,
+      startup_id: 1,
+      persona: 'Seed-stage fintech investor',
+      status: 'active',
+      created_at: '2026-03-01T10:00:00Z',
+      turns: [
+        {
+          turn_number: 1,
+          speaker: 'investor',
+          content: 'What is your core value proposition and who is your target customer in Pakistan?',
+        },
+        {
+          turn_number: 2,
+          speaker: 'founder',
+          content: 'We automate bookkeeping for Shopify merchants across Pakistan.',
+        },
+      ],
+      scores: null,
+    };
+
+    const resumedWithFollowup = {
+      ...pendingActiveSession,
+      turns: [
+        ...pendingActiveSession.turns,
+        {
+          turn_number: 3,
+          speaker: 'investor',
+          content: 'What is your monthly customer acquisition cost?',
+        },
+      ],
+    };
+
+    await page.route('**/api/v1/founders/me/startups', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([STARTUP_STUB]),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.route('**/api/v1/pitch/history**', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([pendingActiveSession]),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    let turnRequests = 0;
+    await page.route('**/api/v1/pitch/sessions/42/turns', async (route) => {
+      if (route.request().method() === 'POST') {
+        turnRequests += 1;
+        const body = route.request().postDataJSON() as { answer?: string };
+        expect(body.answer).toBe('We automate bookkeeping for Shopify merchants across Pakistan.');
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(resumedWithFollowup),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.goto('/founder/pitch');
+
+    await expect.poll(() => turnRequests).toBe(1);
+    await expect(page.getByText('Session active')).toBeVisible();
+    await expect(page.getByText('What is your monthly customer acquisition cost?')).toBeVisible();
+  });
 });

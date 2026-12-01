@@ -77,6 +77,10 @@ class Settings(BaseSettings):
         default=None,
         validation_alias=AliasChoices("ADMIN_CONTACT_EMAIL", "admin_contact_email"),
     )
+    contact_recipient_email: str = Field(
+        default="",
+        validation_alias=AliasChoices("CONTACT_RECIPIENT_EMAIL", "contact_recipient_email"),
+    )
     smtp_host: str | None = Field(
         default=None, validation_alias=AliasChoices("SMTP_HOST", "smtp_host")
     )

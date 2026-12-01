@@ -5,7 +5,35 @@ export interface IconProps extends React.SVGProps<SVGSVGElement> {
   className?: string;
 }
 
-export function ArrowRightIcon({ size = 16, className = '', ...props }: IconProps) {
+export interface ArrowIconProps extends IconProps {
+  direction?: 'right' | 'up-right';
+}
+
+export function ArrowRightIcon({
+  size = 16,
+  className = '',
+  direction = 'right',
+  ...props
+}: ArrowIconProps) {
+  if (direction === 'up-right') {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.75}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+        aria-hidden="true"
+        {...props}
+      >
+        <path d="M7 17L17 7M17 7H8M17 7V16" />
+      </svg>
+    );
+  }
   return (
     <svg
       width={size}

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Logo } from '@/components/ui/Logo';
 import { Button } from '@/components/ui/Button';
-import { MenuIcon, CloseIcon } from '@/components/ui/icons';
+import { MenuIcon, CloseIcon, ArrowRightIcon } from '@/components/ui/icons';
 
 export interface PublicNavProps {
   basePath?: string;
@@ -51,7 +51,7 @@ export function PublicNav({ basePath }: PublicNavProps) {
         <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto">
           <nav
             aria-label="Main navigation"
-            className="glass-card rounded-pill px-4 sm:px-6 py-2 flex items-center justify-between border border-hairline/60 shadow-glass"
+            className="glass-nav px-4 sm:px-6 py-2 flex items-center justify-between"
           >
             {/* Left: Logo with wordmark (whitespace-nowrap) */}
             <div className="flex items-center gap-3 shrink-0 whitespace-nowrap">
@@ -59,12 +59,12 @@ export function PublicNav({ basePath }: PublicNavProps) {
             </div>
 
             {/* Center: Navigation Links (Hanken Grotesk sentence case, desktop only) */}
-            <div className="hidden lg:flex items-center gap-6">
+            <div className="hidden lg:flex items-center gap-4">
               {navLinks.map((link) => (
                 <Link
                   key={link.label}
                   href={link.href}
-                  className="text-sm font-sans font-medium text-text-secondary hover:text-ink transition-colors whitespace-nowrap"
+                  className="text-sm font-sans font-medium text-text-secondary hover:text-ink active:text-accent px-2.5 py-2 rounded-pill hover:bg-fill active:bg-trough transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   {link.label}
                 </Link>
@@ -74,25 +74,31 @@ export function PublicNav({ basePath }: PublicNavProps) {
             {/* Right: Time chip + CTAs */}
             <div className="flex items-center gap-2 sm:gap-4 shrink-0">
               {timeString && (
-                <span className="hidden lg:inline-flex items-center px-3 py-1 rounded-pill bg-white/70 backdrop-blur-glass text-xs font-mono text-ink border border-hairline/40 select-none whitespace-nowrap shrink-0">
+                <span className="hidden lg:inline-flex items-center px-3 py-1 glass-chip text-sm font-mono text-ink select-none whitespace-nowrap shrink-0">
                   {timeString}
                 </span>
               )}
               <Link
                 href="/login"
-                className="hidden lg:inline-flex px-4 py-2 text-sm font-sans font-medium text-ink hover:text-accent transition-colors whitespace-nowrap shrink-0"
+                className="hidden lg:inline-flex items-center min-h-[44px] px-4 py-2 rounded-pill text-sm font-sans font-medium text-ink hover:text-accent hover:bg-fill active:bg-trough transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 Sign in
               </Link>
               <Link href="/register" className="hidden lg:inline-flex shrink-0 whitespace-nowrap">
-                <Button variant="primary" size="sm" hasBadge className="whitespace-nowrap">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  hasBadge
+                  badgeIcon={isLanding ? <ArrowRightIcon size={16} direction="up-right" /> : undefined}
+                  className="whitespace-nowrap"
+                >
                   Create account
                 </Button>
               </Link>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-2 rounded-control text-ink hover:bg-fill transition-colors shrink-0"
+                className="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-pill text-ink hover:bg-fill active:bg-trough transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 aria-label="Open menu"
               >
                 <MenuIcon size={20} />
@@ -136,7 +142,12 @@ export function PublicNav({ basePath }: PublicNavProps) {
               onClick={() => setMobileMenuOpen(false)}
               className="w-full"
             >
-              <Button variant="primary" className="w-full justify-center" hasBadge>
+              <Button
+                variant="primary"
+                className="w-full justify-center"
+                hasBadge
+                badgeIcon={isLanding ? <ArrowRightIcon size={16} direction="up-right" /> : undefined}
+              >
                 Create account
               </Button>
             </Link>

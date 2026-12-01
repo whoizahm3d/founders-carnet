@@ -89,7 +89,7 @@ export default function StyleguidePage() {
             <h2 className="font-sans text-2xl font-bold text-ink mt-1">
               <FormattedHeading text="Locked system palette" italicWordsCount={1} onGradient={false} />
             </h2>
-            <p className="font-sans text-sm text-text-secondary mt-1">
+            <p className="font-sans text-base text-text-secondary mt-1">
               Exact tokens from DESIGN.md lines 5-30. No colors outside this list exist in the UI.
             </p>
           </div>
@@ -107,7 +107,7 @@ export default function StyleguidePage() {
                   <p className="font-sans text-xs font-semibold text-ink leading-tight">
                     {c.name}
                   </p>
-                  <p className="font-mono text-[11px] text-text-muted uppercase">
+                  <p className="font-mono text-xs text-text-muted uppercase">
                     {c.hex}
                   </p>
                 </div>
@@ -125,7 +125,7 @@ export default function StyleguidePage() {
             <h2 className="font-sans text-2xl font-bold text-ink mt-1">
               <FormattedHeading text="Font scale and hierarchy" italicWordsCount={1} onGradient={false} />
             </h2>
-            <p className="font-sans text-sm text-text-secondary mt-1">
+            <p className="font-sans text-base text-text-secondary mt-1">
               Hanken Grotesk (body/headlines), Instrument Serif italic (last 1-2 words), JetBrains Mono (labels/nav/status).
             </p>
           </div>
@@ -169,7 +169,7 @@ export default function StyleguidePage() {
 
             <div className="pt-4 flex flex-wrap items-center gap-4">
               <span className="font-mono text-xs uppercase tracking-[0.05em] text-text-secondary">
-                JETBRAINS MONO 12PX UPPERCASE TRACKING 0.05EM
+                JETBRAINS MONO 14PX UPPERCASE TRACKING 0.05EM
               </span>
               <span className="font-mono text-xs font-semibold uppercase tracking-[0.05em] text-accent">
                 ACTIVE STATUS 01

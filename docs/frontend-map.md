@@ -39,6 +39,7 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 | `/investor/founders` | `src/app/(dashboard)/investor/founders/page.tsx` — restyled to Stitch `founders_the_founder_s_carnet` reference; `InvestorFounders.module.css`, DossierStrip, sector/stage dropdowns with test-contract IDs, similarity score pills |
 | `/investor/*` | `src/app/(dashboard)/investor/` (profile + requests + founders wired; pipeline is placeholder) |
 | `/admin/*` | `src/app/(dashboard)/admin/` (dashboard, users, analytics) |
+| `/<role>/settings` | `src/app/(dashboard)/{founder,talent,mentor,investor,admin}/settings/page.tsx` — shared `AccountSettings` (`src/components/account/AccountSettings.tsx` + `AccountSettings.module.css`) for profile name (`PATCH /users/me`), verification resend, password change (`POST /auth/change-password`), and account deletion request (`POST /users/me/deletion-request`), reached via `TopNav` / `MenuOverlay` avatar link |
 
 ---
 
@@ -86,6 +87,7 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 ## Landing Components (`src/components/landing/`)
 
 - **ProductPreview** `ProductPreview.tsx`: Section 6 Product preview with five role switcher tabs (Founders, Talent, Mentors, Investors, Admin; default Founders). Accessible `role="tablist"` / `role="tab"` / `role="tabpanel"` markup, roving `tabIndex`, arrow key and Home/End keyboard navigation, 44px mobile touch targets, 2px focus ring, and `Screens show sample data.` disclosure caption under the glass frame.
+- **LandingSections** `LandingSections.tsx`: Server component exporting `ReadinessRubricExplainer`, `SampleMatchSection` (reusing `MatchCard` with `badgeLabel="Sample"`), `VerificationTimeline` (5-step `<ol>`), and `WhatThisIsNotStrip` for `/`.
 
 ---
 

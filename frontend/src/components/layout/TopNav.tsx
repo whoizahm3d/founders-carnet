@@ -81,10 +81,10 @@ export function TopNav({ user, onLogout }: TopNavProps) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`whitespace-nowrap font-mono text-[13px] uppercase tracking-[0.05em] px-3 py-1.5 rounded-pill transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-accent ${
+                  className={`whitespace-nowrap font-mono text-sm uppercase tracking-[0.05em] px-3 py-1.5 rounded-pill transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     isActive
-                      ? 'bg-ink text-white font-semibold shadow-sm'
-                      : 'text-text-secondary hover:text-ink hover:bg-fill/60'
+                      ? 'bg-ink text-canvas font-semibold shadow-sm'
+                      : 'text-text-secondary hover:text-ink hover:bg-fill active:bg-trough'
                   }`}
                 >
                   {item.label}
@@ -107,17 +107,21 @@ export function TopNav({ user, onLogout }: TopNavProps) {
 
             {user ? (
               <div className="flex items-center gap-2">
-                <div
-                  title={`${displayName} (${user.role})`}
-                  className="w-8 h-8 rounded-full bg-fill border border-hairline flex items-center justify-center font-mono text-xs font-semibold text-ink"
+                <Link
+                  href={`/${role}/settings`}
+                  aria-label="Account settings"
+                  title={`Account settings · ${displayName}`}
+                  className="min-w-[44px] min-h-[44px] px-1.5 rounded-full inline-flex items-center justify-center hover:bg-fill transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
-                  {initials}
-                </div>
+                  <span className="w-8 h-8 rounded-full bg-fill border border-hairline flex items-center justify-center font-mono text-xs font-semibold text-ink">
+                    {initials}
+                  </span>
+                </Link>
                 <button
                   type="button"
                   onClick={onLogout}
                   title="Sign out"
-                  className="hidden sm:inline-flex p-1.5 rounded-full hover:bg-fill text-text-secondary hover:text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-accent"
+                  className="hidden sm:inline-flex min-w-[44px] min-h-[44px] items-center justify-center rounded-full hover:bg-fill text-text-secondary hover:text-ink transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <LogOutIcon size={16} />
                 </button>
@@ -129,7 +133,7 @@ export function TopNav({ user, onLogout }: TopNavProps) {
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open mobile navigation"
-              className="xl:hidden p-2 rounded-full hover:bg-fill text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+              className="xl:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full hover:bg-fill text-ink focus:outline-none focus:ring-2 focus:ring-accent"
             >
               <MenuIcon size={20} />
             </button>

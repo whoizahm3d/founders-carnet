@@ -38,13 +38,16 @@ def create_contact_message(
     session.refresh(message)
 
     settings = get_settings()
-    if settings.admin_contact_email:
+    recipient = settings.contact_recipient_email.strip() or (
+        str(settings.admin_contact_email) if settings.admin_contact_email else ""
+    )
+    if recipient:
         try:
             _send_notification(
                 name=payload.name,
                 email=str(payload.email),
                 message=payload.message,
-                recipient=settings.admin_contact_email,
+                recipient=recipient,
             )
         except Exception as exc:  # noqa: BLE001 — keep saved messages if notification fails.
             logger.warning(
