@@ -9,6 +9,12 @@ import { Button, Select, ConsentBox, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError } from '@/lib/api';
 import {
+  startOAuthSignIn,
+  oauthErrorMessage,
+  type OAuthProvider,
+  type OAuthRole,
+} from '@/lib/oauth';
+import {
   EyeIcon,
   EyeOffIcon,
   AlertCircleIcon,
@@ -62,6 +68,21 @@ export default function RegisterPage() {
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState<OAuthProvider | null>(null);
+
+  const canStartOAuth = Boolean(role) && agreedToTerms && !submitting && oauthLoading === null;
+
+  const handleOAuthStart = async (provider: OAuthProvider) => {
+    if (!role || !agreedToTerms) return;
+    setError('');
+    try {
+      setOauthLoading(provider);
+      await startOAuthSignIn(provider, role as OAuthRole);
+    } catch (err: unknown) {
+      setError(oauthErrorMessage(err, provider));
+      setOauthLoading(null);
+    }
+  };
 
   const strength = getPasswordStrength(password);
   const strengthColor = ['', 'bg-status-error', 'bg-status-warning', 'bg-status-success'][strength.level];
@@ -350,39 +371,53 @@ export default function RegisterPage() {
           <div className="space-y-2.5">
             <button
               type="button"
-              disabled
-              aria-disabled="true"
-              className="w-full h-11 rounded-pill border border-hairline bg-white text-ink font-semibold text-sm flex items-center justify-center gap-2.5 cursor-not-allowed shadow-sm transition-colors"
+              disabled={!canStartOAuth}
+              onClick={() => handleOAuthStart('linkedin')}
+              className="w-full h-11 rounded-pill border border-hairline bg-white text-ink font-semibold text-sm flex items-center justify-center gap-2.5 shadow-sm transition-colors hover:bg-fill/50 hover:border-input-border focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-hairline"
             >
-              <LinkedInIcon size={18} className="text-ink" />
-              <span>Continue with LinkedIn</span>
+              {oauthLoading === 'linkedin' ? (
+                <Spinner size="sm" variant="ink" />
+              ) : (
+                <LinkedInIcon size={18} className="text-ink" />
+              )}
+              <span>{oauthLoading === 'linkedin' ? 'Connecting...' : 'Continue with LinkedIn'}</span>
             </button>
 
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                disabled
-                aria-disabled="true"
-                className="w-full h-11 rounded-pill border border-hairline bg-white text-ink font-semibold text-sm flex items-center justify-center gap-2 cursor-not-allowed shadow-sm transition-colors"
+                disabled={!canStartOAuth}
+                onClick={() => handleOAuthStart('google')}
+                className="w-full h-11 rounded-pill border border-hairline bg-white text-ink font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors hover:bg-fill/50 hover:border-input-border focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-hairline"
               >
-                <GoogleIcon size={18} className="text-ink" />
-                <span>Google</span>
+                {oauthLoading === 'google' ? (
+                  <Spinner size="sm" variant="ink" />
+                ) : (
+                  <GoogleIcon size={18} className="text-ink" />
+                )}
+                <span>{oauthLoading === 'google' ? 'Connecting...' : 'Google'}</span>
               </button>
 
               <button
                 type="button"
-                disabled
-                aria-disabled="true"
-                className="w-full h-11 rounded-pill border border-hairline bg-white text-ink font-semibold text-sm flex items-center justify-center gap-2 cursor-not-allowed shadow-sm transition-colors"
+                disabled={!canStartOAuth}
+                onClick={() => handleOAuthStart('github')}
+                className="w-full h-11 rounded-pill border border-hairline bg-white text-ink font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors hover:bg-fill/50 hover:border-input-border focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-hairline"
               >
-                <GitHubIcon size={18} className="text-ink" />
-                <span>GitHub</span>
+                {oauthLoading === 'github' ? (
+                  <Spinner size="sm" variant="ink" />
+                ) : (
+                  <GitHubIcon size={18} className="text-ink" />
+                )}
+                <span>{oauthLoading === 'github' ? 'Connecting...' : 'GitHub'}</span>
               </button>
             </div>
 
-            <p className="text-center font-mono text-xs text-text-muted pt-1">
-              (Not available yet)
-            </p>
+            {(!role || !agreedToTerms) && (
+              <p className="text-center text-xs text-text-muted pt-1">
+                Select a role and agree to the terms above to continue with a provider.
+              </p>
+            )}
           </div>
 
           {/* Switch to Sign In */}

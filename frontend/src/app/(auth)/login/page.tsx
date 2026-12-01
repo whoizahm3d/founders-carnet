@@ -4,9 +4,15 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { Button, Spinner } from '@/components/ui';
+import { Button, ConsentBox, Select, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError } from '@/lib/api';
+import {
+  startOAuthSignIn,
+  oauthErrorMessage,
+  type OAuthProvider,
+  type OAuthRole,
+} from '@/lib/oauth';
 import {
   EyeIcon,
   EyeOffIcon,
@@ -15,6 +21,19 @@ import {
   GoogleIcon,
   GitHubIcon,
 } from '@/components/ui/icons';
+
+const OAUTH_ROLE_OPTIONS = [
+  { value: 'founder', label: 'Founder' },
+  { value: 'talent', label: 'Talent' },
+  { value: 'mentor', label: 'Mentor' },
+  { value: 'investor', label: 'Investor' },
+];
+
+const OAUTH_PROVIDER_LABELS: Record<OAuthProvider, string> = {
+  google: 'Google',
+  github: 'GitHub',
+  linkedin: 'LinkedIn',
+};
 
 export default function LoginPage() {
   const router = useRouter();
@@ -32,6 +51,38 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [oauthPanelProvider, setOauthPanelProvider] = useState<OAuthProvider | null>(null);
+  const [oauthRole, setOauthRole] = useState<OAuthRole>('founder');
+  const [oauthConsent, setOauthConsent] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState(false);
+
+  useEffect(() => {
+    if (!oauthPanelProvider) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOauthPanelProvider(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [oauthPanelProvider]);
+
+  const handleOpenOAuthPanel = (provider: OAuthProvider) => {
+    setError('');
+    setOauthPanelProvider(provider);
+  };
+
+  const handleOAuthContinue = async () => {
+    if (!oauthPanelProvider || !oauthRole || !oauthConsent) return;
+    setError('');
+    try {
+      setOauthLoading(true);
+      await startOAuthSignIn(oauthPanelProvider, oauthRole);
+    } catch (err: unknown) {
+      setError(oauthErrorMessage(err, oauthPanelProvider));
+      setOauthLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -172,9 +223,12 @@ export default function LoginPage() {
               </div>
               {/* Forgot password placed below field, right-aligned, single line at all widths */}
               <div className="flex justify-end pt-1">
-                <span className="font-mono text-xs text-text-muted cursor-not-allowed select-none whitespace-nowrap">
-                  Forgot password? <span className="text-[11px] text-text-muted/80">(Not available yet)</span>
-                </span>
+                <Link
+                  href="/forgot-password"
+                  className="font-mono text-xs text-text-secondary hover:text-accent active:text-accent-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 rounded-sm transition-colors whitespace-nowrap"
+                >
+                  Forgot password?
+                </Link>
               </div>
             </div>
 
@@ -223,9 +277,9 @@ export default function LoginPage() {
           <div className="space-y-2.5">
             <button
               type="button"
-              disabled
-              aria-disabled="true"
-              className="w-full h-11 rounded-pill border border-hairline bg-white text-ink font-semibold text-sm flex items-center justify-center gap-2.5 cursor-not-allowed shadow-sm transition-colors"
+              disabled={submitting || oauthLoading}
+              onClick={() => handleOpenOAuthPanel('linkedin')}
+              className="w-full h-11 rounded-pill border border-hairline bg-white text-ink font-semibold text-sm flex items-center justify-center gap-2.5 shadow-sm transition-colors hover:bg-fill/50 hover:border-input-border focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <LinkedInIcon size={18} className="text-ink" />
               <span>Continue with LinkedIn</span>
@@ -234,9 +288,9 @@ export default function LoginPage() {
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                disabled
-                aria-disabled="true"
-                className="w-full h-11 rounded-pill border border-hairline bg-white text-ink font-semibold text-sm flex items-center justify-center gap-2 cursor-not-allowed shadow-sm transition-colors"
+                disabled={submitting || oauthLoading}
+                onClick={() => handleOpenOAuthPanel('google')}
+                className="w-full h-11 rounded-pill border border-hairline bg-white text-ink font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors hover:bg-fill/50 hover:border-input-border focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <GoogleIcon size={18} className="text-ink" />
                 <span>Google</span>
@@ -244,18 +298,88 @@ export default function LoginPage() {
 
               <button
                 type="button"
-                disabled
-                aria-disabled="true"
-                className="w-full h-11 rounded-pill border border-hairline bg-white text-ink font-semibold text-sm flex items-center justify-center gap-2 cursor-not-allowed shadow-sm transition-colors"
+                disabled={submitting || oauthLoading}
+                onClick={() => handleOpenOAuthPanel('github')}
+                className="w-full h-11 rounded-pill border border-hairline bg-white text-ink font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors hover:bg-fill/50 hover:border-input-border focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <GitHubIcon size={18} className="text-ink" />
                 <span>GitHub</span>
               </button>
             </div>
 
-            <p className="text-center font-mono text-xs text-text-muted pt-1">
-              (Not available yet)
-            </p>
+            {oauthPanelProvider && (
+              <div
+                role="region"
+                aria-label={`${OAUTH_PROVIDER_LABELS[oauthPanelProvider]} sign-in options`}
+                className="mt-3 p-4 rounded-control border border-hairline bg-fill/40 space-y-4"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-ink">
+                    Continue with {OAUTH_PROVIDER_LABELS[oauthPanelProvider]}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setOauthPanelProvider(null)}
+                    disabled={oauthLoading}
+                    className="font-mono text-xs uppercase tracking-wider text-text-secondary hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm px-1.5 py-0.5"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                <Select
+                  id="oauth-role"
+                  label="Select your role"
+                  value={oauthRole}
+                  onChange={(e) => setOauthRole(e.target.value as OAuthRole)}
+                  options={OAUTH_ROLE_OPTIONS}
+                  disabled={oauthLoading}
+                />
+
+                <ConsentBox
+                  id="oauth-consent-checkbox"
+                  checked={oauthConsent}
+                  onChange={setOauthConsent}
+                  label="Consent and data notice"
+                  disabled={oauthLoading}
+                >
+                  By continuing, you agree to our{' '}
+                  <Link
+                    href="/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="text-ink underline hover:text-accent focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-1 rounded-sm"
+                  >
+                    Terms of Service
+                  </Link>{' '}
+                  and{' '}
+                  <Link
+                    href="/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="text-ink underline hover:text-accent focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-1 rounded-sm"
+                  >
+                    Privacy Policy
+                  </Link>
+                  . Profiles undergo verification before introduction requests are active. Contact details stay hidden until both sides accept.
+                </ConsentBox>
+
+                <Button
+                  type="button"
+                  variant="primary"
+                  block
+                  loading={oauthLoading}
+                  disabled={!oauthConsent || !oauthRole || oauthLoading}
+                  onClick={handleOAuthContinue}
+                >
+                  {oauthLoading
+                    ? 'Connecting...'
+                    : `Continue with ${OAUTH_PROVIDER_LABELS[oauthPanelProvider]}`}
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* Switch to Register */}

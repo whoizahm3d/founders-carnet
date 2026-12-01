@@ -162,3 +162,20 @@ export async function logoutApi(): Promise<void> {
     authStorage.clear();
   }
 }
+
+export async function forgotPasswordApi(email: string): Promise<string> {
+  const res = await api.post<{ message: string }>(
+    '/auth/forgot-password',
+    { email },
+    { skipAuthRedirect: true }
+  );
+  return res.message;
+}
+
+export async function resetPasswordApi(token: string, newPassword: string): Promise<void> {
+  await api.post<void>(
+    '/auth/reset-password',
+    { token, new_password: newPassword },
+    { skipAuthRedirect: true }
+  );
+}
