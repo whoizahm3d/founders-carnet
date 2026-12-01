@@ -1,5 +1,20 @@
 # Decisions log
 
+## 2026-12-01: Re-ranker trained on AI-labeled synthetic pairs
+
+**Context:** Evaluators asked for a re-ranker trained on synthetic data labeled by AI and tested on real data later. This touches report Chapter 5 (two-stage matching), the `match_result` data dictionary rows, and Research Question 1.
+**What we tried:** Nothing is built yet. This entry sets the rules first.
+**What we found:** We found no public labeled dataset for Pakistani founder and mentor or founder and investor matching.
+**Decision:** Train the re-ranker on synthetic startup and mentor or investor pairs labeled by a language model using a fixed rubric. The labeler sees profile text only, never the factor scores or cosine similarity. Check the AI labels on a pilot set of about 30 pairs labeled by hand by the team. That hand-labeled set is never used for training. Compare the re-ranker against the cosine baseline and the current hand-set weights using NDCG@K and MRR on a held-out split. Real-data evaluation moves to FYP-2.
+
+Frozen feature contract from `backend/app/services/matching.py`:
+- Exact factor keys in `MATCH_WEIGHTS` and `score_profile`: `"sector_fit"` (0.25), `"stage_fit"` (0.20), `"skill_overlap"` (0.25), `"availability_fit"` (0.15), `"ticket_fit"` (0.15).
+- Current score formula: in the live endpoint `GET /matching/startups/{startup_id}` (`recommend_profiles` in `backend/app/routes/intelligence.py`), Stage 1 retrieves `top_k` candidates by cosine distance or `cosine_similarity` (`rank_profiles` in `matching.py` is unused). Stage 2 calls `score_profile` and `combined_match_score(similarity, factors)`, which clamps `similarity` to `[0.0, 1.0]` as `normalized_similarity`, computes `factor_score = weighted_match_score(factors)` as `round(sum(factors[key] * weight for key, weight in MATCH_WEIGHTS.items()), 6)`, and returns `round(normalized_similarity * 0.5 + factor_score * (1.0 - 0.5), 6)` using `SEMANTIC_SIMILARITY_WEIGHT = 0.5`. This value is stored as `MatchRecord.score` and returned as `MatchRead.score`.
+- Model inputs: these factor scores plus cosine similarity. No additions.
+
+**Why:** This tests the training and evaluation pipeline when real labels do not exist. It is not evidence of how real mentors and investors choose, and the report must say so.
+**Follow-ups:** Add the synthetic pair dataset entry in `docs/datasets.md`, and update `main.tex` at the end (Research Question 1, Chapter 5, and FYP-2 plan). Owners: Ali and Shahzeb.
+
 ## 2026-12-01: Non-blocking link-based email verification and OAuth auto-verification
 
 **Context:** Email/password registration previously created accounts without verifying email ownership, while OAuth sign-in already requires verified provider emails (`email_verified=True`). Blocking dashboard access immediately on registration would lock out local and demo users when SMTP is unconfigured.
