@@ -1,5 +1,19 @@
 # Decisions log
 
+## 2026-12-01: Location is a soft feature for mentor and investor
+
+**Context:** First generated data had 72 percent of pairs killed by the location hard rule (5,419 of 7,538 pairs labeled 0), leaving only about 220 mentor and 244 investor pending pairs.
+**Decision:** Make location a soft feature (`same_city`) plus a grade penalty (lower grade by 1, never force 0) for mentor and investor candidates. Keep `location_mismatch` as a hard rule only for `talent` when both startup `work_mode` and talent `preferred_work_mode` are `onsite` and cities differ; a city mismatch with `hybrid` on either side lowers the talent grade by 1.
+**Why:** Remote mentoring and investing are common, and the hard rule left too few pairs for training and evaluation.
+**Follow-ups:** Update `ml/reranker/hard_rules.py`, `ml/reranker/build_pairs.py`, `ml/reranker/schemas.py`, and `docs/reranker_spec.md` (`rubric_version` remains `v1` since no labels exist yet).
+
+## 2026-12-01: Reopen re-ranker feature contract for talent and startup context
+
+**Context:** The supervisor reopened the 2026-12-01 re-ranker feature contract to include startup-to-talent matching alongside mentor and investor matching, and to add startup context signals.
+**Decision:** Keep one re-ranker model with a `candidate_type` feature (`mentor`, `investor`, `talent`). Add `team_size` (integer 1 to 200, default 1) and `is_registered` (boolean SECP or NTN, default false) to the `startups` table in the database, backend schemas, demo seed, and founder profile form. Keep salary range, work mode, and employment type as study-only features in `ml/reranker/` without adding them to the database or live product. Keep the live matching score, weights, and `startup_match_text` unchanged.
+**Why:** Adding `team_size` and `is_registered` improves startup context in the product and study, while keeping salary, work mode, and employment type study-only avoids collecting unbuilt product fields.
+**Follow-ups:** Record the full rubric (`v1`) and feature contract in `docs/reranker_spec.md` and update `docs/data_dictionary.md` with the new `startups` columns.
+
 ## 2026-12-01: Re-ranker trained on AI-labeled synthetic pairs
 
 **Context:** Evaluators asked for a re-ranker trained on synthetic data labeled by AI and tested on real data later. This touches report Chapter 5 (two-stage matching), the `match_result` data dictionary rows, and Research Question 1.

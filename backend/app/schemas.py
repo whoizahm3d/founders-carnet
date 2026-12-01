@@ -91,6 +91,8 @@ class StartupCreate(BaseModel):
     skills: list[str] = Field(default_factory=list, max_length=50)
     funding_need_min: Decimal | None = Field(default=None, ge=0)
     funding_need_max: Decimal | None = Field(default=None, ge=0)
+    team_size: int = Field(default=1, ge=1, le=200)
+    is_registered: bool = False
 
 
 class StartupUpdate(BaseModel):
@@ -106,6 +108,8 @@ class StartupUpdate(BaseModel):
     skills: list[str] | None = Field(default=None, max_length=50)
     funding_need_min: Decimal | None = Field(default=None, ge=0)
     funding_need_max: Decimal | None = Field(default=None, ge=0)
+    team_size: int | None = Field(default=None, ge=1, le=200)
+    is_registered: bool | None = None
 
 
 class StartupRead(BaseModel):
@@ -124,4 +128,6 @@ class StartupRead(BaseModel):
     skills: list[str]
     funding_need_min: Decimal | None
     funding_need_max: Decimal | None
+    team_size: int
+    is_registered: bool
     is_verified: bool

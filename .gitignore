@@ -302,6 +302,7 @@ ml/notebooks/dataset_inventory.csv
 # Classifier artifacts and optional local raw ML data
 /ml/classifiers/artifacts/
 /ml/data/
+/ml/reranker/data/
 
 
 # Generated classifier preprocessing data

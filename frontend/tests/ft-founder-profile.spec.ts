@@ -36,6 +36,8 @@ const STARTUP_STUB = {
   business_model: 'SaaS subscription at PKR 5,000/mo per merchant',
   traction_summary: '12 active merchants, PKR 1.2M ARR',
   customer_count: 12,
+  team_size: 6,
+  is_registered: true,
   skills: ['Python', 'React'],
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
@@ -123,6 +125,8 @@ test.describe('Founder profile page', () => {
     );
     await expect(page.locator('#location-input')).toHaveValue('Karachi');
     await expect(page.locator('#customer-count-input')).toHaveValue('12');
+    await expect(page.getByLabel('Team size')).toHaveValue('6');
+    await expect(page.getByLabel('Registered with SECP or NTN')).toBeChecked();
     await expect(page.locator('#business-model-desc')).toHaveValue(
       'SaaS subscription at PKR 5,000/mo per merchant'
     );
@@ -391,5 +395,68 @@ test.describe('Founder profile page', () => {
 
     await expect(page.locator('[role="status"]')).toContainText('Profile saved successfully');
     expect(postStartupCalled).toBe(true);
+  });
+
+  test('Team size and SECP/NTN registration validate and send typed values', async ({ page }) => {
+    await injectSession(page);
+    await stubUsersMe(page);
+
+    await page.route('**/api/v1/founders/me/profile', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(PROFILE_STUB),
+      })
+    );
+    await page.route('**/api/v1/founders/me/startups', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ ...STARTUP_STUB, team_size: 1, is_registered: false }]),
+      })
+    );
+    await page.route('**/api/v1/founders/me/startups/1/verification-request', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(VERIF_PENDING),
+      })
+    );
+
+    let patchPayload: Record<string, unknown> | null = null;
+    await page.route('**/api/v1/founders/me/startups/1', async (route) => {
+      patchPayload = JSON.parse(route.request().postData() || '{}') as Record<string, unknown>;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...STARTUP_STUB, team_size: 14, is_registered: true }),
+      });
+    });
+
+    await page.goto('/founder/profile');
+    const teamInput = page.getByLabel('Team size');
+    const regCheckbox = page.getByLabel('Registered with SECP or NTN');
+
+    await expect(teamInput).toHaveValue('1');
+    await expect(regCheckbox).not.toBeChecked();
+
+    // Invalid team size blocks submit and binds inline error via aria-describedby
+    await teamInput.fill('201');
+    await page.click('button[type="submit"]');
+    await expect(teamInput).toHaveAttribute('aria-invalid', 'true');
+    await expect(teamInput).toHaveAttribute('aria-describedby', 'team-size-input-error');
+    await expect(page.locator('#team-size-input-error')).toContainText('Team size must be a whole number from 1 to 200.');
+    expect(patchPayload).toBeNull();
+
+    // Valid edit sends number and boolean
+    await teamInput.fill('14');
+    await regCheckbox.check();
+    await page.click('button[type="submit"]');
+    await expect(page.locator('[role="status"]')).toContainText('Profile saved successfully');
+    expect(patchPayload).not.toBeNull();
+    expect(patchPayload!['team_size']).toBe(14);
+    expect(typeof patchPayload!['team_size']).toBe('number');
+    expect(patchPayload!['is_registered']).toBe(true);
+    expect(typeof patchPayload!['is_registered']).toBe('boolean');
   });
 });

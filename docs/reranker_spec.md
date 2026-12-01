@@ -1,0 +1,158 @@
+# Re-ranker study specification (rubric v1)
+
+## 1. Scope and honesty
+
+This is an offline study on synthetic data labeled by an AI model. It is not evidence of real mentor, investor, or talent choices in Pakistan or anywhere else.
+
+The study covers three matching pairs with one shared model using a `candidate_type` feature:
+
+- startup to mentor
+- startup to investor
+- startup to talent
+
+`offered_salary_min`, `offered_salary_max`, `work_mode`, `expected_salary_min`, `expected_salary_max`, `preferred_work_mode`, and `employment_type` are study-only features that the live product does not collect.
+
+`team_size` and `is_registered` are stored in the database on `startups` (`team_size` integer 1 to 200, default 1; `is_registered` boolean, default false).
+
+## 2. Feature tables
+
+### Startup
+
+| Feature | Type / allowed values | Storage |
+| --- | --- | --- |
+| `sector` | string | DB (`startups.sector`) |
+| `stage` | `idea`, `mvp`, `growth`, `scaling` | DB (`startups.stage`) |
+| `location` | `Lahore`, `Karachi`, `Islamabad`, `Rawalpindi`, `Faisalabad`, `Peshawar`, `Multan` | DB (`startups.location`) |
+| `business_model` | string | DB (`startups.business_model`) |
+| `customer_count` | int >= 0 | DB (`startups.customer_count`) |
+| `monthly_revenue` | PKR, nullable >= 0 | DB (`startups.monthly_revenue`) |
+| `skills` | list of needed skills | DB (`startups.skills`) |
+| `funding_need_min` | PKR, nullable >= 0 | DB (`startups.funding_need_min`) |
+| `funding_need_max` | PKR, nullable >= `funding_need_min` | DB (`startups.funding_need_max`) |
+| `team_size` | int 1 to 200 (default 1) | DB (`startups.team_size`) |
+| `is_registered` | bool, SECP or NTN (default false) | DB (`startups.is_registered`) |
+| `offered_salary_min` | PKR per month, nullable | Study only |
+| `offered_salary_max` | PKR per month, nullable | Study only |
+| `work_mode` | `onsite`, `hybrid`, `remote` | Study only |
+
+### Candidate side (`ecosystem_profiles`, all three roles)
+
+| Feature | Type / allowed values | Storage |
+| --- | --- | --- |
+| `sector` | string | DB (`ecosystem_profiles.sector`) |
+| `stages` | list from `idea`, `mvp`, `growth`, `scaling` | DB (`ecosystem_profiles.stages`) |
+| `skills` | list of strings | DB (`ecosystem_profiles.skills`) |
+| `availability` | `open`, `limited`, `closed` | DB (`ecosystem_profiles.availability`) |
+| `ticket_min` | PKR, nullable (investor only) | DB (`ecosystem_profiles.ticket_min`) |
+| `ticket_max` | PKR, nullable (investor only) | DB (`ecosystem_profiles.ticket_max`) |
+| `location` | city string | DB (`ecosystem_profiles.location`) |
+| `is_open` | bool | DB (`ecosystem_profiles.is_open`) |
+| `summary` | text | DB (`ecosystem_profiles.summary`) |
+
+### Talent extras
+
+| Feature | Type / allowed values | Storage |
+| --- | --- | --- |
+| `has_github` | bool (derived from `github_url`) | Derived from DB (`talent_profiles.github_url`) |
+| `years_experience` | int 0 to 20 (derived from `experience` JSON) | Derived from DB (`talent_profiles.experience`) |
+| `expected_salary_min` | PKR per month | Study only |
+| `expected_salary_max` | PKR per month | Study only |
+| `preferred_work_mode` | `onsite`, `hybrid`, `remote` | Study only |
+| `employment_type` | `full_time`, `part_time`, `internship` | Study only |
+
+## 3. Model input contract
+
+One re-ranker model scores all three candidate types using:
+
+1. Five deterministic factor scores from `score_profile` in `backend/app/services/matching.py`:
+   - `sector_fit` (0.0 or 1.0)
+   - `stage_fit` (0.0 or 1.0)
+   - `skill_overlap` (Jaccard overlap in `[0.0, 1.0]`)
+   - `availability_fit` (`open` = 1.0, `limited` = 0.5, `closed` = 0.0)
+   - `ticket_fit` (interval overlap 0.0 or 1.0 when ticket is set; constant `1.0` when `ticket_min` and `ticket_max` are both `None`, which makes `ticket_fit` a constant `1.0` for talent and mentors so it carries no signal for talent)
+2. `cosine_similarity`: embedding similarity between startup and candidate text.
+3. `candidate_type`: `mentor`, `investor`, or `talent`.
+4. `same_city` (0 or 1): derived from `location` fields the product already collects on startups and candidate profiles.
+5. Startup pass-through features:
+   - `team_size`
+   - `is_registered`
+   - `customer_count` (log scale, e.g. `log1p`)
+   - `monthly_revenue` (log scale, e.g. `log1p`, 0 when null)
+6. Talent-only features (zero or neutral default for mentor and investor):
+   - `salary_fit` (1.0 if offered and expected salary intervals overlap, 0.0 otherwise)
+   - `work_mode_fit` (1.0 if same mode, 0.5 if either is `hybrid`, 0.0 if `onsite` against `remote`)
+   - `has_github` (0 or 1)
+   - `years_experience` (int 0 to 20)
+
+## 4. Traction levels and PKR ranges
+
+### Traction levels (monthly, PKR)
+
+- `none`: no revenue (`monthly_revenue` is null or 0) and 0 customers.
+- `early`: 1 to 49 customers or revenue under 100,000.
+- `moderate`: 50 to 499 customers or revenue 100,000 to 1,000,000.
+- `strong`: 500 or more customers or revenue 1,000,000 or more.
+
+If the customer count and monthly revenue signals fall in different levels, use the higher level.
+
+### Typical investor ticket by stage (PKR)
+
+| Stage | Min (PKR) | Max (PKR) |
+| --- | ---: | ---: |
+| `idea` | 500,000 | 5,000,000 |
+| `mvp` | 2,000,000 | 20,000,000 |
+| `growth` | 10,000,000 | 100,000,000 |
+| `scaling` | 50,000,000 | 500,000,000 |
+
+### Salary bands (PKR per month)
+
+| Band | Min (PKR) | Max (PKR) |
+| --- | ---: | ---: |
+| `intern` | 25,000 | 60,000 |
+| `junior` | 80,000 | 200,000 |
+| `mid` | 200,000 | 400,000 |
+| `senior` | 400,000 | 800,000 |
+
+## 5. Label rubric (`rubric_version`: `"v1"`)
+
+Labels are integers from `0` to `3`.
+
+### Hard rules in code
+
+Hard rules run before any LLM call. When a pair hits a hard rule, assign label `0` and set the reason to `hard_rule:<name>`. Pairs that hit a hard rule are marked labeled and are never sent to the LLM labeler.
+
+1. `location_mismatch`: applies to `talent` only when startup `work_mode` is `onsite`, talent `preferred_work_mode` is `onsite`, and the cities differ. If either side is `remote` or `hybrid`, no hard rule applies. Never applies to `mentor` or `investor`.
+2. `candidate_closed`: `is_open` is false or `availability` is `closed`.
+3. `startup_not_verified` or `candidate_not_verified`: startup `is_verified` is false, or for mentor and investor candidates, candidate `is_verified` is false. Talent skips candidate verification, matching the live route.
+
+### Mentor and investor
+
+- `3`: sector fits, stage is in the candidate `stages`, and ticket overlaps (investor) or skills overlap (mentor); traction fits the candidate stage.
+- `2`: two or three key criteria fit, with one weak or partial.
+- `1`: one criterion fits, or adjacent sector only.
+- `0`: sector and stage both miss, or ticket or skills clearly do not fit.
+
+Modifiers for mentor and investor:
+
+- A different city (`same_city == 0`) lowers the grade by 1 (minimum 0) and never forces 0.
+- For `growth` and `scaling` startups, `is_registered == false` lowers the grade by 1 (minimum 0).
+- An investor focused on `growth` or `scaling` cannot give a `3` to a startup with traction level `none` or `early` (capped at `2`).
+
+### Talent
+
+- `3`: at least half of the needed startup skills match, sector fits, `availability` is `open`, salary bands overlap, and work mode is compatible.
+- `2`: skills match partly, or one of salary, work mode, or sector is off.
+- `1`: only one criterion fits.
+- `0`: no skill overlap, or salary bands do not overlap and work mode clashes.
+
+Modifiers for talent:
+
+- A city mismatch (`same_city == 0`) with `hybrid` on either side lowers the grade by 1 (minimum 0).
+- `has_github` and more than 2 `years_experience` can lift a `2` to a `3` only if skills already match strongly.
+- `is_registered == false` lowers the grade by 1 (minimum 0) for `full_time` roles only.
+- A startup with `team_size` 1 to 3 cannot get a `3` for a senior salary band unless offered salary overlaps the talent expected salary (capped at `2`).
+
+## 6. Storage
+
+- `ml/reranker/data/`: holds raw intermediates (`startups.jsonl`, `candidates.jsonl`, `pairs.jsonl`, `pairs_summary.json`) and is git-ignored.
+- `ml/reranker/artifacts/`: holds the final labeled dataset, the manifest, and evaluation results, and is committed to git.

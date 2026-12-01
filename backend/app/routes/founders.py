@@ -32,6 +32,8 @@ _REQUIRED_STARTUP_FIELDS = {
     "traction_summary",
     "customer_count",
     "skills",
+    "team_size",
+    "is_registered",
 }
 
 

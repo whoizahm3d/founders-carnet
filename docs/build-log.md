@@ -2,6 +2,17 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-01: Re-ranker study spec, startup team_size/is_registered fields, and synthetic pair generator (Stages 1 to 3)
+
+- **Feature and IDs:** Re-ranker offline study (Stages 1 to 3) and startup schema extension; FR-1, FR-7, NFR-6.
+- **Built:**
+  - Stage 1: Created `docs/reranker_spec.md` (`rubric_version` `v1`, feature tables, model input contract, traction/ticket/salary ranges, hard rules, grading rubric, storage rules) and added a `2026-12-01` entry to `docs/DECISIONS.md`.
+  - Stage 2: Added Alembic migration `0024_startup_team_size_and_registration.py` (`team_size` 1 to 200 default 1, `is_registered` default false), updated `Startup` in `backend/app/models.py`, `StartupCreate`/`StartupUpdate`/`StartupRead` in `backend/app/schemas.py`, `backend/app/routes/founders.py`, `backend/app/demo_seed.py`, `frontend/src/types/founder.ts`, `frontend/src/app/(dashboard)/founder/profile/page.tsx`, `docs/data_dictionary.md`, `backend/tests/test_startup_fields.py`, and `backend/tests/test_migrations.py`.
+  - Stage 3: Created `ml/reranker/` (`__init__.py`, `config.py`, `schemas.py`, `factors.py`, `hard_rules.py`, `generate_profiles.py`, `build_pairs.py`, `README.md`, `artifacts/.gitkeep`, `artifacts/README.md`, and `tests/` for hard rules, profile generation, and pair building) and added `/ml/reranker/data/` to `.gitignore`.
+- **Tested:** Written, not run (code-only task; no pytest, ruff, alembic, tsc, lint, or build commands executed).
+- **Cut or partial:** LLM labeler, embedding step, and model trainer are deferred to later stages.
+- **Differs from the report?** Yes. `startups.team_size`, `startups.is_registered`, and the expanded re-ranker contract with `talent` are recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
+
 ## 2026-12-01: OAuth Remember me support
 
 - **Feature and IDs:** Respect Remember me during OAuth sign-in; FR-1, FR-17, NFR-4.

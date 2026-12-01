@@ -52,6 +52,9 @@ export default function FounderProfilePage() {
   const [businessModel, setBusinessModel] = useState('');
   const [tractionSummary, setTractionSummary] = useState('');
   const [customerCount, setCustomerCount] = useState<string>('0');
+  const [teamSize, setTeamSize] = useState<string>('1');
+  const [teamSizeError, setTeamSizeError] = useState<string>('');
+  const [isRegistered, setIsRegistered] = useState<boolean>(false);
   const [skillsText, setSkillsText] = useState('');
   const [productLink, setProductLink] = useState('');
   const [bio, setBio] = useState('');
@@ -106,6 +109,8 @@ export default function FounderProfilePage() {
             setBusinessModel(activeStartup.business_model || '');
             setTractionSummary(activeStartup.traction_summary || '');
             setCustomerCount(String(activeStartup.customer_count ?? 0));
+            setTeamSize(String(activeStartup.team_size ?? 1));
+            setIsRegistered(Boolean(activeStartup.is_registered));
             setSkillsText((activeStartup.skills || []).join(', '));
           }
 
@@ -150,6 +155,21 @@ export default function FounderProfilePage() {
       .filter((s) => s.length > 0);
   };
 
+  const validateTeamSize = (): number | null => {
+    const trimmed = teamSize.trim();
+    if (!trimmed || !/^\d+$/.test(trimmed)) {
+      setTeamSizeError('Team size must be a whole number from 1 to 200.');
+      return null;
+    }
+    const parsed = Number.parseInt(trimmed, 10);
+    if (parsed < 1 || parsed > 200) {
+      setTeamSizeError('Team size must be a whole number from 1 to 200.');
+      return null;
+    }
+    setTeamSizeError('');
+    return parsed;
+  };
+
   const persistProfileAndStartup = async (): Promise<StartupRead> => {
     const token = authStorage.getToken();
 
@@ -162,6 +182,7 @@ export default function FounderProfilePage() {
 
     const parsedSkills = parseSkills(skillsText);
     const parsedCustomerCount = parseInt(customerCount, 10) || 0;
+    const parsedTeamSize = Number.parseInt(teamSize.trim(), 10);
 
     // 2. Create or update startup
     let savedStartup: StartupRead;
@@ -175,6 +196,8 @@ export default function FounderProfilePage() {
         business_model: businessModel.trim(),
         traction_summary: tractionSummary.trim(),
         customer_count: parsedCustomerCount,
+        team_size: parsedTeamSize,
+        is_registered: isRegistered,
         skills: parsedSkills,
       }, { token });
     } else {
@@ -187,6 +210,8 @@ export default function FounderProfilePage() {
         business_model: businessModel.trim(),
         traction_summary: tractionSummary.trim(),
         customer_count: parsedCustomerCount,
+        team_size: parsedTeamSize,
+        is_registered: isRegistered,
         skills: parsedSkills,
       }, { token });
     }
@@ -205,12 +230,20 @@ export default function FounderProfilePage() {
       return;
     }
 
+    if (validateTeamSize() === null) {
+      setError('Team size must be a whole number from 1 to 200.');
+      return;
+    }
+
     try {
       setSubmitting(true);
       await persistProfileAndStartup();
       setSavedMessage('Profile saved successfully.');
     } catch (err) {
       if (err instanceof ApiError) {
+        if (err.fieldErrors?.team_size) {
+          setTeamSizeError(err.fieldErrors.team_size);
+        }
         setError(err.detail || 'Failed to save profile. Please check your inputs.');
       } else {
         setError(err instanceof Error ? err.message : 'Failed to save profile.');
@@ -236,6 +269,11 @@ export default function FounderProfilePage() {
       return;
     }
 
+    if (validateTeamSize() === null) {
+      setError('Team size must be a whole number from 1 to 200.');
+      return;
+    }
+
     try {
       setSubmitting(true);
       const activeStartup = await persistProfileAndStartup();
@@ -253,6 +291,9 @@ export default function FounderProfilePage() {
       setSavedMessage('Profile submitted for human verification review.');
     } catch (err) {
       if (err instanceof ApiError) {
+        if (err.fieldErrors?.team_size) {
+          setTeamSizeError(err.fieldErrors.team_size);
+        }
         if (err.status === 409) {
           setError('Your startup is already under review.');
         } else {
@@ -472,6 +513,49 @@ export default function FounderProfilePage() {
                 disabled={submitting}
                 required
               />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+            <div className={styles.fieldGroup}>
+              <label className={styles.fieldLabel} htmlFor="team-size-input">
+                Team size <span className="text-status-error">*</span>
+              </label>
+              <Input
+                id="team-size-input"
+                type="number"
+                min={1}
+                max={200}
+                step={1}
+                value={teamSize}
+                onChange={(e) => {
+                  setTeamSize(e.target.value);
+                  if (teamSizeError) setTeamSizeError('');
+                }}
+                error={teamSizeError || undefined}
+                placeholder="1"
+                disabled={submitting}
+                required
+              />
+            </div>
+
+            <div className={styles.fieldGroup}>
+              <label
+                htmlFor="is-registered-checkbox"
+                className="flex items-center gap-3 min-h-[44px] px-3.5 py-2.5 rounded-control bg-fill border border-hairline-subtle cursor-pointer select-none"
+              >
+                <input
+                  id="is-registered-checkbox"
+                  type="checkbox"
+                  checked={isRegistered}
+                  onChange={(e) => setIsRegistered(e.target.checked)}
+                  disabled={submitting}
+                  className="h-5 w-5 rounded border-input-border text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                />
+                <span className="font-sans text-sm font-medium text-ink">
+                  Registered with SECP or NTN
+                </span>
+              </label>
             </div>
           </div>
 

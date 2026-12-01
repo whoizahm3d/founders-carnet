@@ -41,6 +41,8 @@ _STARTUP_DETAILS = {
         "customers": 12,
         "funding": (4_000_000, 8_000_000),
         "skills": ["fintech", "accounting", "payments"],
+        "team_size": 6,
+        "is_registered": True,
     },
     "Mehran Works": {
         "description": "B2B SaaS for Pakistani distributors coordinating inventory and orders.",
@@ -50,6 +52,8 @@ _STARTUP_DETAILS = {
         "customers": 3,
         "funding": (1_500_000, 3_000_000),
         "skills": ["b2b saas", "inventory", "operations"],
+        "team_size": 3,
+        "is_registered": False,
     },
     "Chenab Pay": {
         "description": "Digital merchant billing and payment tools for Lahore retailers.",
@@ -59,6 +63,8 @@ _STARTUP_DETAILS = {
         "customers": 18,
         "funding": (3_000_000, 7_000_000),
         "skills": ["payments", "merchant billing", "fintech"],
+        "team_size": 8,
+        "is_registered": True,
     },
     "Indus Logistics": {
         "description": "Supply-chain coordination for regional wholesalers and retailers.",
@@ -68,6 +74,8 @@ _STARTUP_DETAILS = {
         "customers": 2,
         "funding": (5_000_000, 9_000_000),
         "skills": ["supply chain", "logistics", "operations"],
+        "team_size": 5,
+        "is_registered": True,
     },
     "Ravi Health": {
         "description": "Clinic workflow software for appointment and follow-up management.",
@@ -77,6 +85,8 @@ _STARTUP_DETAILS = {
         "customers": 2,
         "funding": (1_000_000, 2_500_000),
         "skills": ["healthtech", "clinic operations", "software"],
+        "team_size": 2,
+        "is_registered": False,
     },
     "Korangi Tech": {
         "description": "Energy monitoring software for small commercial buildings.",
@@ -86,6 +96,8 @@ _STARTUP_DETAILS = {
         "customers": 1,
         "funding": (1_000_000, 2_000_000),
         "skills": ["climate tech", "energy", "software"],
+        "team_size": 2,
+        "is_registered": False,
     },
     "Bolan Commerce": {
         "description": "Online ordering tools for independent Pakistani retailers.",
@@ -95,6 +107,8 @@ _STARTUP_DETAILS = {
         "customers": 5,
         "funding": (1_500_000, 3_000_000),
         "skills": ["e-commerce", "retail", "payments"],
+        "team_size": 4,
+        "is_registered": False,
     },
 }
 
@@ -174,6 +188,8 @@ def seed_demo(db: Session, password: str, *, encoder=None) -> None:
                 skills=details["skills"],
                 funding_need_min=details["funding"][0],
                 funding_need_max=details["funding"][1],
+                team_size=details["team_size"],
+                is_registered=details["is_registered"],
                 is_verified=verified,
             )
             db.add(startup)
@@ -193,6 +209,8 @@ def seed_demo(db: Session, password: str, *, encoder=None) -> None:
             startup.skills = details["skills"]
             startup.funding_need_min = details["funding"][0]
             startup.funding_need_max = details["funding"][1]
+            startup.team_size = details["team_size"]
+            startup.is_registered = details["is_registered"]
             startup.is_verified = verified
         founders[startup_name] = (user, startup)
 
