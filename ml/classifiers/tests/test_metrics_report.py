@@ -29,6 +29,7 @@ def test_results_json_summarizes_three_seed_baseline_and_model_scores(
         [42, 43, 44],
         [0.4, 0.5, 0.6],
         [0.6, 0.7, 0.8],
+        selected_model="LinearSVC",
         comparison_scores={
             "Dummy": {"cv": [0.3, 0.4, 0.5], "test": [0.4, 0.5, 0.6]},
             "LinearSVC": {
