@@ -39,11 +39,10 @@ export function Button({
   const isBlock = fullWidth || block;
   const isDisabled = disabled || loading;
 
-  // Base styling: full pill radius, min-height 44 (48 mobile), font-sans label style (14px, 600 weight)
-  // relative + overflow-hidden are required for the absolute badge to slide inside the pill.
+  // Base styling: full pill radius, min-height 44/48, font-sans label style
   const baseClasses = cn(
-    'relative overflow-hidden inline-flex items-center justify-center font-sans font-semibold text-sm rounded-pill transition-all duration-300 ease-carnet focus:outline-none focus:ring-2 disabled:cursor-not-allowed select-none group motion-reduce:transition-none motion-reduce:transform-none',
-    onDark ? 'focus:ring-white focus:ring-offset-0' : 'focus:ring-accent focus:ring-offset-2'
+    'inline-flex items-center justify-center gap-3 font-sans font-semibold text-base rounded-pill transition-colors duration-300 ease-carnet focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed select-none group motion-reduce:transition-none',
+    onDark ? 'focus-visible:ring-white focus-visible:ring-offset-0' : 'focus-visible:ring-accent focus-visible:ring-offset-2'
   );
 
   // Variant styling
@@ -64,18 +63,16 @@ export function Button({
       'bg-transparent text-text-secondary hover:text-ink hover:bg-fill/50 active:bg-fill disabled:text-input-border',
   };
 
-  // Size styling: default button height 48px on mobile & desktop per DESIGN.md line 236
-  // hasBadge: symmetric px so label stays centered; badge (36px) + inset (4px each side) = 44px
-  // px-12 (48px) on md/lg gives 4px clearance on both sides; px-10 (40px) on sm fits badge-sm (28px).
+  // Size styling: 44px+ touch targets; badge buttons use extra right space for the 32px circle
   const sizeClasses: Record<ButtonSize, string> = {
     sm: hasBadge
-      ? 'min-h-10 px-10 py-1 text-xs'
-      : 'min-h-8 px-4 py-1 text-xs',
+      ? 'min-h-[44px] pl-4 pr-1.5 py-1.5 text-sm'
+      : 'min-h-[44px] px-4 py-2 text-sm',
     md: hasBadge
-      ? 'min-h-12 px-12 py-1 text-base'
+      ? 'min-h-12 pl-6 pr-2 py-2 text-base'
       : 'min-h-12 px-6 py-3 text-base',
     lg: hasBadge
-      ? 'min-h-12 px-12 py-2 text-base'
+      ? 'min-h-12 pl-6 pr-2 py-2 text-base'
       : 'min-h-12 px-8 py-3 text-base',
   };
 
@@ -86,9 +83,6 @@ export function Button({
         variantClasses[variant],
         variant !== 'tertiary' && sizeClasses[size],
         isBlock && 'w-full',
-        hasBadge &&
-          !isDisabled &&
-          'active:scale-98 motion-reduce:active:scale-100',
         className
       )}
       disabled={isDisabled}
@@ -98,18 +92,15 @@ export function Button({
         {children}
       </span>
 
-      {/* Badge: visible during loading (shows spinner) but hidden when explicitly disabled */}
+      {/* Circular arrow badge: always visible inline with clean gap, no sliding/clipping */}
       {hasBadge && !disabled && (
         <span
           aria-hidden="true"
           className={cn(
-            // btn-badge: absolute, starts left, slides to right on hover/focus (see globals.css)
-            // btn-badge-active pins it at the right end without hover (e.g. during loading)
-            'btn-badge w-badge h-badge rounded-full flex items-center justify-center shrink-0',
-            loading && 'btn-badge-active',
+            'w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors duration-300 ease-carnet',
             variant === 'primary' &&
               (onDark
-                ? 'bg-ink text-white'
+                ? 'bg-ink text-white group-hover:bg-accent'
                 : 'bg-white text-ink group-hover:bg-accent group-hover:text-white'),
             variant === 'accent' &&
               'bg-white text-accent',
@@ -118,8 +109,7 @@ export function Button({
                 ? 'bg-white text-ink'
                 : 'bg-ink text-white group-hover:bg-accent'),
             variant === 'neutral' &&
-              'bg-card text-ink group-hover:bg-accent group-hover:text-white',
-            'transition-colors duration-300 ease-carnet'
+              'bg-card text-ink group-hover:bg-accent group-hover:text-white'
           )}
         >
           {loading ? (

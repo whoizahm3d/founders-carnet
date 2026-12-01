@@ -105,19 +105,24 @@ export function MenuOverlay({
       </nav>
 
       {/* Footer / User Session */}
-      <div className="border-t border-ink-border pt-6 flex items-center justify-between">
+      <div className="border-t border-ink-border pt-6 flex flex-wrap items-center justify-between gap-4">
         {user ? (
-          <div className="flex items-center gap-3">
+          <Link
+            href={`/${user.role}/settings`}
+            onClick={onClose}
+            aria-label="Account settings"
+            className="min-h-[44px] flex items-center gap-3 rounded-control px-2 py-1 hover:bg-ink-raised transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
             <div className="w-10 h-10 rounded-full bg-ink-raised border border-ink-border flex items-center justify-center font-mono text-xs font-semibold text-accent">
               {initials}
             </div>
             <div>
               <p className="font-sans text-sm font-semibold text-white">{displayName}</p>
-              <p className="font-mono text-xs uppercase tracking-wider text-white/50">
-                {user.role}
+              <p className="font-mono text-xs uppercase tracking-wider text-white/70">
+                Account settings
               </p>
             </div>
-          </div>
+          </Link>
         ) : (
           <div />
         )}
@@ -129,7 +134,7 @@ export function MenuOverlay({
               onClose();
               onLogout();
             }}
-            className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.05em] text-white/70 hover:text-white px-4 py-2 rounded-pill hover:bg-ink-raised transition-colors"
+            className="min-h-[44px] inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.05em] text-white/70 hover:text-white px-4 py-2 rounded-pill hover:bg-ink-raised transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <LogOutIcon size={14} />
             <span>Sign out</span>

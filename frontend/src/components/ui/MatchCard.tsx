@@ -7,6 +7,9 @@ interface MatchCardProps {
   name: string;
   role: string;
   matchScore: number;
+  scoreLabel?: string;
+  badgeLabel?: string;
+  footerNote?: string;
   tags?: string[];
   explanation?: string;
   onConnect?: (id: string) => void;
@@ -20,6 +23,9 @@ export function MatchCard({
   name,
   role,
   matchScore,
+  scoreLabel = 'match',
+  badgeLabel,
+  footerNote,
   tags = [],
   explanation,
   onConnect,
@@ -31,10 +37,15 @@ export function MatchCard({
     <div className={`${styles.matchCard} ${className}`}>
       <div className={styles.header}>
         <div className={styles.titleArea}>
-          <span className={styles.name}>{name}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={styles.name}>{name}</span>
+            {badgeLabel && <Badge variant="accent">{badgeLabel}</Badge>}
+          </div>
           <span className={styles.role}>{role}</span>
         </div>
-        <div className={styles.scoreBadge}>{Math.round(matchScore)}% match</div>
+        <div className={styles.scoreBadge}>
+          {Math.round(matchScore)}% {scoreLabel}
+        </div>
       </div>
 
       {tags.length > 0 && (
@@ -48,6 +59,8 @@ export function MatchCard({
       )}
 
       {explanation && <p className={styles.explanation}>{explanation}</p>}
+
+      {footerNote && <p className={styles.footerNote}>{footerNote}</p>}
 
       {(onConnect || onDismiss) && (
         <div className={styles.actions}>

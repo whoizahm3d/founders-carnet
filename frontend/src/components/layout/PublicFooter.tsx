@@ -23,29 +23,32 @@ export function PublicFooter({ basePath, variant = 'default' }: PublicFooterProp
     ];
 
     return (
-      <footer className="w-full bg-ink text-white rounded-t-card px-4 sm:px-6 md:px-16 py-6 sm:py-8 z-10">
-        <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-6">
+      <footer className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6 z-10">
+        <div className="glass-nav px-6 py-4 md:py-2.5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           {/* Left: Logo and Copyright */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-4 shrink-0">
-            <Logo size={32} inverted showWordmark={true} href="/" />
-            <span className="hidden sm:inline text-white/40 select-none">•</span>
-            <p className="font-mono text-xs text-white/70 uppercase tracking-wider whitespace-nowrap">
+            <Logo size={32} showWordmark={true} href="/" />
+            <span className="hidden sm:inline text-text-muted select-none">•</span>
+            <p className="font-mono text-sm text-text-secondary uppercase tracking-wider whitespace-nowrap">
               &copy; 2026 The Founder&apos;s Carnet
             </p>
           </div>
 
           {/* Right: Privacy, Terms, Contact */}
-          <div className="flex flex-wrap items-center gap-x-4 sm:gap-x-6 gap-y-2 text-xs sm:text-sm font-sans text-white/70">
+          <nav
+            aria-label="Footer navigation"
+            className="flex flex-wrap items-center gap-x-2 sm:gap-x-4 gap-y-2 text-sm font-sans text-text-secondary"
+          >
             {compactLinks.map((link) => (
               <Link
                 key={link.label}
                 href={link.href}
-                className="inline-flex items-center min-h-control px-2 py-3 hover:text-white transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control"
+                className="inline-flex items-center min-h-[44px] px-3 py-2 rounded-pill hover:text-ink hover:bg-fill/60 active:bg-fill active:text-accent transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 {link.label}
               </Link>
             ))}
-          </div>
+          </nav>
         </div>
       </footer>
     );
@@ -61,28 +64,31 @@ export function PublicFooter({ basePath, variant = 'default' }: PublicFooterProp
   ];
 
   return (
-    <footer className="w-full bg-ink text-white rounded-t-card px-4 sm:px-6 md:px-16 py-12 z-10">
-      <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+    <footer className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-8 z-10">
+      <div className="glass-nav px-6 py-4 lg:py-3 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 lg:gap-6">
         {/* Left: Logo with wordmark */}
         <div className="flex items-center gap-3 shrink-0">
-          <Logo size={32} inverted showWordmark={true} href="/" />
+          <Logo size={32} showWordmark={true} href="/" />
         </div>
 
         {/* Center / Row: Sentence-case Hanken Grotesk footer links */}
-        <div className="flex flex-wrap items-center justify-start gap-x-3 sm:gap-x-6 gap-y-2 text-xs sm:text-sm font-sans text-white/70">
+        <nav
+          aria-label="Footer navigation"
+          className="flex flex-wrap items-center justify-start gap-x-1 sm:gap-x-3 gap-y-2 text-sm font-sans text-text-secondary"
+        >
           {footerLinks.map((link) => (
             <Link
               key={link.label}
               href={link.href}
-              className="inline-flex items-center min-h-control px-2 py-3 hover:text-white transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control"
+              className="inline-flex items-center min-h-[44px] px-3 py-2 rounded-pill hover:text-ink hover:bg-fill/60 active:bg-fill active:text-accent transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               {link.label}
             </Link>
           ))}
-        </div>
+        </nav>
 
         {/* Right: Copyright */}
-        <p className="font-mono text-xs text-white/70 uppercase tracking-wider whitespace-nowrap">
+        <p className="font-mono text-sm text-text-secondary uppercase tracking-wider whitespace-nowrap">
           &copy; 2026 The Founder&apos;s Carnet
         </p>
       </div>

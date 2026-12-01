@@ -12,23 +12,23 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <Logo size={48} inverted href="/" />
           <nav
             aria-label="Quick links"
-            className="hidden lg:flex items-center gap-2 px-3 py-1 rounded-pill bg-white/70 backdrop-blur-glass border border-hairline/70 shadow-sm text-sm font-sans"
+            className="hidden lg:flex items-center gap-2 px-3 py-1 glass-nav text-sm font-sans"
           >
             <Link
               href="/#what-it-is"
-              className="px-2 py-1 rounded-pill text-ink hover:text-ink-raised transition-colors font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="px-3 py-2 rounded-pill text-text-secondary hover:text-ink hover:bg-fill active:bg-trough transition-colors font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               About
             </Link>
             <Link
               href="/#faq"
-              className="px-2 py-1 rounded-pill text-ink hover:text-ink-raised transition-colors font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="px-3 py-2 rounded-pill text-text-secondary hover:text-ink hover:bg-fill active:bg-trough transition-colors font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               FAQ
             </Link>
             <Link
               href="/#contact"
-              className="px-2 py-1 rounded-pill text-ink hover:text-ink-raised transition-colors font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="px-3 py-2 rounded-pill text-text-secondary hover:text-ink hover:bg-fill active:bg-trough transition-colors font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               Contact
             </Link>
