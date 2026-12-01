@@ -5,6 +5,7 @@ export interface User {
   email: string;
   role: UserRole;
   fullName: string;
+  emailVerified: boolean;
 }
 
 export interface AuthSession {
@@ -33,6 +34,7 @@ export interface BackendUserRead {
   email: string;
   full_name: string;
   role: string;
+  email_verified?: boolean;
 }
 
 export interface BackendTokenResponse {

@@ -13,6 +13,7 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 | `/register` | `src/app/(auth)/register/page.tsx` |
 | `/forgot-password` | `src/app/(auth)/forgot-password/page.tsx` — password reset request form with `ForgotPassword.module.css`, generic 202 status, 422/429/503 alerts, signed-in redirect |
 | `/reset-password` | `src/app/(auth)/reset-password/page.tsx` — token-based password reset wrapped in `<Suspense>`, strips token from URL via `replaceState`, 8-128 char & match validation, `ResetPassword.module.css` |
+| `/verify-email` | `src/app/(auth)/verify-email/page.tsx` — link-based email verification wrapped in `<Suspense>`, strips token via `replaceState`, supports resend when signed in, `VerifyEmail.module.css` |
 | `/auth/callback/[provider]` | `src/app/auth/callback/[provider]/page.tsx` — public OAuth callback for `google`, `github`, and `linkedin` wrapped in `<Suspense>`, validates state, exchanges code with `X-OAuth-State`, redirects to role dashboard |
 | `/privacy` | `src/app/(public)/privacy/page.tsx` |
 | `/terms` | `src/app/(public)/terms/page.tsx` |

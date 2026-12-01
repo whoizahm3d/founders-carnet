@@ -2,6 +2,20 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-01: Non-blocking email verification (backend and frontend)
+
+- **Feature and IDs:** Link-based non-blocking email verification; FR-22, NFR-4, NFR-5, NFR-6.
+- **Built:**
+  - `backend/alembic/versions/0023_email_verification.py`: Added `users.email_verified_at` and `email_verification_tokens` table (down_revision `0022`).
+  - `backend/app/models.py`, `config.py`, `schemas.py`, `email_verification_schemas.py`: Added `EmailVerificationToken`, `User.email_verified` property, `UserRead.email_verified`, and `EMAIL_VERIFICATION_URL` / `EMAIL_VERIFICATION_TTL_HOURS` settings.
+  - `backend/app/routes/email_verification.py`, `main.py`, `oauth.py`, `demo_seed.py`: Added `POST /api/v1/auth/verify-email` (204/400) and `POST /api/v1/auth/resend-verification` (202/204), best-effort verification email on password registration, and automatic verification for OAuth and demo seed users.
+  - `backend/tests/test_email_verification.py`: Added 10 pytest cases covering registration token/mail, mail failure resilience, verify success/invalid/expired/reused, resend unverified/verified, OAuth verified state, and `/users/me`.
+  - `frontend/src/types/auth.ts`, `src/lib/auth.ts`, `src/app/(auth)/verify-email/page.tsx`, `VerifyEmail.module.css`, `src/components/layout/DashboardLayout.tsx`: Added `verifyEmailApi`, `resendVerificationApi`, `emailVerified` user field (defaulting missing to `true`), `/verify-email` route with `<Suspense>` and `history.replaceState`, and a dismissible verification reminder banner in `DashboardLayout`.
+  - `frontend/tests/ft-verify-email.spec.ts` and `ft-verify-banner.spec.ts`: Added Playwright specs for `/verify-email` and the dashboard verification banner.
+- **Tested:** Written, not run (code-only task; no lint, tsc, build, pytest, or Playwright commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
 ## 2026-12-01: Frontend Google, GitHub, and LinkedIn OAuth sign-in
 
 - **Feature and IDs:** OAuth sign-in and callback flow for Google, GitHub, and LinkedIn; FR-1, FR-17, NFR-4, NFR-6.

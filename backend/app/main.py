@@ -27,6 +27,12 @@ from app.routes.admin_verification import router as admin_verification_router
 from app.routes.compliance import router as compliance_router
 from app.routes.contact import router as contact_router
 from app.routes.dashboard import router as dashboard_router
+from app.routes.email_verification import (
+    issue_and_send_verification,
+)
+from app.routes.email_verification import (
+    router as email_verification_router,
+)
 from app.routes.founders import router as founders_router
 from app.routes.guides import router as guides_router
 from app.routes.intelligence import router as intelligence_router
@@ -89,6 +95,7 @@ app.include_router(jobs_router)
 app.include_router(market_research_router)
 app.include_router(oauth_router)
 app.include_router(password_reset_router)
+app.include_router(email_verification_router)
 app.include_router(resumes_router)
 app.include_router(startup_verification_router)
 app.include_router(verification_router)
@@ -177,6 +184,7 @@ def register_user(role: UserRole, payload: UserRegisterRequest, request: Request
     _record_consent(db, user.id, "password_registration")
     db.commit()
     db.refresh(user)
+    issue_and_send_verification(db, user)
     return user
 
 

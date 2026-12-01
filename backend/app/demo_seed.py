@@ -1,6 +1,7 @@
 """Idempotent, fictional demo data for local and presentation environments."""
 
 import hashlib
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -120,6 +121,7 @@ def seed_demo(db: Session, password: str, *, encoder=None) -> None:
     if encoder is None:
         raise ValueError("A configured embedding encoder is required to seed demo matches")
 
+    now = datetime.now(UTC).replace(tzinfo=None)
     accounts: dict[str, User] = {}
     founders: dict[str, tuple[User, Startup]] = {}
     for name, email, startup_name, sector, location, verified in _FOUNDERS:
@@ -131,12 +133,15 @@ def seed_demo(db: Session, password: str, *, encoder=None) -> None:
                 full_name=name,
                 hashed_password=hash_password(password),
                 role="founder",
+                email_verified_at=now,
             )
             db.add(user)
             db.flush()
         else:
             _validate_seed_role(user, "founder", email)
             user.full_name = name
+            if user.email_verified_at is None:
+                user.email_verified_at = now
         accounts[email] = user
         _one_or_create(
             db,
@@ -291,14 +296,23 @@ def seed_demo(db: Session, password: str, *, encoder=None) -> None:
 
 
 def _get_role_user(db: Session, name: str, email: str, role: str, password: str) -> User:
+    now = datetime.now(UTC).replace(tzinfo=None)
     user = db.scalar(select(User).where(User.email == email))
     if user is None:
-        user = User(email=email, full_name=name, hashed_password=hash_password(password), role=role)
+        user = User(
+            email=email,
+            full_name=name,
+            hashed_password=hash_password(password),
+            role=role,
+            email_verified_at=now,
+        )
         db.add(user)
         db.flush()
     else:
         _validate_seed_role(user, role, email)
         user.full_name = name
+        if user.email_verified_at is None:
+            user.email_verified_at = now
     return user
 
 
