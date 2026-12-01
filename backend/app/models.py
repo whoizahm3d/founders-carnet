@@ -39,9 +39,14 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(50), default="founder", nullable=False)
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
     token_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deletion_requested_at: Mapped[datetime | None] = mapped_column(DateTime)
     deletion_scheduled_for: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(default=func.now(), nullable=False)
+
+    @property
+    def email_verified(self) -> bool:
+        return self.email_verified_at is not None
 
     consent_records: Mapped[list[ConsentRecord]] = relationship(
         back_populates="user",
@@ -135,6 +140,27 @@ class PasswordResetToken(Base):
     __table_args__ = (
         UniqueConstraint("token_hash", name="uq_password_reset_tokens_hash"),
         Index("ix_password_reset_tokens_expires_at", "expires_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=func.now(), nullable=False
+    )
+
+
+class EmailVerificationToken(Base):
+    """Hashed, single-use email verification tokens (FR-22, NFR-4)."""
+
+    __tablename__ = "email_verification_tokens"
+    __table_args__ = (
+        UniqueConstraint("token_hash", name="uq_email_verification_tokens_hash"),
+        Index("ix_email_verification_tokens_expires_at", "expires_at"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

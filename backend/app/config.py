@@ -35,6 +35,16 @@ class Settings(BaseSettings):
     ai_rate_limit_per_minute: int = Field(default=20, ge=1, le=1000, validation_alias="AI_RATE_LIMIT_PER_MINUTE")
     cors_allowed_origins: str = Field(default="http://localhost:3000", validation_alias="CORS_ALLOWED_ORIGINS")
     password_reset_url: str | None = Field(default=None, validation_alias="PASSWORD_RESET_URL")
+    email_verification_url: str = Field(
+        default="http://localhost:3000/verify-email",
+        validation_alias="EMAIL_VERIFICATION_URL",
+    )
+    email_verification_ttl_hours: int = Field(
+        default=24,
+        ge=1,
+        le=168,
+        validation_alias="EMAIL_VERIFICATION_TTL_HOURS",
+    )
     google_oauth_client_id: str | None = Field(default=None, validation_alias="GOOGLE_OAUTH_CLIENT_ID")
     google_oauth_client_secret: SecretStr | None = Field(default=None, validation_alias="GOOGLE_OAUTH_CLIENT_SECRET")
     google_oauth_redirect_uri: str | None = Field(default=None, validation_alias="GOOGLE_OAUTH_REDIRECT_URI")

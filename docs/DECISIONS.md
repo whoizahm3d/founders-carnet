@@ -1,5 +1,15 @@
 # Decisions log
 
+## 2026-12-01: Non-blocking link-based email verification and OAuth auto-verification
+
+**Context:** Email/password registration previously created accounts without verifying email ownership, while OAuth sign-in already requires verified provider emails (`email_verified=True`). Blocking dashboard access immediately on registration would lock out local and demo users when SMTP is unconfigured.
+
+**Decision:** Implement non-blocking, link-based email verification using hashed single-use tokens (`email_verification_tokens`, 24-hour TTL) and `users.email_verified_at`. Registration sends the verification link on a best-effort basis and always succeeds. OAuth sign-in/sign-up and `seed_demo` set `email_verified_at` automatically. `/users/me` exposes `email_verified: bool`, and `DashboardLayout` shows a dismissible reminder banner with a resend action when `email_verified` is `false`.
+
+**Why:** Keeps onboarding frictionless and resilient when SMTP is absent while allowing users to verify ownership for account recovery, without duplicating verification for OAuth providers that already guarantee verified emails.
+
+**Follow-ups:** Configure `SMTP_*` and `EMAIL_VERIFICATION_URL` in deployed environments to deliver verification emails.
+
 ## 2026-11-29: Bound Redis rate limiter waits and use local fallback
 
 **Context:** When Redis was stopped, rate-limited login and registration requests waited for the Redis client's default connection timeout before SlowAPI used its existing in-memory fallback. Backend settings load the repository-root `.env`; a backend-local `.env` therefore needs to be passed to Uvicorn explicitly.

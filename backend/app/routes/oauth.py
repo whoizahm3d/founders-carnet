@@ -176,6 +176,10 @@ def _sign_in(
         user = identity.user
         if not user.is_active or user.role != role:
             raise HTTPException(status_code=409, detail="OAuth identity cannot be used for this role")
+        if user.email_verified_at is None:
+            user.email_verified_at = now
+            session.commit()
+            session.refresh(user)
         response.status_code = status.HTTP_200_OK
         return _session_response(user)
 
@@ -198,6 +202,8 @@ def _sign_in(
         ) is not None:
             raise HTTPException(status_code=409, detail="OAuth provider is linked to another identity")
         user = existing
+        if user.email_verified_at is None:
+            user.email_verified_at = now
     else:
         user = User(
             email=normalized_email,
@@ -205,6 +211,7 @@ def _sign_in(
             hashed_password=hash_password(secrets.token_urlsafe(32)),
             role=role,
             is_active=True,
+            email_verified_at=now,
         )
         session.add(user)
         session.flush()

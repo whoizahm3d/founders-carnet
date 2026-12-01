@@ -54,6 +54,12 @@ export const authStorage = {
         email: parsed.email || '',
         role: parsed.role as UserRole,
         fullName: parsed.fullName || parsed.full_name || '',
+        emailVerified:
+          typeof parsed.emailVerified === 'boolean'
+            ? parsed.emailVerified
+            : typeof parsed.email_verified === 'boolean'
+              ? parsed.email_verified
+              : true,
       };
     } catch {
       return null;
@@ -99,6 +105,7 @@ export function mapBackendUser(backendUser: BackendUserRead): User {
     email: backendUser.email,
     role: backendUser.role as UserRole,
     fullName: backendUser.full_name,
+    emailVerified: backendUser.email_verified ?? true,
   };
 }
 
@@ -161,4 +168,65 @@ export async function logoutApi(): Promise<void> {
   } finally {
     authStorage.clear();
   }
+}
+
+export async function forgotPasswordApi(email: string): Promise<string> {
+  const res = await api.post<{ message: string }>(
+    '/auth/forgot-password',
+    { email },
+    { skipAuthRedirect: true }
+  );
+  return res.message;
+}
+
+export async function resetPasswordApi(token: string, newPassword: string): Promise<void> {
+  await api.post<void>(
+    '/auth/reset-password',
+    { token, new_password: newPassword },
+    { skipAuthRedirect: true }
+  );
+}
+
+export async function verifyEmailApi(token: string): Promise<void> {
+  await api.post<void>(
+    '/auth/verify-email',
+    { token },
+    { skipAuthRedirect: true }
+  );
+  const currentUser = authStorage.getUser();
+  const currentToken = authStorage.getToken();
+  if (currentUser && currentToken) {
+    authStorage.setSession(
+      currentToken,
+      { ...currentUser, emailVerified: true },
+      authStorage.isRemembered()
+    );
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('carnet:auth-updated'));
+    }
+  }
+}
+
+export async function resendVerificationApi(): Promise<string> {
+  const token = authStorage.getToken();
+  const res = await api.post<{ message: string } | null>(
+    '/auth/resend-verification',
+    undefined,
+    { token, skipAuthRedirect: true }
+  );
+  if (res === null) {
+    const currentUser = authStorage.getUser();
+    if (currentUser && token) {
+      authStorage.setSession(
+        token,
+        { ...currentUser, emailVerified: true },
+        authStorage.isRemembered()
+      );
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('carnet:auth-updated'));
+      }
+    }
+    return '';
+  }
+  return res.message || 'Verification email sent.';
 }

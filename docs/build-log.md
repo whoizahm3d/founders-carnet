@@ -2,6 +2,56 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-01: OAuth Remember me support
+
+- **Feature and IDs:** Respect Remember me during OAuth sign-in; FR-1, FR-17, NFR-4.
+- **Built:** Added `remember` to `PendingOAuthSession` and `startOAuthSignIn` options in `frontend/src/lib/oauth.ts`, defaulting to `false` in `completeOAuthSignIn` instead of hardcoded `true`. Passed `rememberMe` from `login/page.tsx` and `remember: false` from `register/page.tsx`. Added a `remember: false` sessionStorage-only test to `frontend/tests/ft-oauth-callback.spec.ts`.
+- **Tested:** Written, not run (code-only task; no lint, tsc, build, or Playwright commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+## 2026-12-01: Non-blocking email verification (backend and frontend)
+
+- **Feature and IDs:** Link-based non-blocking email verification; FR-22, NFR-4, NFR-5, NFR-6.
+- **Built:**
+  - `backend/alembic/versions/0023_email_verification.py`: Added `users.email_verified_at` and `email_verification_tokens` table (down_revision `0022`).
+  - `backend/app/models.py`, `config.py`, `schemas.py`, `email_verification_schemas.py`: Added `EmailVerificationToken`, `User.email_verified` property, `UserRead.email_verified`, and `EMAIL_VERIFICATION_URL` / `EMAIL_VERIFICATION_TTL_HOURS` settings.
+  - `backend/app/routes/email_verification.py`, `main.py`, `oauth.py`, `demo_seed.py`: Added `POST /api/v1/auth/verify-email` (204/400) and `POST /api/v1/auth/resend-verification` (202/204), best-effort verification email on password registration, and automatic verification for OAuth and demo seed users.
+  - `backend/tests/test_email_verification.py`: Added 10 pytest cases covering registration token/mail, mail failure resilience, verify success/invalid/expired/reused, resend unverified/verified, OAuth verified state, and `/users/me`.
+  - `frontend/src/types/auth.ts`, `src/lib/auth.ts`, `src/app/(auth)/verify-email/page.tsx`, `VerifyEmail.module.css`, `src/components/layout/DashboardLayout.tsx`: Added `verifyEmailApi`, `resendVerificationApi`, `emailVerified` user field (defaulting missing to `true`), `/verify-email` route with `<Suspense>` and `history.replaceState`, and a dismissible verification reminder banner in `DashboardLayout`.
+  - `frontend/tests/ft-verify-email.spec.ts` and `ft-verify-banner.spec.ts`: Added Playwright specs for `/verify-email` and the dashboard verification banner.
+- **Tested:** Written, not run (code-only task; no lint, tsc, build, pytest, or Playwright commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+## 2026-12-01: Frontend Google, GitHub, and LinkedIn OAuth sign-in
+
+- **Feature and IDs:** OAuth sign-in and callback flow for Google, GitHub, and LinkedIn; FR-1, FR-17, NFR-4, NFR-6.
+- **Built:**
+  - `frontend/src/lib/oauth.ts`: Added `OAuthProvider`, `startOAuthSignIn`, `completeOAuthSignIn`, and `oauthErrorMessage`. Uses static `process.env.NEXT_PUBLIC_*` reads, `GET /api/v1/auth/{provider}/state`, `sessionStorage` key `carnet_oauth_pending`, provider authorization redirects, and `POST /api/v1/auth/{provider}/{role}` with `X-OAuth-State` and `consent_accepted: true`.
+  - `frontend/src/context/AuthContext.tsx`: Added listener for `carnet:auth-updated` so OAuth callback sessions sync immediately into React auth state.
+  - `frontend/src/app/auth/callback/[provider]/page.tsx` and `OAuthCallback.module.css`: Public callback route wrapped in `<Suspense>`, validating provider with `notFound()`, stripping `code`/`state` via `window.history.replaceState`, deduplicating `completeOAuthSignIn` via ref, handling `?error=`, loading `Spinner`, and `role="alert"` errors.
+  - `frontend/src/app/(auth)/register/page.tsx`: Wired LinkedIn, Google, and GitHub buttons (disabled until role and consent are set, with helper text and per-button loading).
+  - `frontend/src/app/(auth)/login/page.tsx`: Wired provider buttons to open an accessible inline panel (Escape closes) with role selector (non-admin), `ConsentBox`, and continue button.
+  - `.env.example`: Added empty `NEXT_PUBLIC_GOOGLE_OAUTH_*`, `NEXT_PUBLIC_GITHUB_OAUTH_*`, and `NEXT_PUBLIC_LINKEDIN_OAUTH_*` placeholders.
+  - `frontend/tests/ft-oauth-callback.spec.ts` and `frontend/tests/ft-oauth-start.spec.ts`: Added Playwright specs stubbing OAuth endpoints and `accounts.google.com` via `page.route`.
+- **Tested:** Written, not run (code-only task; no lint, tsc, build, or Playwright commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+## 2026-12-01: Frontend forgot-password and reset-password flow
+
+- **Feature and IDs:** Password reset request and token-based password reset UI; FR-1, NFR-4, NFR-6.
+- **Built:**
+  - `frontend/src/lib/auth.ts`: Added `forgotPasswordApi` (`POST /api/v1/auth/forgot-password`) and `resetPasswordApi` (`POST /api/v1/auth/reset-password`) with `skipAuthRedirect: true`. Verified `src/lib/api.ts` already handles `204` empty responses.
+  - `frontend/src/app/(auth)/forgot-password/page.tsx` and `ForgotPassword.module.css`: Built forgot-password route matching the auth card layout, with client-side email validation, `role="status"` generic 202 confirmation, `role="alert"` handling for 503, 429, 422 (`formatValidationMessage`), and network errors, plus signed-in redirect.
+  - `frontend/src/app/(auth)/reset-password/page.tsx` and `ResetPassword.module.css`: Built reset-password route wrapped in `<Suspense>`, reading the `token` query param into state and stripping it via `window.history.replaceState`, showing an invalid-link state when missing or under 20 characters, validating 8 to 128 characters and password confirmation match with `aria-describedby` errors, and handling 204, 400, 429, 422, and network errors.
+  - `frontend/src/app/(auth)/login/page.tsx`: Replaced disabled "Forgot password? (Not available yet)" text with a `next/link` to `/forgot-password`.
+  - `frontend/tests/ft-forgot-password.spec.ts` and `frontend/tests/ft-reset-password.spec.ts`: Added Playwright specs stubbing the auth reset endpoints via `page.route`.
+- **Tested:** Written, not run (code-only task; no lint, tsc, build, or Playwright commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
 ## 2026-11-29: Rate limiter Redis fallback and cache ignore verification (Codex)
 
 - **Feature and IDs:** Local auth availability and rate limit storage; FR-23, NFR-4.

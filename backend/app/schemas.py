@@ -37,6 +37,7 @@ class UserRead(BaseModel):
     email: EmailStr
     full_name: str
     role: str
+    email_verified: bool = False
 
 
 class TokenResponse(BaseModel):

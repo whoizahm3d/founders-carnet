@@ -74,17 +74,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     validateStoredSession();
 
-    // Listen for global session expiration events from api.ts
+    // Listen for global session expiration and OAuth update events
     const handleExpired = () => {
       authStorage.clear();
       setUser(null);
       setToken(null);
     };
 
+    const handleUpdated = () => {
+      setUser(authStorage.getUser());
+      setToken(authStorage.getToken());
+    };
+
     window.addEventListener(AUTH_EXPIRED_EVENT, handleExpired);
+    window.addEventListener('carnet:auth-updated', handleUpdated);
     return () => {
       isMounted = false;
       window.removeEventListener(AUTH_EXPIRED_EVENT, handleExpired);
+      window.removeEventListener('carnet:auth-updated', handleUpdated);
     };
   }, []);
 
