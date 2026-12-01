@@ -1689,3 +1689,15 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** No commands run (write-code-only task).
 - **Cut or partial:** None. All test contract locators, honesty disclosures ("Profile similarity", "Contact details stay hidden until both sides accept", "Written by a language model simulation"), and API bindings preserved.
 - **Differs from the report?** No new deviations.
+
+- **Differs from the report?** No new deviations.
+
+
+- **Date:** 2026-12-01
+- **Feature:** Offline supporting classifier studies (resume role, startup outcome, follow-on funding).
+- **Data checks:** Resume loader retains six technical categories and removes conflicting/duplicate texts before splitting. Startup loader retains 13,334 labeled rows; the 1990-2015 interval contains 9,117, so the conditional date filter is skipped. It marks 763 impossible negative date intervals as missing. Funding loader retains 10,173 rows after seed, first-funding cutoff, and date validation; target counts are 8,788 without round A and 1,385 with round A. `funding_total_usd` is missing in 4,856/54,294 rows (8.94%); eligible rows are retained and the field is excluded from model features.
+- **Evaluation:** Five-seed runs produce summary JSON files for all three classifiers, plus per-seed split/evaluation artifacts, per-class reports, and confusion matrices. Macro-F1 is the primary metric and Dummy is the baseline.
+- **Results:** Resume role (Linear SVM): CV macro-F1 0.8965 +/- 0.0012; held-out macro-F1 0.8968 +/- 0.0106. Startup outcome (Logistic Regression): CV macro-F1 0.6317 +/- 0.0016; chronological held-out macro-F1 0.5744 +/- 0.0000. Follow-on funding (Logistic Regression): CV macro-F1 0.5746 +/- 0.0033; held-out macro-F1 0.5810 +/- 0.0126.
+- **Tests:** Classifier test suite: 17 passed. Final lint status is pending the final Ruff run.
+- **Artifacts:** `ml/classifiers/artifacts/{resume_role,startup_outcome,funding_followon}_results.json`. These are offline research results, not product predictions.
+- **Limitations:** Global Crunchbase and international resume data are not representative of Pakistan. Bhawal resume data is an external distribution check only; do not report classifier accuracy from it.

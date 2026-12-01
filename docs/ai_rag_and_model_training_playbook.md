@@ -389,7 +389,7 @@ This keeps the admin workload bounded and every decision explainable. For the re
 
 Three small classifiers are offline studies on public data. They exist to show that we can train and evaluate supervised models, and they never produce a user-facing probability of success, failure or funding (main.tex, Section 3.3.3). Do them last, because they do not feed any feature.
 
-Repository check: the supervisor approved these classifiers on 21 October as offline FYP-2 studies, and none has been trained. Treat this section as optional and lowest priority for the D3 window. See 20.2.
+Repository check (2026-12-01): all three classifiers have been trained and evaluated as offline FYP-2 studies. Their outputs are research results only and must never be displayed to product users as probabilities of startup success, failure or funding. See the result JSON files under `ml/classifiers/artifacts/` and the dated entries in `DECISIONS.md` and `build-log.md`.
 
 ### 8.1 Decisions
 
@@ -399,7 +399,7 @@ Repository check: the supervisor approved these classifiers on 21 October as off
 | Startup outcome | Startup Success/Fail (Crunchbase) | Closed or not closed | Macro F1 |
 | Follow-on funding | StartUp Investments (Crunchbase) | Raised a follow-on round or not | Macro F1 |
 
-Models: start with TF-IDF plus logistic regression for the text task and gradient boosting or logistic regression for the tabular ones. Try DistilBERT on the resume task only if time remains. A strong simple baseline is the point: if DistilBERT cannot beat TF-IDF, that is a valid finding.
+Models: resume role compares a most-frequent Dummy baseline, balanced logistic regression and balanced LinearSVC. The tabular tasks compare simple Dummy baselines with the selected logistic-regression models. Do not add DistilBERT to this study. Macro-F1 is the primary metric.
 
 ### 8.2 Method and leakage controls
 
@@ -407,9 +407,9 @@ These datasets break easily. Most of the work is cleaning, not modeling.
 
 - **Resume role:** remove duplicate texts before splitting, because 30.5% of the technical texts repeat. Split after deduplication, otherwise the same resume sits in train and test and the score is inflated.
 - **Startup outcome:** drop every field recorded after the outcome. Clean the impossible dates. Prefer a split by founding date if dates are usable, so we do not test on the past using the future.
-- **Follow-on funding:** the label is whether a later round exists, so any total-funding field that already includes later rounds leaks the answer. Keep only features known at or before the first round. About 24.7% of the funding total is missing, so decide on one missing-value rule and state it.
+- **Follow-on funding:** target is `round_A > 0`; retain companies with seed funding greater than zero and first funding in or before 2013; remove negative founding-to-first-funding intervals. Use only the seven engineered early-stage features (`seed_amount`, `market`, `first_category`, `country_code`, `state_code`, `founding_year`, `years_to_first_funding`). Retain otherwise eligible rows when `funding_total_usd` is missing and exclude that column from features. In the current CSV, 4,856 of 54,294 values are missing (8.94%); do not substitute the older approximate 24.7% figure.
 - **Baselines:** majority class and a one-feature rule, alongside the real models.
-- **Splits:** fixed random seed, stratified, saved to disk. For small classes use cross-validation and report the mean and spread.
+- **Splits:** use five fixed seeds, five-fold stratified cross-validation, and save split files. Report mean and standard deviation for CV and held-out macro-F1. The startup held-out split is chronological by founding year, not stratified; rows with missing founding years are assigned to training.
 
 ### 8.3 Evaluation
 
@@ -969,7 +969,7 @@ Read from github.com/whozahm3d/founders-carnet (latest commit: merge of pull req
 | LLM gateway (NFR-2, NFR-19) | Gemini client; five-slot semaphore; retry; fallback model; logging through the logger; prompt version strings; 11 tests | disk cache; persisted call log; queue position visible to callers; one prompt registry |
 | Matching (FR-7) | ecosystem profiles; five factor weights (0.25, 0.20, 0.25, 0.15, 0.15) blended 0.5 with semantic similarity; factors stored; accept by both sides; contact email only after mutual acceptance; no model call | I could not confirm that candidate search uses pgvector with hard filters. The matching code imports a Python cosine function. Check this against the report, which says pgvector with filters. No re-rank score column |
 | Readiness (FR-2), pitch (FR-3, FR-28) | endpoints, schemas, tables; four-area pitch rubric; history | calibration against human reviewers (FYP-2) |
-| Not started | verification scoring, admin review and appeals (only a stats endpoint exists), jobs and applications, resume optimizer, market research, consent management, usage guides, Redis and Celery (only an environment variable; compose has the database only), API container, supporting classifiers (ml/ holds preprocessing and dataset profiling only), re-ranker, multilingual benchmark |  |
+| Not started | re-ranker, multilingual benchmark |  |
 | Frontend | Next.js 16 and React 19, 24 routes for five roles, auth pages, founder screens built from the wireframes, responsive layout, route guards, a mock mode (on unless NEXT\_PUBLIC\_USE\_MOCK is false) | Tailwind and shadcn/ui (the report says both; the app uses CSS Modules); a typed API client; tests; httpOnly cookie instead of localStorage; placeholders for most talent, mentor, investor and admin pages |
 | Tests and CI | about 56 backend test functions in 12 files, 11 in rag/ | frontend tests; CI has never run on GitHub (your own pending-changes table says so) |
 
@@ -982,7 +982,7 @@ Read from github.com/whozahm3d/founders-carnet (latest commit: merge of pull req
 | 4.1, retrieval | dense, BM25, hybrid | Only dense exists | Build the other two in Prompt 2 and keep hybrid only if it wins |
 | 4.5, question set | 27 questions (20 committed plus 7 dev questions added) | The coding plan says 20 to 22 hand-verified questions. The report gives no number | State the real count and the 13 dev / 14 test split in the report |
 | 5, re-ranker data | synthetic pairs and LLM labels | DECISIONS 19 October: the re-ranker trains only on the team's own 150 to 300 labeled pairs | Write a new DECISIONS entry and a pending-changes row first (draft in 20.4) |
-| 8, classifiers | in the 2 to 4 week plan | Approved on 21 October as offline FYP-2 studies. Rules: deduplicate before splitting, 1990 to 2015 filter for Success/Fail, drop funding and post-outcome columns, macro-F1 against a simple baseline. None is trained | Mark as optional, lowest priority. Drop the DistilBERT idea, which is not in the repo plan |
+| 8, classifiers | in the 2 to 4 week plan | Three offline classifiers have five-seed results. Resume: six technical categories, deduplication and conflict removal before splitting. Startup: closed=0, acquired/IPO=1, operating excluded; apply 1990-2015 only if at least 10,000 labeled rows remain (current count 9,117, so skipped); chronological holdout. Funding: `round_A > 0`, seed > 0, first funding by 2013, negative date intervals removed; missing `funding_total_usd` rows retained and that column excluded from features. Macro-F1, per-class reports and confusion matrices are compared with Dummy baselines. | Keep these as offline FYP-2 studies only; no user-facing outcome/funding probabilities. Do not add DistilBERT. |
 | 10.3, gateway | build it first | It exists | Extend it (Prompt 1) |
 | 10.3, provider | OpenRouter free models as an option | Gemini 2.5 or below, model ids in configuration, fallback inside the gateway | Moving provider needs a DECISIONS entry and an update to main.tex |
 | 11.1, endpoints | planned paths such as /compliance/ask | Real paths are under /api/v1 (see 20.3) | Use the real ones |

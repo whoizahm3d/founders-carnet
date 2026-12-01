@@ -1,3 +1,4 @@
+
 import json
 import re
 import statistics
@@ -13,6 +14,7 @@ def write_results(
     baseline_scores: Sequence[float],
     model_scores: Sequence[float],
     *,
+    selected_model: str,
     comparison_scores: Mapping[str, Mapping[str, Sequence[float]]] | None = None,
     output_dir: Path = ARTIFACTS_DIR,
 ) -> Path:
@@ -32,10 +34,12 @@ def write_results(
     result: dict[str, object] = {
         "classifier": name,
         "metric": "macro_f1",
+        "selected_model": selected_model,
         "seeds": list(seeds),
         "baseline": summary(baseline_scores),
         "model": summary(model_scores),
     }
+
     if comparison_scores is not None:
         result["comparisons"] = {
             model_name: {
@@ -44,7 +48,11 @@ def write_results(
             }
             for model_name, metrics in comparison_scores.items()
         }
+
     output_dir.mkdir(parents=True, exist_ok=True)
     result_path = output_dir / f"{name}_results.json"
-    result_path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    result_path.write_text(
+        json.dumps(result, indent=2) + "\n",
+        encoding="utf-8",
+    )
     return result_path

@@ -1,3 +1,4 @@
+
 from typing import TypeVar
 
 from sklearn.model_selection import StratifiedKFold, train_test_split
@@ -13,6 +14,8 @@ def stratified_train_test_split(
     test_size: float = 0.2,
     seed: int = 42,
 ) -> tuple[Features, Features, Labels, Labels]:
+    """Create a reproducible stratified train/test split."""
+
     return train_test_split(
         features,
         labels,
@@ -23,6 +26,14 @@ def stratified_train_test_split(
 
 
 def make_stratified_kfold(
-    *, n_splits: int = 5, seed: int = 42
+    *,
+    n_splits: int = 5,
+    seed: int = 42,
 ) -> StratifiedKFold:
-    return StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+    """Create reproducible stratified cross-validation folds."""
+
+    return StratifiedKFold(
+        n_splits=n_splits,
+        shuffle=True,
+        random_state=seed,
+    )

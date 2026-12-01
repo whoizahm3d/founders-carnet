@@ -952,3 +952,12 @@ Dated entries, newest first. Each entry has the context, what was tried, what wa
 **Why:** Markdown keeps guide content versioned without another database table. A fixed 90-day retention period gives the public form an explicit deletion schedule; message delivery failure does not discard the saved submission.
 
 **Follow-ups:** Celery Beat runs the scheduled purge daily. No admin inbox or SMTP retry queue is included.
+
+## 2026-12-01: Supporting classifier study rules and evaluation
+
+- **Scope:** Three classifiers are offline FYP-2 studies using public datasets. Their outputs must not be presented in the product as probabilities of startup success, failure, or funding.
+- **Resume role:** Retain six technical categories. Remove cross-category conflicting texts and duplicate resume texts before creating splits. Evaluate with macro-F1.
+- **Startup outcome:** Label closed as 0 and acquired/IPO as 1; exclude operating and other statuses. Apply the 1990-2015 founding-date filter only if at least 10,000 labeled rows would remain. The current data leaves 9,117 in that interval, so the filter is skipped and all 13,334 labeled rows are retained. Invalid negative founding-to-first-funding intervals are treated as missing. Use a founding-date chronological holdout; rows with missing founding years go into training.
+- **Follow-on funding:** Define the target as `round_A > 0`, restricted to companies with seed funding greater than zero and first funding in or before 2013. Remove negative founding-to-first-funding intervals. Retain otherwise eligible rows with missing `funding_total_usd`, and exclude that column from model features because it can include later-round information. The current CSV has 4,856 missing values out of 54,294 (8.94%).
+- **Evaluation:** Use five fixed seeds, five-fold stratified cross-validation, macro-F1 as the primary metric, and report mean and standard deviation. Save splits, per-class metrics, and confusion matrices for comparison with a Dummy baseline. Startup chronological holdout is temporal, not stratified.
+- **Limitations:** Crunchbase data is global and the resume data is international; neither dataset represents Pakistan's startup or resume population.

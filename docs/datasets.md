@@ -32,18 +32,30 @@ Rules that apply to all of them (see the data rules in `CLAUDE.md`):
 
 ## Supporting classifiers (adopted 2026-10-19; approved by the supervisor, Ms. Khaleel)
 
-Three FINAL datasets also train small supervised classifiers that support the platform. Each is a trained model; nothing else in the product is. Ms. Khaleel approved the plan; the approval is logged in `docs/DECISIONS.md` (2026-10-21), and the choice itself on 2026-10-19.
+Three FINAL datasets are used for offline supporting-classifier studies. These studies are separate from deployed product predictions. Startup outcome and follow-on funding results must never be displayed to users as probabilities of startup success, failure, or receiving funding.
 
-| Dataset | Classifier | Label | Main rules |
+All three classifiers use raw CSV files from `CARNET_DATA_DIR`. They do not depend on the older preprocessed files in `classifier_data/`. Training uses fixed random seeds, saved split files, five-fold cross-validation, and held-out evaluation across 3–5 seeds (default: 5). Macro-F1 is the main metric. Report the mean and spread across seeds, per-class precision/recall/F1, and confusion matrices.
+
+| Dataset | Classifier | Label and eligible rows | Main rules and features |
 | --- | --- | --- | --- |
-| Resume Dataset (haider) | Resume role classifier (R1) | The 6 tech categories (Java Developers, Web Developer, SQL Developers, Network and Systems Administrators, Datawarehousing/ETL, Business Intelligence) | Deduplicate texts before splitting; macro-F1. Bhawal IT (120) and Engineering (118) resumes are an external check: report how they spread across the six predicted categories, with no per-class accuracy claim because Bhawal uses different labels. |
-| Startup Success/Fail (Crunchbase) | Startup outcome classifier (R4) | Closed against survived or exited (operating, acquired, ipo) | Filter founded_at to 1990-2015; drop funding columns and any field recorded after the outcome (for example a closing date); macro-F1 because ipo is small (429 tech rows). |
-| StartUp Investments (Crunchbase) | Follow-on funding classifier (R4) | Raised a follow-on round | Drop round-count and total-funding columns from the features; check how many rows keep the label (funding_total_usd is missing for about 24.7% of rows). |
+| Resume Dataset (haider) | Resume role classifier (R1) | Six technical categories: Java Developers, Web Developer, SQL Developers, Network and Systems Administrators, Datawarehousing/ETL, and Business Intelligence. Current loader output: 4,135 rows. | Remove cross-category conflicting texts and exact duplicate texts before splitting. Compare a most-frequent dummy baseline, balanced Logistic Regression, and balanced LinearSVC. Use TF-IDF features. |
+| Startup Success/Fail (Crunchbase) | Startup outcome classifier (R4) | Closed = 0; acquired or IPO = 1. Operating companies are excluded. Current labeled data: 13,334 rows. | Apply the 1990–2015 founding-year filter only if at least 10,000 labeled rows remain. The current labeled data has 9,117 rows in that range, so the filter is not applied. Features are limited to first category, country, region, founding year, and elapsed years to first funding. Clean impossible negative date intervals and use a founding-date split. |
+| StartUp Investments (Crunchbase) | Follow-on funding classifier (R4) | `round_A > 0` is positive; otherwise negative. Current eligible data: 10,173 rows, including 1,385 positive and 8,788 negative labels. | Keep rows with seed funding greater than zero and first funding in 2013 or earlier. Remove negative founding-to-first-funding intervals. Features are limited to seed amount, market, first category, country, state, founding year, and elapsed years to first funding. Exclude later-round and total-funding fields. |
+
+### Classifier evaluation and limitations
+
+- Macro-F1 is the primary metric for all three classifiers. Report each model beside its simple baseline, including mean and spread across seeds, a per-class precision/recall/F1 table, and a confusion matrix.
+- The resume classifier compares a most-frequent dummy, balanced Logistic Regression, and balanced LinearSVC. The startup outcome and follow-on funding classifiers also include a simple dummy baseline. No DistilBERT model is part of this work.
+- The Bhawal resume dataset is an external check only: use its 120 Information-Technology and 118 Engineering resumes to report the distribution of predictions across the six Haider categories. Do not claim per-class accuracy because the Bhawal labels do not match the six classifier labels.
+- The funding loader retains eligible rows even when `funding_total_usd` is missing. This column is excluded from model features. In the current raw CSV, it is missing in 4,856 of 54,294 rows (8.94%). This is the missing-value rule used for the classifier.
+- The startup 1990–2015 filter is conditional. It is not applied to the current labeled classifier data because only 9,117 of the 13,334 labeled rows fall in that range, fewer than the required 10,000.
+- Crunchbase startup and investment datasets are global, not Pakistan-specific. The Haider and Bhawal resume datasets are international datasets, not representative samples of Pakistani startups or Pakistani job seekers. Results must not be generalized to Pakistan.
+- These are offline research studies. Startup outcome and follow-on funding results must never be shown in the product as probabilities of success, failure, or future funding.
+- Do not make performance or accuracy claims until the final training runs have completed and the corresponding JSON results exist under `ml/classifiers/artifacts/`. The result files are `resume_role_results.json`, `startup_outcome_results.json`, and `funding_followon_results.json`.
 
 Not trained on external data: the compliance assistant (RAG over 11 official documents with citations and refusal handling), resume rewriting, pitch feedback and readiness explanations (prompted LLM calls), and the matching re-ranker (own labeled pairs, FYP-2; cosine-similarity baseline in FYP-1). Optional FYP-2 only: fine-tune a Roman Urdu embedding on Roman-Urdu-Parl if the R5 benchmark shows a gap.
 
-Exact column names, split ratios and the Investments label rule are fixed when the training scripts are written, and logged in `docs/DECISIONS.md`. Ranking metrics for the FYP-2 re-ranker are NDCG@K, Precision@K and Recall@K.
-
+Ranking metrics for the FYP-2 re-ranker are NDCG@K, Precision@K and Recall@K.
 ## Preprocessing results (runs of 2026-10-19 and 2026-10-21, `preprocessing_summary.csv`)
 
 All seven FINAL datasets passed. The cleaned copies are kept outside git.
@@ -53,10 +65,10 @@ All seven FINAL datasets passed. The cleaned copies are kept outside git.
 | Roman-Urdu-Parl split | 6,407,268 | 6,374,808 | 6,374,808 | Kept whole. 32,460 validation and test pairs removed from the train file, which leaves 6,333,348 train rows; validation and test (41,460) unchanged |
 | Pakistan Startup Census | 553 | 433 | 51 | 120 blank rows removed; 11.78% tech |
 | Pakistan's Job Market | 6,680 | 5,368 | 1,469 | 19.64% duplicates removed; 27.4% tech on the cleaned file |
-| Startup Success/Fail (Crunchbase) | 66,368 | 49,766 | not recounted | founded_at filter to 1990-2015 applied. 15,221 rows have no usable founding date. 8.0% of the kept startups are closed |
-| StartUp Investments (Crunchbase) | 54,294 | 49,438 | 20,542 | 4,856 blank rows removed |
+| Startup Success/Fail (Crunchbase) | 66,368 | 49,766 | not recounted | Historical preprocessing snapshot (not current classifier input): the 1990-2015 founded_at filter was applied, leaving 49,766 rows. The current classifier instead uses 13,334 labeled rows and skips this filter. |
+| StartUp Investments (Crunchbase) | 54,294 | 49,438 | 20,542 | Historical preprocessing snapshot: 4,856 blank rows removed, leaving 49,438 usable rows. The current follow-on funding loader applies additional eligibility and date rules, leaving 10,173 rows. |
 | Resume Dataset (snehaanbhawal) | 2,484 | 2,484 | 238 | IT 120 + Engineering 118 |
-| Resume Dataset (haider) | 9,000 | 9,000 | 4,170 | Exact-text deduplication applied to the 6,000 tech resumes: 4,170 remain. Java Developers is the smallest category at 447 |
+| Resume Dataset (haider) | 9,000 | 9,000 | 4,170 | Historical preprocessing snapshot: 4,170 resumes remained after exact-text deduplication. The current loader removes cross-category conflicts and duplicate texts, leaving 4,135 resumes; Java Developers has 435. |
 
 Notes on this run:
 
@@ -64,6 +76,30 @@ Notes on this run:
 - In the Parl train file, 37.1% of the pairs are exact repeats. In a validation sample, 76.8% of the Urdu column is in Arabic script.
 - The Success/Fail tech-row count was not recomputed after the date filter, so the earlier 28,695 figure applies to the unfiltered file only.
 - Some counts from the Gemini run are not used because they did not agree with its own CSV (the under-3-word count, the strict phone-pattern counts and the "strict subsets" claim).
+
+
+### Bhawal External Resume Check
+
+An external prediction-distribution check was performed using the Snehaan Bhawal Resume Dataset (`Resume.csv`). The check used 120 resumes from `INFORMATION-TECHNOLOGY` and 118 resumes from `ENGINEERING` (238 resumes total).
+
+The selected six-class Linear SVM was fitted using only the 3,308 Haider training rows from the saved seed-42 split. The Bhawal resumes were not used for training, model selection, or tuning.
+
+**Prediction distribution:**
+
+| Predicted role | IT (120) | Engineering (118) |
+|---|---:|---:|
+| Java Developers | 4 (3.33%) | 0 (0.00%) |
+| Web Developer | 0 (0.00%) | 0 (0.00%) |
+| SQL Developers | 28 (23.33%) | 29 (24.58%) |
+| Network and Systems Administrators | 37 (30.83%) | 34 (28.81%) |
+| Datawarehousing/ETL | 48 (40.00%) | 55 (46.61%) |
+| Business Intelligence | 3 (2.50%) | 0 (0.00%) |
+
+**Limitation:** This is a prediction-distribution check, not an accuracy evaluation. The Bhawal source categories do not directly correspond to the six Haider classifier labels. Therefore, no accuracy or per-class accuracy is reported. The predictions show that the model most frequently assigned these external resumes to Datawarehousing/ETL, Network and Systems Administrators, and SQL Developers.
+
+The generated detailed results and row-level predictions are stored locally under `ml/classifiers/artifacts/resume_role/`.
+
+
 
 ## Datasets in use
 
@@ -118,7 +154,7 @@ Notes on this run:
 
 - **Status:** FINAL
 - **Reason:** Closest public shape of startup operating outcomes, survival statuses, and sector classifications.
-- **Counts:** 66,368 rows, 14 columns. After the founded_at filter to 1990-2015, 49,766 rows remain; 15,221 rows have no usable founding date; 8.0% of the kept startups are closed.
+- **Counts:** 66,368 rows, 14 columns. Historical preprocessing snapshot (not current classifier input): the 1990-2015 filter left 49,766 rows. The current classifier uses 13,334 labeled rows (Closed, Acquired, and IPO) and skips the filter because only 9,117 labeled rows fall within that range.
 - **Licence as stated:** Not stated (Kaggle)
 - **Requirement served:** R4 readiness proxies; trains the startup outcome classifier (closed against survived or exited)
 - **Tech filter:** Category-list tech filter yields 28,695 tech rows (45.4% of rows with a category); status inside tech: operating 23,211, acquired 2,834, closed 2,221, ipo 429.
@@ -133,11 +169,11 @@ Notes on this run:
 
 - **Status:** FINAL
 - **Reason:** Adds granular round-level funding columns, investment amounts, and investor stage categories.
-- **Counts:** 54,294 raw rows, 39 columns; 4,856 blank rows, 49,438 usable rows, 0 duplicates on usable rows (earlier 4,855 duplicates were blank rows).
+- **Counts:** 54,294 raw rows and 39 columns. Historical preprocessing retained 49,438 usable rows after removing 4,856 blank rows. The current classifier loader applies additional eligibility and date rules and retains 10,173 rows.
 - **Licence as stated:** Not stated (Kaggle)
 - **Requirement served:** R4 readiness proxies; trains the follow-on funding classifier
 - **Tech filter:** Category-list tech filter yields 20,542 tech rows (45.2% of rows with a category).
-- **Limitations:** 4,856 blank rows; impossible date outliers (as early as year 0001); funding_total_usd missing for ~24.7% of rows; global coverage.
+- **Limitations:** 4,856 blank rows; impossible date outliers (as early as year 0001); funding_total_usd missing for 4,856 of 54,294 raw rows (8.94%); global coverage.
 - **Description:**
   (1) Crunchbase funding rounds dataset uploaded to Kaggle by Arindam Banerji.
   (2) Used for requirement R4 readiness proxies and schema proxy for startup funding rounds and investment stages.
@@ -163,7 +199,7 @@ Notes on this run:
 
 - **Status:** FINAL
 - **Reason:** High volume of technical developer and system administrator resume texts for skills extraction.
-- **Counts:** 9,000 rows (9 categories x 1,000), columns category, job_title, Text; tech categories have 6,000 rows, 4,170 unique texts, 30.5% duplicates; median text 11,168 characters. After exact-text deduplication (applied 2026-10-21) 4,170 resumes remain; Java Developers is the smallest category at 447.
+- **Counts:** 9,000 rows (9 categories x 1,000), columns category, job_title, Text. The six technical categories contain 6,000 original rows. Historical preprocessing retained 4,170 unique texts. The current classifier loader removes cross-category conflicts and duplicate texts, leaving 4,135 resumes; Java Developers is the smallest current category at 435.
 - **Licence as stated:** CC BY-NC-SA 4.0 (Kaggle)
 - **Requirement served:** R1 resume optimizer inputs; trains the resume role classifier
 - **Tech filter:** 6 tech categories (Java Developers, Web Developer, SQL Developers, Network and Systems Administrators, Datawarehousing/ETL, Business Intelligence); 3 excluded (Business Analyst, Project Manager, Recruiter); unique texts only.

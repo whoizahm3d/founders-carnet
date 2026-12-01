@@ -1,3 +1,4 @@
+
 from pathlib import Path
 
 import numpy as np
@@ -113,6 +114,11 @@ def test_seeded_resume_training_passes_one_dimensional_train_text(
         "write_results",
         lambda *args, **kwargs: tmp_path / "resume_role_results.json",
     )
+    monkeypatch.setattr(
+        training,
+        "ARTIFACTS_DIR",
+        tmp_path / "artifacts",
+    )
 
     training.run_seeded_training(
         "resume_role",
@@ -144,6 +150,11 @@ def test_seeded_training_preserves_tabular_train_features(
         training,
         "write_results",
         lambda *args, **kwargs: tmp_path / "tabular_results.json",
+    )
+    monkeypatch.setattr(
+        training,
+        "ARTIFACTS_DIR",
+        tmp_path / "artifacts",
     )
 
     training.run_seeded_training(
