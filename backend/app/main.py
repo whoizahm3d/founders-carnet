@@ -11,6 +11,7 @@ from slowapi.errors import RateLimitExceeded
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from app.account_schemas import PasswordChangeWrite
 from app.config import get_settings
 from app.database import get_db
 from app.dependencies import get_current_user, require_roles
@@ -210,6 +211,36 @@ def login_user(payload: UserLoginRequest, request: Request, db: Session = Depend
         subject=str(user.id),
         role=user.role,
         token_version=user.token_version,
+    )
+    return TokenResponse(access_token=token)
+
+
+@app.post("/api/v1/auth/change-password", response_model=TokenResponse)
+@limiter.limit(AUTH_LIMIT, error_message="Rate limit exceeded")
+def change_auth_password(
+    payload: PasswordChangeWrite,
+    request: Request,
+    response: Response,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> TokenResponse:
+    """Verify current password, update hash, invalidate prior tokens, and return a fresh token."""
+    del request, response
+    if not verify_password(payload.current_password, current_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+        )
+
+    current_user.hashed_password = hash_password(payload.new_password)
+    current_user.token_version += 1
+    db.commit()
+    db.refresh(current_user)
+
+    token = create_access_token(
+        subject=str(current_user.id),
+        role=current_user.role,
+        token_version=current_user.token_version,
     )
     return TokenResponse(access_token=token)
 
