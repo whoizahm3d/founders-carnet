@@ -230,3 +230,63 @@ export async function resendVerificationApi(): Promise<string> {
   }
   return res.message || 'Verification email sent.';
 }
+
+export async function updateProfileNameApi(fullName: string): Promise<User> {
+  const token = authStorage.getToken();
+  const updated = await api.patch<BackendUserRead>(
+    '/users/me',
+    { full_name: fullName.trim() },
+    { token, skipAuthRedirect: true }
+  );
+  const mapped = mapBackendUser(updated);
+  if (token) {
+    authStorage.setSession(token, mapped, authStorage.isRemembered());
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('carnet:auth-updated'));
+    }
+  }
+  return mapped;
+}
+
+export async function changePasswordApi(
+  currentPassword: string,
+  newPassword: string
+): Promise<string> {
+  const token = authStorage.getToken();
+  const res = await api.post<BackendTokenResponse>(
+    '/auth/change-password',
+    {
+      current_password: currentPassword,
+      new_password: newPassword,
+    },
+    { token, skipAuthRedirect: true }
+  );
+  const currentUser = authStorage.getUser();
+  if (currentUser && res.access_token) {
+    authStorage.setSession(res.access_token, currentUser, authStorage.isRemembered());
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('carnet:auth-updated'));
+    }
+  }
+  return res.access_token;
+}
+
+export interface DeletionRequestResponse {
+  requested_at: string;
+  deletion_scheduled_for: string;
+  account_disabled: boolean;
+}
+
+export async function requestAccountDeletionApi(): Promise<DeletionRequestResponse> {
+  const token = authStorage.getToken();
+  const res = await api.post<DeletionRequestResponse>(
+    '/users/me/deletion-request',
+    undefined,
+    { token, skipAuthRedirect: true }
+  );
+  authStorage.clear();
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('carnet:auth-updated'));
+  }
+  return res;
+}
