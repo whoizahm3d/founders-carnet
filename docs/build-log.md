@@ -2,6 +2,14 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-01: OAuth Remember me support
+
+- **Feature and IDs:** Respect Remember me during OAuth sign-in; FR-1, FR-17, NFR-4.
+- **Built:** Added `remember` to `PendingOAuthSession` and `startOAuthSignIn` options in `frontend/src/lib/oauth.ts`, defaulting to `false` in `completeOAuthSignIn` instead of hardcoded `true`. Passed `rememberMe` from `login/page.tsx` and `remember: false` from `register/page.tsx`. Added a `remember: false` sessionStorage-only test to `frontend/tests/ft-oauth-callback.spec.ts`.
+- **Tested:** Written, not run (code-only task; no lint, tsc, build, or Playwright commands executed).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
 ## 2026-12-01: Non-blocking email verification (backend and frontend)
 
 - **Feature and IDs:** Link-based non-blocking email verification; FR-22, NFR-4, NFR-5, NFR-6.

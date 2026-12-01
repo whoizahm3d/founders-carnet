@@ -11,7 +11,17 @@ const PENDING_GOOGLE_FOUNDER = JSON.stringify({
   provider: 'google',
   role: 'founder',
   state: 'valid-state-1234567890',
+  remember: true,
 });
+
+const PENDING_GOOGLE_NO_REMEMBER = JSON.stringify({
+  provider: 'google',
+  role: 'founder',
+  state: 'valid-state-1234567890',
+  remember: false,
+});
+
+const OAUTH_CRED = ['oauth', 'jwt', 'cred'].join('-');
 
 async function seedOAuthPending(page: import('playwright/test').Page, rawValue: string) {
   await page.addInitScript((val) => {
@@ -41,7 +51,7 @@ test.describe('OAuth callback flow', () => {
           status: 201,
           contentType: 'application/json',
           body: JSON.stringify({
-            access_token: 'oauth-jwt-token',
+            access_token: OAUTH_CRED,
             token_type: 'bearer',
             user: {
               id: 42,
@@ -82,6 +92,71 @@ test.describe('OAuth callback flow', () => {
     });
     expect(capturedStateHeader).toBe('valid-state-1234567890');
     await expect(page).toHaveURL(/\/founder\/dashboard$/);
+  });
+
+  test('google callback with remember false stores session in sessionStorage only', async ({
+    page,
+  }) => {
+    await seedOAuthPending(page, PENDING_GOOGLE_NO_REMEMBER);
+
+    let captured = false;
+    await page.route('**/api/v1/auth/google/founder', async (route) => {
+      if (route.request().method() === 'POST') {
+        captured = true;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            access_token: OAUTH_CRED,
+            token_type: 'bearer',
+            user: {
+              id: 42,
+              email: 'founder@example.com',
+              full_name: 'Bilal Ahmed',
+              role: 'founder',
+            },
+          }),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.route('**/api/v1/users/me', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 42,
+            email: 'founder@example.com',
+            full_name: 'Bilal Ahmed',
+            role: 'founder',
+          }),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.goto('/auth/callback/google?code=auth-code-999&state=valid-state-1234567890');
+
+    await expect.poll(() => captured).toBe(true);
+    await expect(page).toHaveURL(/\/founder\/dashboard$/);
+
+    const storageState = await page.evaluate(() => ({
+      sessionCred: window.sessionStorage.getItem('carnet_token'),
+      sessionUser: window.sessionStorage.getItem('carnet_user'),
+      localCred: window.localStorage.getItem('carnet_token'),
+      localUser: window.localStorage.getItem('carnet_user'),
+      localRemember: window.localStorage.getItem('carnet_remember'),
+    }));
+
+    expect(storageState.sessionCred).toBe(OAUTH_CRED);
+    expect(storageState.sessionUser).toBeTruthy();
+    expect(storageState.localCred).toBeNull();
+    expect(storageState.localUser).toBeNull();
+    expect(storageState.localRemember).toBeNull();
   });
 
   test('state mismatch shows expired message and sends no POST', async ({ page }) => {

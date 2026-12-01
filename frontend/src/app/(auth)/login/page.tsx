@@ -77,7 +77,7 @@ export default function LoginPage() {
     setError('');
     try {
       setOauthLoading(true);
-      await startOAuthSignIn(oauthPanelProvider, oauthRole);
+      await startOAuthSignIn(oauthPanelProvider, oauthRole, { remember: rememberMe });
     } catch (err: unknown) {
       setError(oauthErrorMessage(err, oauthPanelProvider));
       setOauthLoading(false);

@@ -77,7 +77,7 @@ export default function RegisterPage() {
     setError('');
     try {
       setOauthLoading(provider);
-      await startOAuthSignIn(provider, role as OAuthRole);
+      await startOAuthSignIn(provider, role as OAuthRole, { remember: false });
     } catch (err: unknown) {
       setError(oauthErrorMessage(err, provider));
       setOauthLoading(null);

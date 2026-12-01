@@ -12,6 +12,11 @@ interface PendingOAuthSession {
   provider: OAuthProvider;
   role: OAuthRole;
   state: string;
+  remember: boolean;
+}
+
+export interface StartOAuthOptions {
+  remember?: boolean;
 }
 
 interface OAuthStateResponse {
@@ -66,7 +71,11 @@ function getProviderConfig(provider: OAuthProvider): {
   }
 }
 
-export async function startOAuthSignIn(provider: OAuthProvider, role: OAuthRole): Promise<void> {
+export async function startOAuthSignIn(
+  provider: OAuthProvider,
+  role: OAuthRole,
+  options?: StartOAuthOptions
+): Promise<void> {
   const config = getProviderConfig(provider);
   if (!config.clientId || !config.redirectUri) {
     throw new Error(`${config.label} sign-in is not set up yet.`);
@@ -80,6 +89,7 @@ export async function startOAuthSignIn(provider: OAuthProvider, role: OAuthRole)
     provider,
     role,
     state: stateRes.state,
+    remember: Boolean(options?.remember),
   };
 
   if (typeof window !== 'undefined') {
@@ -150,8 +160,10 @@ export async function completeOAuthSignIn(
         skipAuthRedirect: true,
       });
 
+  const remember = typeof pending.remember === 'boolean' ? pending.remember : false;
+
   const user = mapBackendUser(backendUser);
-  authStorage.setSession(sessionRes.access_token, user, true);
+  authStorage.setSession(sessionRes.access_token, user, remember);
 
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(AUTH_UPDATED_EVENT));
