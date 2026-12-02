@@ -34,7 +34,7 @@ typography:
   font: Hanken Grotesk
   accent: Instrument Serif italic (last one or two words of headings)
   mono: JetBrains Mono (labels, nav, dates, status)
-  scale: [12, 14, 16, 18, 20, 24, 30, 36, 48, 60]
+  scale: [14, 16, 18, 20, 24, 30, 36, 48, 60]
 theme:
   primary: "#B15F2C"
   secondary: "#52525B"
@@ -69,7 +69,7 @@ Use no color outside this list anywhere, including buttons, chips, icons, outlin
 Keep the typography exactly as it appears on the current Founder, Investor, Mentor, Talent and Admin screens. Use these fonts and nothing else (no Inter, no Plus Jakarta Sans, no other serif or mono):
 - Hanken Grotesk, weights 400 to 700, for headlines, body text, buttons and card titles.
 - Instrument Serif italic for the last words of a heading, as on the current screens: the name in "Welcome back, Bilal", and the last one or two words of page and card titles ("Verification & Moderation Console", "Recommended founders", "Pending advisory requests", "Profile completeness", "Resume insights", "Recent pitch feedback"). The italic words are the same size as the heading, in #F5C842 on the gradient and #B15F2C on white cards. Every page title and card title has its last one or two words in italic. Never in body text, buttons, chips, tables or nav.
-- JetBrains Mono, weight 500 or 600, for small labels, navigation items, dates and times, status chips and counters. It is uppercase with 0.05em letter spacing at 12 to 13 px. Minimum size 12 px.
+- JetBrains Mono, weight 500 or 600, for small labels, navigation items, dates and times, status chips and counters. It is uppercase with 0.05em letter spacing at 14 px. Minimum size 14 px.
 
 Every role uses the same navigation style (JetBrains Mono, uppercase, 13 px, active item in an ink pill). The labels themselves must still be real content: no invented IDs, cohort names or codes.
 
@@ -94,7 +94,7 @@ Where it applies:
 
 Do not substitute white, off white, peach, brown, tinted or lighter versions. Do not use photos or illustrations as the background. On mobile use the same gradient stops. Do not use a different size, position or color stops on any screen.
 
-Content never sits directly on the gradient except the greeting, a short subline, the nav pill, and the footer line, which are white text over the darker area. Everything else sits on white cards (#FFFFFF, radius 24, 1px #E6E5E2) or ink cards (#0A0A0A). Modals and drawers open over the blurred page. The nav pill and Karachi time chip are glass (white at 70 percent, blur 12). Accent #B15F2C is used on white and ink surfaces only, never on the gradient.
+Content never sits directly on the gradient except the greeting, a short subline, the nav pill, and the footer line, which are white text over the darker area. Everything else sits on white cards (#FFFFFF, radius 24, 1px #E6E5E2) or ink cards (#0A0A0A). Modals and drawers open over the blurred page. The floating nav pill, footer pill, and Karachi time chip use opaque warm paper (`#FAF9F7` via `--surface-pill`) with `--surface-pill-border` and `--shadow-pill` so text stays readable over both dark and orange backgrounds. Accent #B15F2C is used on white and ink surfaces only, never on the gradient.
 
 This replaces the earlier "flat canvas" page background. #FAF9F7 is now used only for sections of the landing page between the hero and the closing section.
 
@@ -111,7 +111,7 @@ Style reference: a calm studio landing page with a near white page, deep ink are
 - Asymmetric layouts: one wide block beside one narrow, mixed card sizes, deliberate empty space. No centered single card on a plain background. No equal three column grids. No icon in a circle repeated in rows.
 - Layered depth: a glass card overlapping a glow, an ink panel beside white cards, glass cards at different sizes and offsets that slightly overlap. Keep overlap away from text.
 - Soft orange glow blobs sit behind the hero zone only, one or two per screen, using the glow tokens. They are blurred shapes (blur 80 to 120), never a hard gradient bar, and only the glow colors.
-- Glass card: fill rgba(255,255,255,0.70), backdrop blur 12, 1px ring rgba(230,229,226,0.70), shadow 0 8px 24px rgba(10,10,10,0.06), radius 24. Use for the top nav, floating info cards and the login form card. Text on glass stays #0A0A0A (4.5:1 minimum).
+- Glass card: fill rgba(255,255,255,0.70), backdrop blur 12, 1px ring rgba(230,229,226,0.70), shadow 0 8px 24px rgba(10,10,10,0.06), radius 24. Use for floating info cards and the login form card. Floating nav, footer, and time chip pills are opaque paper (`--surface-pill` `#FAF9F7`, `--surface-pill-border`, `--shadow-pill`, no blur). Text on glass and paper pills stays #0A0A0A (or #52525B muted, 4.5:1 minimum).
 - Rows fill #F1F0EE on hover and show a 36 px ink circular arrow badge at the right (hover only). The one main action per screen shows its badge on hover and keyboard focus, and always on touch devices.
 - Small meta line (12 px, muted) is allowed at the top of ink cards and glass cards. It follows the Typography lock.
 - Believable Pakistani data: Karachi, Lahore, Islamabad, Faisalabad, PKR amounts, real sector names. No lorem ipsum, no emoji, no stock illustrations. Do not mention SECP, PSEB or FBR as endorsement or compliance.
@@ -186,7 +186,7 @@ Sign-in and page artwork palette (artwork only, never UI color): highlight #FFF6
 
 See the Typography lock above: Hanken Grotesk for text, Instrument Serif italic for the last words of headings, JetBrains Mono for small labels and navigation. Numbers use tabular figures.
 
-Sizes follow the Tailwind scale only (12, 14, 16, 18, 20, 24, 30, 36, 48, 60).
+Sizes follow the Tailwind scale only (14, 16, 18, 20, 24, 30, 36, 48, 60).
 
 | Style | Size / line | Weight | Tracking | Use |
 |---|---|---|---|---|
@@ -195,12 +195,12 @@ Sizes follow the Tailwind scale only (12, 14, 16, 18, 20, 24, 30, 36, 48, 60).
 | Heading 1 | 30 / 36 (mobile 24 / 32) | 700 | -2% | Page and section titles |
 | Heading 2 | 24 / 32 | 600 | -1.5% | Card titles, form titles |
 | Title | 18 / 28 | 600 | -1% | List titles, match names |
-| Body | 16 / 24 | 400 and 500 | 0 | Running text |
-| Body small | 14 / 20 | 400 | 0 | Secondary text, table cells |
-| Label | 14 / 20 | 600 | +1% | Buttons, nav, field labels |
-| Caption | 12 / 16 | 500 | +2% | Honesty captions, metadata, chips |
+| Body | 16 / 24 | 400 and 500 | 0 | Running text, helpers, hints, errors, primary buttons |
+| Body small | 14 / 22 | 400 | 0 | Secondary text, table meta |
+| Label | 14 / 20 | 600 | +1% | Secondary buttons, nav, field labels |
+| Caption | 14 / 20 | 500 | +2% | Honesty captions, metadata, badges, chips, footers |
 
-Headings and body text are sentence case. Mono labels are uppercase. Headings have no trailing period except the sign-in headline. Page subtitle capped at 680 px. Honesty captions never drop below 12 px or 4.5:1 contrast. Chips use 12 px, not 11.
+Headings and body text are sentence case. Mono labels are uppercase. Headings have no trailing period except the sign-in headline. Page subtitle capped at 680 px. Honesty captions never drop below 14 px or 4.5:1 contrast. Chips and mono labels use 14 px, not 11 or 12.
 
 # Spacing, radius and layout
 
@@ -217,8 +217,8 @@ Layout:
 
 # Navigation (no sidebar)
 
-A floating pill top nav replaces the sidebar on every app screen.
-- Desktop: white at 90 percent with a 1px hairline and slight blur, full radius, 24 px from the top. Left: logo tile and "The Founder's Carnet". Center: nav items for the role, active item is an ink pill with white text. Right: a glass "Local time" chip with Karachi time and date (for example "3:55pm, 9 November 2026") and avatar with initials. The nav itself is a glass pill.
+A floating opaque paper pill top nav replaces the sidebar on every app screen.
+- Desktop: opaque warm paper (`--surface-pill` `#FAF9F7`) with a 1px `--surface-pill-border` and `--shadow-pill`, full radius, 24 px from the top. Left: logo tile and "The Founder's Carnet". Center: nav items for the role, active item is an ink pill with warm paper text. Right: an opaque paper "Local time" chip with Karachi time and date (for example "3:55pm, 9 November 2026") and avatar with initials.
 - The nav sits in normal flow with 24 px of space below it so it never covers the headline.
 - Tablet: nav items collapse to icons or fewer labels. Mobile: logo and a Menu button that opens a full screen ink overlay with large numbered links (01, 02 ...), staggered in, close button top right, Escape closes.
 

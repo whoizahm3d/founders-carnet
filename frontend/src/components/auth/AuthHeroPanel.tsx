@@ -85,7 +85,7 @@ export function AuthHeroPanel() {
             Pakistan&apos;s startup ecosystem.
           </span>
         </h1>
-        <p className="mt-3 text-sm text-white/90 font-normal leading-relaxed">
+        <p className="mt-3 text-base text-white/90 font-normal leading-normal">
           A network that introduces founders, talent, mentors and investors across Karachi, Lahore and Islamabad. Contact details stay private until both sides accept.
         </p>
       </div>
@@ -116,7 +116,7 @@ export function AuthHeroPanel() {
         aria-label="Platform note"
       >
         <div className="flex items-center justify-between mb-4">
-          <span className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-white/90">
+          <span className="inline-flex items-center gap-2 font-mono text-sm font-semibold uppercase tracking-wider text-white/90">
             <svg
               className="w-4 h-4 text-carnet-yellow"
               fill="currentColor"
@@ -129,7 +129,7 @@ export function AuthHeroPanel() {
           </span>
 
           <div className="flex items-center gap-3">
-            <span className="font-mono text-xs font-medium text-white/80">
+            <span className="font-mono text-sm font-medium text-white/80">
               {noteIndex + 1} of {PLATFORM_NOTES.length}
             </span>
             <div className="flex items-center gap-1.5">
@@ -137,7 +137,7 @@ export function AuthHeroPanel() {
                 type="button"
                 onClick={prev}
                 aria-label="Previous note"
-                className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-[#B15F2C]"
+                className="min-w-[44px] min-h-[44px] rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-accent"
               >
                 <svg
                   className="w-4 h-4 text-white"
@@ -154,7 +154,7 @@ export function AuthHeroPanel() {
                 type="button"
                 onClick={next}
                 aria-label="Next note"
-                className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-[#B15F2C]"
+                className="min-w-[44px] min-h-[44px] rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-accent"
               >
                 <svg
                   className="w-4 h-4 text-white"
@@ -189,10 +189,10 @@ export function AuthHeroPanel() {
               key={row.index}
               className="py-3 border-b border-white/15 flex items-start gap-4 text-white"
             >
-              <span className="font-mono text-xs text-white/70 tracking-widest pt-0.5 select-none">
+              <span className="font-mono text-sm text-white/80 tracking-widest pt-0.5 select-none">
                 {row.index}
               </span>
-              <p className="text-xs text-white/90 font-normal leading-relaxed">
+              <p className="text-base text-white/95 font-normal leading-normal">
                 {row.text}
               </p>
             </div>

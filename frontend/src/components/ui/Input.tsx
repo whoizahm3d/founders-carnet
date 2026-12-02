@@ -38,7 +38,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             id={inputId}
             disabled={disabled}
             className={cn(
-              'w-full h-11 md:h-11 px-3.5 rounded-control bg-card text-ink font-sans text-sm border border-input-border transition-colors duration-150',
+              'w-full h-11 md:h-11 px-3.5 rounded-control bg-card text-ink font-sans text-base border border-input-border transition-colors duration-150',
               'placeholder:text-text-muted focus:outline-none focus:border-accent focus:ring-4 focus:ring-accent-wash',
               'disabled:bg-disabled disabled:text-text-muted disabled:border-hairline disabled:cursor-not-allowed',
               error && 'border-status-error focus:border-status-error focus:ring-status-error-wash pr-10',
@@ -65,7 +65,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         </div>
 
         {hint && !error && (
-          <p id={`${inputId}-hint`} className="font-sans text-xs text-text-muted leading-tight">
+          <p id={`${inputId}-hint`} className="font-sans text-base text-text-muted leading-normal">
             {hint}
           </p>
         )}
@@ -73,7 +73,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {error && (
           <p
             id={`${inputId}-error`}
-            className="font-sans text-xs font-medium text-status-error leading-tight"
+            className="font-sans text-base font-medium text-status-error leading-normal"
             role="alert"
           >
             {error}
@@ -112,7 +112,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           id={inputId}
           disabled={disabled}
           className={cn(
-            'w-full p-3.5 rounded-control bg-card text-ink font-sans text-sm border border-input-border transition-colors duration-150',
+            'w-full p-3.5 rounded-control bg-card text-ink font-sans text-base border border-input-border transition-colors duration-150',
             'placeholder:text-text-muted focus:outline-none focus:border-accent focus:ring-4 focus:ring-accent-wash',
             'disabled:bg-disabled disabled:text-text-muted disabled:border-hairline disabled:cursor-not-allowed resize-y min-h-[96px]',
             error && 'border-status-error focus:border-status-error focus:ring-status-error-wash',
@@ -124,7 +124,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
         />
 
         {hint && !error && (
-          <p id={`${inputId}-hint`} className="font-sans text-xs text-text-muted leading-tight">
+          <p id={`${inputId}-hint`} className="font-sans text-base text-text-muted leading-normal">
             {hint}
           </p>
         )}
@@ -132,7 +132,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
         {error && (
           <p
             id={`${inputId}-error`}
-            className="font-sans text-xs font-medium text-status-error leading-tight"
+            className="font-sans text-base font-medium text-status-error leading-normal"
             role="alert"
           >
             {error}
@@ -179,7 +179,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             id={inputId}
             disabled={disabled}
             className={cn(
-              'w-full h-11 md:h-11 px-3.5 pr-10 rounded-control bg-card text-ink font-sans text-sm border border-input-border appearance-none cursor-pointer transition-colors duration-150',
+              'w-full h-11 md:h-11 px-3.5 pr-10 rounded-control bg-card text-ink font-sans text-base border border-input-border appearance-none cursor-pointer transition-colors duration-150',
               'focus:outline-none focus:border-accent focus:ring-4 focus:ring-accent-wash',
               'disabled:bg-disabled disabled:text-text-muted disabled:border-hairline disabled:cursor-not-allowed',
               error && 'border-status-error focus:border-status-error focus:ring-status-error-wash',
@@ -207,7 +207,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         </div>
 
         {hint && !error && (
-          <p id={`${inputId}-hint`} className="font-sans text-xs text-text-muted leading-tight">
+          <p id={`${inputId}-hint`} className="font-sans text-base text-text-muted leading-normal">
             {hint}
           </p>
         )}
@@ -215,7 +215,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         {error && (
           <p
             id={`${inputId}-error`}
-            className="font-sans text-xs font-medium text-status-error leading-tight"
+            className="font-sans text-base font-medium text-status-error leading-normal"
             role="alert"
           >
             {error}

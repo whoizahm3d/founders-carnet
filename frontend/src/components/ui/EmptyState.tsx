@@ -51,7 +51,7 @@ export function EmptyState({
       {description && (
         <p
           className={cn(
-            'font-sans text-sm max-w-sm mt-1.5 leading-relaxed',
+            'font-sans text-base max-w-sm mt-1.5 leading-normal',
             onInk ? 'text-white/60' : 'text-text-secondary'
           )}
         >

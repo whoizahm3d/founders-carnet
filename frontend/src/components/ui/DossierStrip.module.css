@@ -76,6 +76,7 @@
 .rightNotice {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
   padding: 6px var(--space-3);
   border-radius: var(--radius-lg);
@@ -85,7 +86,7 @@
   border: 1px solid var(--color-row-line);
   font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
-  line-height: var(--line-height-snug);
+  line-height: var(--line-height-normal);
 }
 
 .noticeAccent {
@@ -97,13 +98,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 var(--space-1);
   border-radius: var(--radius-pill);
   background-color: var(--color-navy-dark);
   color: var(--color-white);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
   margin-left: var(--space-1);
 }

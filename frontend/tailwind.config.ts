@@ -57,8 +57,8 @@ const config: Config = {
         mono: ['var(--font-mono)', 'monospace'],
       },
       fontSize: {
-        xs: ['12px', { lineHeight: '16px' }],
-        sm: ['14px', { lineHeight: '20px' }],
+        xs: ['14px', { lineHeight: '20px' }],
+        sm: ['14px', { lineHeight: '22px' }],
         base: ['16px', { lineHeight: '24px' }],
         lg: ['18px', { lineHeight: '28px' }],
         xl: ['20px', { lineHeight: '28px' }],
