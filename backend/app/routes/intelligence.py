@@ -198,6 +198,10 @@ def save_talent_profile(
         "portfolio_url": str(payload.portfolio_url) if payload.portfolio_url else None,
         "experience": [e.model_dump() for e in payload.experience],
         "education": [e.model_dump() for e in payload.education],
+        "expected_salary_min": payload.expected_salary_min,
+        "expected_salary_max": payload.expected_salary_max,
+        "preferred_work_mode": payload.preferred_work_mode,
+        "employment_type": payload.employment_type,
     }
 
     if profile is None:

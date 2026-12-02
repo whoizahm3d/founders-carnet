@@ -21,6 +21,8 @@ import type {
   EcosystemProfileRead,
   EcosystemProfileWrite,
   TalentAvailability,
+  TalentEmploymentType,
+  WorkMode,
   ExperienceEntry,
   EducationEntry,
 } from '@/types/talent';
@@ -51,6 +53,20 @@ const AVAILABILITY_OPTIONS = [
   { value: 'open', label: 'Open to opportunities' },
   { value: 'limited', label: 'Limited availability' },
   { value: 'closed', label: 'Closed / Not available' },
+];
+
+const WORK_MODE_OPTIONS = [
+  { value: '', label: 'Not set' },
+  { value: 'onsite', label: 'Onsite' },
+  { value: 'hybrid', label: 'Hybrid' },
+  { value: 'remote', label: 'Remote' },
+];
+
+const EMPLOYMENT_TYPE_OPTIONS = [
+  { value: '', label: 'Not set' },
+  { value: 'full_time', label: 'Full time' },
+  { value: 'part_time', label: 'Part time' },
+  { value: 'internship', label: 'Internship' },
 ];
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -331,6 +347,11 @@ export default function TalentProfilePage() {
   const [headline, setHeadline] = useState('');
   const [linkedinUrl, setLinkedinUrl] = useState('');
   const [portfolioUrl, setPortfolioUrl] = useState('');
+  const [expectedSalaryMin, setExpectedSalaryMin] = useState('');
+  const [expectedSalaryMax, setExpectedSalaryMax] = useState('');
+  const [salaryError, setSalaryError] = useState('');
+  const [preferredWorkMode, setPreferredWorkMode] = useState<WorkMode | ''>('');
+  const [employmentType, setEmploymentType] = useState<TalentEmploymentType | ''>('');
 
   // Form fields — talent profile (lists)
   const [experience, setExperience] = useState<ExperienceEntry[]>([]);
@@ -373,6 +394,14 @@ export default function TalentProfilePage() {
         setHeadline(tp.headline ?? '');
         setLinkedinUrl(tp.linkedin_url ?? '');
         setPortfolioUrl(tp.portfolio_url ?? '');
+        setExpectedSalaryMin(
+          tp.expected_salary_min != null ? String(tp.expected_salary_min) : ''
+        );
+        setExpectedSalaryMax(
+          tp.expected_salary_max != null ? String(tp.expected_salary_max) : ''
+        );
+        setPreferredWorkMode(tp.preferred_work_mode ?? '');
+        setEmploymentType(tp.employment_type ?? '');
         setExperience(tp.experience ?? []);
         setEducation(tp.education ?? []);
         setConsentAccepted(true);
@@ -471,6 +500,30 @@ export default function TalentProfilePage() {
       return;
     }
 
+    const minTrimmed = expectedSalaryMin.trim();
+    const maxTrimmed = expectedSalaryMax.trim();
+    const parsedSalaryMin = minTrimmed === '' ? null : Number(minTrimmed);
+    const parsedSalaryMax = maxTrimmed === '' ? null : Number(maxTrimmed);
+    if (parsedSalaryMin !== null && (!Number.isFinite(parsedSalaryMin) || parsedSalaryMin < 0)) {
+      const msg = 'Expected salary must be a non-negative number.';
+      setSalaryError(msg);
+      setSaveError(msg);
+      return;
+    }
+    if (parsedSalaryMax !== null && (!Number.isFinite(parsedSalaryMax) || parsedSalaryMax < 0)) {
+      const msg = 'Expected salary must be a non-negative number.';
+      setSalaryError(msg);
+      setSaveError(msg);
+      return;
+    }
+    if (parsedSalaryMin !== null && parsedSalaryMax !== null && parsedSalaryMin > parsedSalaryMax) {
+      const msg = 'Expected salary maximum must be at least minimum.';
+      setSalaryError(msg);
+      setSaveError(msg);
+      return;
+    }
+    setSalaryError('');
+
     const token = authStorage.getToken();
     setSubmitting(true);
 
@@ -500,6 +553,10 @@ export default function TalentProfilePage() {
         portfolio_url: portfolioUrl.trim() || null,
         experience,
         education,
+        expected_salary_min: parsedSalaryMin,
+        expected_salary_max: parsedSalaryMax,
+        preferred_work_mode: preferredWorkMode || null,
+        employment_type: employmentType || null,
       };
       const savedTalent = await api.put<TalentProfileRead>('/talent/me/profile', talentPayload, { token });
       setTalentProfile(savedTalent);
@@ -507,6 +564,11 @@ export default function TalentProfilePage() {
       setSavedMessage('Profile saved successfully.');
     } catch (err) {
       if (err instanceof ApiError) {
+        const apiSalaryError =
+          err.fieldErrors?.expected_salary_max || err.fieldErrors?.expected_salary_min;
+        if (apiSalaryError) {
+          setSalaryError(apiSalaryError);
+        }
         if (err.status === 429) {
           setSaveError('Too many requests. Please wait a moment and try again.');
         } else if (err.status === 502) {
@@ -823,6 +885,77 @@ export default function TalentProfilePage() {
                 required
               />
               <span className={styles.fieldHint}>1 to 3000 characters.</span>
+            </div>
+
+            {/* ---- Compensation and work preferences ---- */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="expected-salary-min">
+                  Expected salary, minimum (PKR per month)
+                </label>
+                <Input
+                  id="expected-salary-min"
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={expectedSalaryMin}
+                  onChange={(e) => {
+                    setExpectedSalaryMin(e.target.value);
+                    if (salaryError) setSalaryError('');
+                  }}
+                  error={salaryError || undefined}
+                  placeholder="e.g. 200000"
+                  disabled={submitting}
+                />
+              </div>
+
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="expected-salary-max">
+                  Expected salary, maximum (PKR per month)
+                </label>
+                <Input
+                  id="expected-salary-max"
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={expectedSalaryMax}
+                  onChange={(e) => {
+                    setExpectedSalaryMax(e.target.value);
+                    if (salaryError) setSalaryError('');
+                  }}
+                  error={salaryError || undefined}
+                  placeholder="e.g. 400000"
+                  disabled={submitting}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="preferred-work-mode">
+                  Preferred work mode
+                </label>
+                <Select
+                  id="preferred-work-mode"
+                  value={preferredWorkMode}
+                  onChange={(e) => setPreferredWorkMode(e.target.value as WorkMode | '')}
+                  options={WORK_MODE_OPTIONS}
+                  disabled={submitting}
+                />
+              </div>
+
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="employment-type">
+                  Employment type
+                </label>
+                <Select
+                  id="employment-type"
+                  value={employmentType}
+                  onChange={(e) => setEmploymentType(e.target.value as TalentEmploymentType | '')}
+                  options={EMPLOYMENT_TYPE_OPTIONS}
+                  disabled={submitting}
+                />
+              </div>
             </div>
 
             {/* ---- Experience ---- */}

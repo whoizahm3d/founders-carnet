@@ -1,7 +1,11 @@
 """Typed request and model-output schemas for Features 2 to 4."""
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Literal
+
+WorkMode = Literal["onsite", "hybrid", "remote"]
+TalentEmploymentType = Literal["full_time", "part_time", "internship"]
 
 from pydantic import (
     AnyHttpUrl,
@@ -68,6 +72,20 @@ class TalentProfileWrite(BaseModel):
     portfolio_url: AnyHttpUrl | None = None
     experience: list[ExperienceEntry] = Field(default_factory=list, max_length=10)
     education: list[EducationEntry] = Field(default_factory=list, max_length=5)
+    expected_salary_min: Decimal | None = Field(default=None, ge=0)
+    expected_salary_max: Decimal | None = Field(default=None, ge=0)
+    preferred_work_mode: WorkMode | None = None
+    employment_type: TalentEmploymentType | None = None
+
+    @model_validator(mode="after")
+    def validate_expected_salary_range(self) -> "TalentProfileWrite":
+        if (
+            self.expected_salary_min is not None
+            and self.expected_salary_max is not None
+            and self.expected_salary_min > self.expected_salary_max
+        ):
+            raise ValueError("expected_salary_max must be at least expected_salary_min")
+        return self
 
     @field_validator("github_url")
     @classmethod
@@ -114,6 +132,10 @@ class TalentProfileRead(BaseModel):
     portfolio_url: str | None
     experience: list[dict]
     education: list[dict]
+    expected_salary_min: Decimal | None = None
+    expected_salary_max: Decimal | None = None
+    preferred_work_mode: WorkMode | None = None
+    employment_type: TalentEmploymentType | None = None
     consent_version: str
     consented_at: datetime
 

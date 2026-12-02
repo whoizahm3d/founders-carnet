@@ -254,6 +254,23 @@ class Startup(Base):
             "team_size >= 1 AND team_size <= 200",
             name="ck_startups_team_size",
         ),
+        CheckConstraint(
+            "offered_salary_min IS NULL OR offered_salary_min >= 0",
+            name="ck_startups_offered_salary_min",
+        ),
+        CheckConstraint(
+            "offered_salary_max IS NULL OR offered_salary_max >= 0",
+            name="ck_startups_offered_salary_max",
+        ),
+        CheckConstraint(
+            "offered_salary_min IS NULL OR offered_salary_max IS NULL "
+            "OR offered_salary_max >= offered_salary_min",
+            name="ck_startups_offered_salary_range",
+        ),
+        CheckConstraint(
+            "work_mode IS NULL OR work_mode IN ('onsite', 'hybrid', 'remote')",
+            name="ck_startups_work_mode",
+        ),
         Index("ix_startups_founder_profile_id", "founder_profile_id"),
     )
 
@@ -280,6 +297,9 @@ class Startup(Base):
     is_registered: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=text("false"), nullable=False
     )
+    offered_salary_min: Mapped[float | None] = mapped_column(Numeric(14, 2))
+    offered_salary_max: Mapped[float | None] = mapped_column(Numeric(14, 2))
+    work_mode: Mapped[str | None] = mapped_column(String(20))
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=func.now(), nullable=False
