@@ -273,3 +273,19 @@ Per-person installs (docx, pdf, pptx, xlsx, the code-review plugin, rea, and the
 Anything that can't be re-downloaded or rebuilt from the repo (own exports, trained models, backups, local datasets) goes in the shared Google Drive folder, not the repo: https://drive.google.com/drive/folders/1KWdlT9GgGMjt6BUh4hpM-YoNCCS1PdMA?usp=sharing
 Add the file's name and a one-line description to docs/dataset-links.md, and tell the group in the team chat. Never commit these files. Never put keys or .env files on the Drive.
 
+
+## 13. Database after pulling (migrations)
+
+The backend does not run migrations on start-up. It only creates missing tables, never missing columns. After every pull that adds a file in `backend/alembic/versions`, run this once:
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m alembic current
+cd ..
+```
+
+`alembic current` must show the newest revision followed by `(head)`.
+
+- Postgres (Docker): start it first with `docker compose up -d db redis`.
+- SQLite fallback: if `DATABASE_URL` is not set, the app uses a local `backend/app.db`. It is not in git. Always set `DATABASE_URL` and use Postgres from Docker.
