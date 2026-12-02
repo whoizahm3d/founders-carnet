@@ -34,6 +34,8 @@ export interface StartupRead {
   skills: string[];
   funding_need_min: number | null;
   funding_need_max: number | null;
+  team_size: number;
+  is_registered: boolean;
   is_verified: boolean;
 }
 
@@ -50,6 +52,8 @@ export interface StartupCreate {
   skills?: string[];
   funding_need_min?: number | null;
   funding_need_max?: number | null;
+  team_size?: number;
+  is_registered?: boolean;
 }
 
 export interface StartupUpdate {
@@ -65,6 +69,8 @@ export interface StartupUpdate {
   skills?: string[];
   funding_need_min?: number | null;
   funding_need_max?: number | null;
+  team_size?: number;
+  is_registered?: boolean;
 }
 
 export type StartupVerificationStatus = 'pending' | 'approved' | 'rejected';

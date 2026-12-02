@@ -120,6 +120,12 @@ def test_migrations_build_user_schema_from_empty_database():
                 for column in inspect(connection).get_columns("ecosystem_profiles")
             }
         )
+        assert {"team_size", "is_registered"}.issubset(
+            {
+                column["name"]
+                for column in inspect(connection).get_columns("startups")
+            }
+        )
         assert {
             "factors",
             "similarity",
@@ -311,7 +317,7 @@ def test_migration_repairs_legacy_0016_with_existing_profile_source_hash():
 
         assert connection.execute(
             text("SELECT version_num FROM alembic_version")
-        ).scalar_one() == "0023"
+        ).scalar_one() == "0024"
         source_hash_columns = [
             column["name"]
             for column in inspect(connection).get_columns("ecosystem_profiles")

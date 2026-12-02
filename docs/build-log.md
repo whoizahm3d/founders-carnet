@@ -2,6 +2,17 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-01: Re-ranker study spec, startup team_size/is_registered fields, and synthetic pair generator (Stages 1 to 3)
+
+- **Feature and IDs:** Re-ranker offline study (Stages 1 to 3) and startup schema extension; FR-1, FR-7, NFR-6.
+- **Built:**
+  - Stage 1: Created `docs/reranker_spec.md` (`rubric_version` `v1`, feature tables, model input contract, traction/ticket/salary ranges, hard rules, grading rubric, storage rules) and added a `2026-12-01` entry to `docs/DECISIONS.md`.
+  - Stage 2: Added Alembic migration `0024_startup_team_size_and_registration.py` (`team_size` 1 to 200 default 1, `is_registered` default false), updated `Startup` in `backend/app/models.py`, `StartupCreate`/`StartupUpdate`/`StartupRead` in `backend/app/schemas.py`, `backend/app/routes/founders.py`, `backend/app/demo_seed.py`, `frontend/src/types/founder.ts`, `frontend/src/app/(dashboard)/founder/profile/page.tsx`, `docs/data_dictionary.md`, `backend/tests/test_startup_fields.py`, and `backend/tests/test_migrations.py`.
+  - Stage 3: Created `ml/reranker/` (`__init__.py`, `config.py`, `schemas.py`, `factors.py`, `hard_rules.py`, `generate_profiles.py`, `build_pairs.py`, `README.md`, `artifacts/.gitkeep`, `artifacts/README.md`, and `tests/` for hard rules, profile generation, and pair building) and added `/ml/reranker/data/` to `.gitignore`.
+- **Tested:** Written, not run (code-only task; no pytest, ruff, alembic, tsc, lint, or build commands executed).
+- **Cut or partial:** LLM labeler, embedding step, and model trainer are deferred to later stages.
+- **Differs from the report?** Yes. `startups.team_size`, `startups.is_registered`, and the expanded re-ranker contract with `talent` are recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
+
 ## 2026-12-01: Four landing page explainer sections (rubric, sample match, verification, boundaries)
 
 - **Feature and IDs:** Landing page explainer sections; FR-2, FR-12, FR-22, NFR-4, NFR-6.
@@ -157,6 +168,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Differs from the report?** No. Source versioning preserves the documented citations and corpus behavior.
 
 ## 2026-11-29: Demo seed, matching cache, and local limiter fallback (Codex)
+
 ## 2026-11-29: Design batch 1 - Restyle five founder screens to match Stitch references
 
 - **Feature and IDs:** Founder screens presentation restyle (founder/profile, founder/readiness, founder/matches, founder/pitch, founder/feedback), FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-15, FR-17, FR-24, NFR-4, NFR-6.
@@ -259,7 +271,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 ## 2026-11-29: Fix E5 corpus indexing token overflow
 
 - **Feature and IDs:** Compliance corpus indexing and retrieval, FR-8, NFR-12, NFR-14, NFR-20, NFR-22, NFR-23.
-- **Built:** Reserved the tokenizer-measured E5 `passage: ` prefix budget when splitting indexed chunks, without storing the prefix in citation text. Added regression test BT-154.
+- **Built:** Reserved the tokenizer-measured E5 `passage:` prefix budget when splitting indexed chunks, without storing the prefix in citation text. Added regression test BT-154.
 - **Tested:** Backend pytest passed with 182 passed, 2 skipped, and 1 existing Starlette/AnyIO deprecation warning. The skips are real-weight E5 parity without weights in `rag/cache/models` and the opt-in PostgreSQL test without `DATABASE_URL`; PostgreSQL parity had already passed against an isolated database. All 15 manifest hashes matched, and indexing stored 11 active documents with 301 chunks. The normal local Compose database was also migrated and indexed. Deployed retrieval for "what is secp?" returned 5 passages; top dense similarity was 0.8603 against the 0.8428 threshold. The rebuilt API returned HTTP 200. One out-of-scope API question was refused without an answer or citations.
 - **Cut or partial:** Two supported live questions returned HTTP 503, so dated citations could not be verified. After the user updated the key, a supported recheck still failed: Gemini 2.5 Flash returned HTTP 404 because it is unavailable to new users, and the API recorded the query as failed. The waiting client timed out before the API finished. Gemini 2.5 Flash Lite and 2.5 Pro also returned HTTP 404. The out-of-scope question returned HTTP 200 with a refusal and no citations. No newer or paid model was tried. CI was not rerun, and Ruff is not installed.
 - **Differs from the report?** No.
@@ -309,7 +321,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Cut or partial:** None.
 - **Differs from the report?** No. Route paths and response schemas remain unchanged.
 
-
 ## 2026-11-26: Dashboard view switcher label removal, talent subline typography polish, and fictional company renaming
 
 - **Feature and IDs:** Dashboard polish and ecosystem anonymization, FR-1, FR-22, FR-23, NFR-4, NFR-6.
@@ -355,7 +366,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Cut or partial:** Legacy CSS modules `Dashboard.module.css` and `AdminQueue.module.css` left unimported on disk for manual removal.
 - **Differs from the report?** Yes. Admin dashboard operates on typed fixtures and client state pending backend moderation and verification endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
 
-
 ## 2026-11-24: Fixture text consistency adjustments
 
 - Replaced angel syndication with angel discussion in investor fixture; normalized Indus Logistics city to Lahore across investor and mentor fixtures.
@@ -372,7 +382,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Cut or partial:** Legacy CSS module `InvestorDashboard.module.css` left unimported on disk for manual removal.
 - **Differs from the report?** Yes. Investor dashboard operates on typed fixtures and client state pending backend investment dealflow endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
 
-
 ## 2026-11-24: Mentor dashboard availability pill contrast and card eyebrow token fix
 
 - Fixed "Open to new mentees" pill label to text-ink for WCAG 4.5:1 contrast; replaced "Atelier status" card eyebrow with "Mentor activity".
@@ -388,7 +397,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** No test runners or builds executed per explicit instructions (test specs authored for user execution).
 - **Cut or partial:** Venture office hours scheduling dropped as scheduling backend/subsystem is not built; legacy CSS module left unused for manual removal.
 - **Differs from the report?** Yes. Mentor dashboard operates on typed fixtures and client state pending backend mentorship endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
-
 
 ## 2026-11-28: Wire /talent/dashboard to real backend API and fix lint warnings (Step 5)
 
@@ -434,7 +442,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Cut or partial:** None.
 - **Differs from the report?** No. Route paths and response schemas remain unchanged.
 
-
 ## 2026-11-26: Dashboard view switcher label removal, talent subline typography polish, and fictional company renaming
 
 - **Feature and IDs:** Dashboard polish and ecosystem anonymization, FR-1, FR-22, FR-23, NFR-4, NFR-6.
@@ -480,7 +487,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Cut or partial:** Legacy CSS modules `Dashboard.module.css` and `AdminQueue.module.css` left unimported on disk for manual removal.
 - **Differs from the report?** Yes. Admin dashboard operates on typed fixtures and client state pending backend moderation and verification endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
 
-
 ## 2026-11-24: Fixture text consistency adjustments
 
 - Replaced angel syndication with angel discussion in investor fixture; normalized Indus Logistics city to Lahore across investor and mentor fixtures.
@@ -496,7 +502,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** No test runners or builds executed per explicit instructions (test specs authored for user execution).
 - **Cut or partial:** Legacy CSS module `InvestorDashboard.module.css` left unimported on disk for manual removal.
 - **Differs from the report?** Yes. Investor dashboard operates on typed fixtures and client state pending backend investment dealflow endpoints. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
-
 
 ## 2026-11-24: Mentor dashboard availability pill contrast and card eyebrow token fix
 
@@ -637,6 +642,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** Full backend suite: 140 passed, 0 failed. RAG regression suite: 11 passed. SQLite test data covered pagination, filters, reviewer attribution, authorization, and counts.
 - **Cut or partial:** No live operational database was queried.
 - **Differs from the report?** The report specifies admin decision logging and console but not this endpoint's pagination/filter shape.
+
 ## 2026-11-15: Step 3c Fix Pass ΓÇö Landing page background, nav, spacing scale and Button component (Gemini)
 
 - **Feature and IDs:** Public Landing Page and Shared Button, FR-22, NFR-4, NFR-6, NFR-23.
@@ -655,7 +661,6 @@ One entry per finished piece of work, newest first. This is what we use to write
   - Single Playwright screenshot round: Full-page screenshots captured for `/`, `/login`, and `/register` at 1440, 768, and 390 in `frontend/screenshots/`.
 - **Cut or partial:** Section 6 (Product Preview) and Privacy/Terms links remain deferred per instruction. Contact form submission disabled (backend gap).
 - **Differs from the report?** No new differences beyond documented deferred items.
-
 
 ## 2026-11-15: Step 3c ΓÇö Build Public Landing Page (/) per DESIGN.md v3.9.2 (Gemini)
 
@@ -1222,6 +1227,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** 122 backend tests passed with 93.8% app line coverage (848/904 executable line starts; 2329.72 seconds). After final test dependency wiring, 29 focused task, infrastructure, matching, and admin tests passed. The isolated compliance regression suite passed 22 tests and the RAG regression suite passed 11. One existing Starlette/AnyIO deprecation warning appeared in backend and compliance runs. Console, JUnit, and coverage outputs are recorded in `docs/test-results/` and `backend/TESTS.md`.
 - **Cut or partial:** No live Redis/Celery deployment or PostgreSQL purge run was performed; task behavior was verified with isolated SQLite, private disk-cache, and PDF fixtures.
 - **Differs from the report?** No known difference from the available requirements summary; `main.tex` is absent from this checkout.
+
 # 2026-11-21: Resume optimizer schema validation (Codex)
 
 - **Feature and IDs:** Resume optimizer, FR-5, NFR-7.
@@ -1237,7 +1243,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** The new gateway configuration regression and all LLM gateway tests passed (18 total).
 - **Cut or partial:** No live provider call was run; local `GEMINI_FALLBACK_MODEL` configuration and provider access still need to be confirmed.
 - **Differs from the report?** No change to feature behavior or API contract; this connects an existing configuration option.
-
 
 ## 2026-11-22: Consent, rate limits, and runtime guards (Codex)
 
@@ -1614,7 +1619,7 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Built:**
   - Changed `_DEFAULT_EMBEDDING_MODEL` in `backend/app/config.py` from `sentence-transformers/paraphrase-multilingual-mpnet-base-v2` to `intfloat/multilingual-e5-base`.
   - Updated the assertion in `backend/tests/test_config.py` to expect the new default.
-  - Added test `test_e5_query_encoder_adds_query_prefix` in `backend/tests/test_config.py` verifying that `SentenceTransformerEncoder.encode_query` prepends `query: ` for E5 models.
+  - Added test `test_e5_query_encoder_adds_query_prefix` in `backend/tests/test_config.py` verifying that `SentenceTransformerEncoder.encode_query` prepends `query:` for E5 models.
   - Created `backend/scripts/reembed_all.py`: re-indexes ecosystem_profiles in-place (batch=64, skip rows already on the new model, idempotent) and explicitly refuses compliance_chunks with an error directing operators to re-run the corpus indexer so passage splitting is preserved. No Alembic migration needed: both models are 768-dimensional and the pgvector column has no dimension constraint.
   - Added unit test `test_e5_query_parity_with_evaluation_path` calling the real evaluation `encode_query` alongside `SentenceTransformerEncoder.encode_query` on a shared recording fake model, asserting exact element-by-element equality.
   - Added slow test `test_e5_query_parity_with_real_weights` verifying exact numerical parity on real cached E5 weights (skipped if not cached).
@@ -1624,8 +1629,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Cut or partial:** None. No network calls, no evaluation scripts touched.
 - **Differs from the report?** Yes; default model is now intfloat/multilingual-e5-base. Tracked in docs/DECISIONS.md (2026-11-22).
 
-
-
 - **Feature and IDs:** Compliance Assistant retrieval and refusal, FR-8, NFR-11, NFR-12, NFR-13, NFR-14.
 - **Built:**
   - Added shared function `refuse_by_dense_top1(dense_top1_cosine, threshold)` in `rag/compliance/retrieve.py` and used it in both `rag/evaluation/run_e2e.py` and `backend/app/services/compliance_retrieval.py` so the evaluated and deployed gates match.
@@ -1634,8 +1637,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** User runs tests manually with pytest.
 - **Cut or partial:** None.
 - **Differs from the report?** Yes; tracked in `docs/pending-report-changes.md` (2026-11-21 entry).
-
-
 
 ## 2026-11-29: Batch 1 role dashboards, accounts, appeals, and demo seed (Codex)
 
@@ -1656,8 +1657,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Cut or partial:** UI fields with no backend storage (full name, role title, years of experience, work history) display the note "Not saved to your profile yet" in the sidebar card.
 - **Differs from the report?** No new deviations.
 
-
-
 - **Date:** 2026-11-29
 - **Who:** Antigravity (AI)
 - **Feature and IDs:** Talent slice ΓÇö extended TalentProfile optional fields (backend only), FR-6, FR-23.
@@ -1671,8 +1670,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Cut or partial:** New fields not exposed in matching responses (pending policy decision, as instructed).
 - **Differs from the report?** No new deviations.
 
-
-
 - **Date:** 2026-11-29
 - **Who:** Antigravity (AI)
 - **Feature and IDs:** Talent slice Step 1b ΓÇö frontend wired for extended TalentProfile fields, FR-6, FR-23.
@@ -1683,7 +1680,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** No commands run (write-code-only task).
 - **Cut or partial:** None ΓÇö all five new backend fields are now surfaced in the UI.
 - **Differs from the report?** No new deviations.
-
 
 - **Date:** 2026-11-29
 - **Who:** Antigravity (AI)
@@ -1779,7 +1775,6 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Differs from the report?** No new deviations.
 
 - **Differs from the report?** No new deviations.
-
 
 - **Date:** 2026-12-01
 - **Feature:** Offline supporting classifier studies (resume role, startup outcome, follow-on funding).

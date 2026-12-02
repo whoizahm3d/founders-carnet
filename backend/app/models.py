@@ -250,6 +250,10 @@ class Startup(Base):
             "funding_need_max IS NULL OR funding_need_max >= funding_need_min",
             name="ck_startups_funding_need_range",
         ),
+        CheckConstraint(
+            "team_size >= 1 AND team_size <= 200",
+            name="ck_startups_team_size",
+        ),
         Index("ix_startups_founder_profile_id", "founder_profile_id"),
     )
 
@@ -270,6 +274,12 @@ class Startup(Base):
     skills: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     funding_need_min: Mapped[float | None] = mapped_column(Numeric(14, 2))
     funding_need_max: Mapped[float | None] = mapped_column(Numeric(14, 2))
+    team_size: Mapped[int] = mapped_column(
+        Integer, default=1, server_default=text("1"), nullable=False
+    )
+    is_registered: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false"), nullable=False
+    )
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=func.now(), nullable=False

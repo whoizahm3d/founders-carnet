@@ -20,6 +20,8 @@ const STARTUP_STUB = {
   traction_summary: '12 active merchants, PKR 1.2M ARR',
   customer_count: 12,
   monthly_revenue: 100000,
+  team_size: 6,
+  is_registered: true,
   skills: ['Python', 'React'],
   is_verified: true,
   created_at: '2026-01-01T00:00:00Z',

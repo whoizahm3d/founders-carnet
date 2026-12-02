@@ -18,7 +18,7 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 | `/privacy` | `src/app/(public)/privacy/page.tsx` |
 | `/terms` | `src/app/(public)/terms/page.tsx` |
 | `/founder/dashboard` | `src/app/(dashboard)/founder/dashboard/page.tsx` |
-| `/founder/profile` | `src/app/(dashboard)/founder/profile/page.tsx` — restyled to Stitch `founder_profile_bilal_ahmed` reference; hero identity deck, 2-column layout, verification status checklist, enterprise summary card; retains all form field locators |
+| `/founder/profile` | `src/app/(dashboard)/founder/profile/page.tsx` — restyled to Stitch `founder_profile_bilal_ahmed` reference; hero identity deck, 2-column layout, verification status checklist, enterprise summary card; retains all form field locators; includes `team_size` (1 to 200) and `is_registered` ("Registered with SECP or NTN") inputs |
 | `/founder/readiness` | `src/app/(dashboard)/founder/readiness/page.tsx` — restyled to Stitch `readiness_score_founder_workspace` reference; hero ink monolith card with oversized score numeral and 1-5 ruler gauge, 7-vector ledger list, zero gap chips |
 | `/founder/pitch` | `src/app/(dashboard)/founder/pitch/page.tsx` — restyled to Stitch `pitch_practice` reference; dossier context strip, persona selector bar, 2-column chat layout with styled bubbles, rubric guidance and session status cards |
 | `/founder/feedback` | `src/app/(dashboard)/founder/feedback/page.tsx` — restyled to Stitch `session_feedback_founder_workspace_1`/`_2` references; dossier context strip, simulation notice, rubric scores with progress bars, question list, transcript toggle, session history |

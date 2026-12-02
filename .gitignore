@@ -302,6 +302,7 @@ ml/notebooks/dataset_inventory.csv
 # Classifier artifacts and optional local raw ML data
 /ml/classifiers/artifacts/
 /ml/data/
+/ml/reranker/data/
 
 
 # Generated classifier preprocessing data
@@ -313,3 +314,6 @@ frontend/screenshots.zip
 # local databases
 *.db
 *.sqlite3
+
+backend/app.db
+*.db
