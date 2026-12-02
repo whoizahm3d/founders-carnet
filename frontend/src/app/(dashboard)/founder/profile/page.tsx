@@ -17,6 +17,7 @@ import { authStorage } from '@/lib/auth';
 import type {
   StartupRead,
   StartupStage,
+  WorkMode,
   FounderProfileRead,
   StartupVerificationRead,
 } from '@/types/founder';
@@ -39,6 +40,13 @@ const STAGE_OPTIONS = [
   { value: 'scaling', label: 'Scaling' },
 ];
 
+const WORK_MODE_OPTIONS = [
+  { value: '', label: 'Not set' },
+  { value: 'onsite', label: 'Onsite' },
+  { value: 'hybrid', label: 'Hybrid' },
+  { value: 'remote', label: 'Remote' },
+];
+
 export default function FounderProfilePage() {
   const [startup, setStartup] = useState<StartupRead | null>(null);
   const [verification, setVerification] = useState<StartupVerificationRead | null>(null);
@@ -55,6 +63,10 @@ export default function FounderProfilePage() {
   const [teamSize, setTeamSize] = useState<string>('1');
   const [teamSizeError, setTeamSizeError] = useState<string>('');
   const [isRegistered, setIsRegistered] = useState<boolean>(false);
+  const [offeredSalaryMin, setOfferedSalaryMin] = useState<string>('');
+  const [offeredSalaryMax, setOfferedSalaryMax] = useState<string>('');
+  const [salaryError, setSalaryError] = useState<string>('');
+  const [workMode, setWorkMode] = useState<WorkMode | ''>('');
   const [skillsText, setSkillsText] = useState('');
   const [productLink, setProductLink] = useState('');
   const [bio, setBio] = useState('');
@@ -111,6 +123,13 @@ export default function FounderProfilePage() {
             setCustomerCount(String(activeStartup.customer_count ?? 0));
             setTeamSize(String(activeStartup.team_size ?? 1));
             setIsRegistered(Boolean(activeStartup.is_registered));
+            setOfferedSalaryMin(
+              activeStartup.offered_salary_min != null ? String(activeStartup.offered_salary_min) : ''
+            );
+            setOfferedSalaryMax(
+              activeStartup.offered_salary_max != null ? String(activeStartup.offered_salary_max) : ''
+            );
+            setWorkMode(activeStartup.work_mode ?? '');
             setSkillsText((activeStartup.skills || []).join(', '));
           }
 
@@ -170,6 +189,28 @@ export default function FounderProfilePage() {
     return parsed;
   };
 
+  const validateOfferedSalary = (): { min: number | null; max: number | null } | null => {
+    const minTrimmed = offeredSalaryMin.trim();
+    const maxTrimmed = offeredSalaryMax.trim();
+    const minVal = minTrimmed === '' ? null : Number(minTrimmed);
+    const maxVal = maxTrimmed === '' ? null : Number(maxTrimmed);
+
+    if (minVal !== null && (!Number.isFinite(minVal) || minVal < 0)) {
+      setSalaryError('Offered salary must be a non-negative number.');
+      return null;
+    }
+    if (maxVal !== null && (!Number.isFinite(maxVal) || maxVal < 0)) {
+      setSalaryError('Offered salary must be a non-negative number.');
+      return null;
+    }
+    if (minVal !== null && maxVal !== null && minVal > maxVal) {
+      setSalaryError('Offered salary maximum must be at least minimum.');
+      return null;
+    }
+    setSalaryError('');
+    return { min: minVal, max: maxVal };
+  };
+
   const persistProfileAndStartup = async (): Promise<StartupRead> => {
     const token = authStorage.getToken();
 
@@ -183,6 +224,8 @@ export default function FounderProfilePage() {
     const parsedSkills = parseSkills(skillsText);
     const parsedCustomerCount = parseInt(customerCount, 10) || 0;
     const parsedTeamSize = Number.parseInt(teamSize.trim(), 10);
+    const parsedSalaryMin = offeredSalaryMin.trim() === '' ? null : Number(offeredSalaryMin.trim());
+    const parsedSalaryMax = offeredSalaryMax.trim() === '' ? null : Number(offeredSalaryMax.trim());
 
     // 2. Create or update startup
     let savedStartup: StartupRead;
@@ -198,6 +241,9 @@ export default function FounderProfilePage() {
         customer_count: parsedCustomerCount,
         team_size: parsedTeamSize,
         is_registered: isRegistered,
+        offered_salary_min: parsedSalaryMin,
+        offered_salary_max: parsedSalaryMax,
+        work_mode: workMode || null,
         skills: parsedSkills,
       }, { token });
     } else {
@@ -212,6 +258,9 @@ export default function FounderProfilePage() {
         customer_count: parsedCustomerCount,
         team_size: parsedTeamSize,
         is_registered: isRegistered,
+        offered_salary_min: parsedSalaryMin,
+        offered_salary_max: parsedSalaryMax,
+        work_mode: workMode || null,
         skills: parsedSkills,
       }, { token });
     }
@@ -235,6 +284,11 @@ export default function FounderProfilePage() {
       return;
     }
 
+    if (validateOfferedSalary() === null) {
+      setError('Please enter a valid offered salary range in PKR.');
+      return;
+    }
+
     try {
       setSubmitting(true);
       await persistProfileAndStartup();
@@ -243,6 +297,11 @@ export default function FounderProfilePage() {
       if (err instanceof ApiError) {
         if (err.fieldErrors?.team_size) {
           setTeamSizeError(err.fieldErrors.team_size);
+        }
+        const apiSalaryError =
+          err.fieldErrors?.offered_salary_max || err.fieldErrors?.offered_salary_min;
+        if (apiSalaryError) {
+          setSalaryError(apiSalaryError);
         }
         setError(err.detail || 'Failed to save profile. Please check your inputs.');
       } else {
@@ -274,6 +333,11 @@ export default function FounderProfilePage() {
       return;
     }
 
+    if (validateOfferedSalary() === null) {
+      setError('Please enter a valid offered salary range in PKR.');
+      return;
+    }
+
     try {
       setSubmitting(true);
       const activeStartup = await persistProfileAndStartup();
@@ -293,6 +357,11 @@ export default function FounderProfilePage() {
       if (err instanceof ApiError) {
         if (err.fieldErrors?.team_size) {
           setTeamSizeError(err.fieldErrors.team_size);
+        }
+        const apiSalaryError =
+          err.fieldErrors?.offered_salary_max || err.fieldErrors?.offered_salary_min;
+        if (apiSalaryError) {
+          setSalaryError(apiSalaryError);
         }
         if (err.status === 409) {
           setError('Your startup is already under review.');
@@ -556,6 +625,61 @@ export default function FounderProfilePage() {
                   Registered with SECP or NTN
                 </span>
               </label>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className={styles.fieldGroup}>
+              <label className={styles.fieldLabel} htmlFor="offered-salary-min-input">
+                Offered salary, minimum (PKR per month)
+              </label>
+              <Input
+                id="offered-salary-min-input"
+                type="number"
+                min={0}
+                step="any"
+                value={offeredSalaryMin}
+                onChange={(e) => {
+                  setOfferedSalaryMin(e.target.value);
+                  if (salaryError) setSalaryError('');
+                }}
+                error={salaryError || undefined}
+                placeholder="e.g. 80000"
+                disabled={submitting}
+              />
+            </div>
+
+            <div className={styles.fieldGroup}>
+              <label className={styles.fieldLabel} htmlFor="offered-salary-max-input">
+                Offered salary, maximum (PKR per month)
+              </label>
+              <Input
+                id="offered-salary-max-input"
+                type="number"
+                min={0}
+                step="any"
+                value={offeredSalaryMax}
+                onChange={(e) => {
+                  setOfferedSalaryMax(e.target.value);
+                  if (salaryError) setSalaryError('');
+                }}
+                error={salaryError || undefined}
+                placeholder="e.g. 200000"
+                disabled={submitting}
+              />
+            </div>
+
+            <div className={styles.fieldGroup}>
+              <label className={styles.fieldLabel} htmlFor="work-mode-select">
+                Work mode
+              </label>
+              <Select
+                id="work-mode-select"
+                value={workMode}
+                onChange={(e) => setWorkMode(e.target.value as WorkMode | '')}
+                options={WORK_MODE_OPTIONS}
+                disabled={submitting}
+              />
             </div>
           </div>
 

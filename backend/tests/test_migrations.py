@@ -120,7 +120,13 @@ def test_migrations_build_user_schema_from_empty_database():
                 for column in inspect(connection).get_columns("ecosystem_profiles")
             }
         )
-        assert {"team_size", "is_registered"}.issubset(
+        assert {
+            "team_size",
+            "is_registered",
+            "offered_salary_min",
+            "offered_salary_max",
+            "work_mode",
+        }.issubset(
             {
                 column["name"]
                 for column in inspect(connection).get_columns("startups")
@@ -211,7 +217,15 @@ def test_migrations_build_user_schema_from_empty_database():
                 for column in inspect(connection).get_columns("oauth_identities")
             }
         )
-        assert {"user_id", "github_url", "consent_version"}.issubset(
+        assert {
+            "user_id",
+            "github_url",
+            "consent_version",
+            "expected_salary_min",
+            "expected_salary_max",
+            "preferred_work_mode",
+            "employment_type",
+        }.issubset(
             {
                 column["name"]
                 for column in inspect(connection).get_columns("talent_profiles")
@@ -317,7 +331,7 @@ def test_migration_repairs_legacy_0016_with_existing_profile_source_hash():
 
         assert connection.execute(
             text("SELECT version_num FROM alembic_version")
-        ).scalar_one() == "0024"
+        ).scalar_one() == "0025"
         source_hash_columns = [
             column["name"]
             for column in inspect(connection).get_columns("ecosystem_profiles")
@@ -417,4 +431,70 @@ def test_match_request_migration_backfills_existing_acceptance_flags():
         ("pending", 4),
         ("accepted", 1),
     ]
+    engine.dispose()
+
+
+def test_study_fields_migration_check_constraints():
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_ROOT / "alembic"))
+    engine = create_engine("sqlite://", poolclass=StaticPool)
+
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+        connection.execute(
+            text(
+                "INSERT INTO users (id, email, full_name, hashed_password, role) "
+                "VALUES (1, 'f@example.com', 'Founder', 'h', 'founder'), "
+                "(2, 't@example.com', 'Talent', 'h', 'talent')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO founder_profiles (id, user_id, consent_version) "
+                "VALUES (1, 1, 'founder-profile-v1')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO startups ("
+                "id, founder_profile_id, name, description, sector, stage, location, "
+                "business_model, traction_summary, skills, offered_salary_min, "
+                "offered_salary_max, work_mode"
+                ") VALUES ("
+                "1, 1, 'Demo', 'Desc', 'fintech', 'mvp', 'Lahore', "
+                "'Sub', 'Early', '[]', 80000, 200000, 'hybrid'"
+                ")"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO talent_profiles ("
+                "id, user_id, consent_version, expected_salary_min, "
+                "expected_salary_max, preferred_work_mode, employment_type"
+                ") VALUES (1, 2, 'talent-profile-v1', 200000, 400000, 'remote', 'full_time')"
+            )
+        )
+
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(
+                text(
+                    "UPDATE startups SET offered_salary_min = 300000, "
+                    "offered_salary_max = 100000 WHERE id = 1"
+                )
+            )
+
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(
+                text("UPDATE startups SET work_mode = 'office' WHERE id = 1")
+            )
+
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(
+                text(
+                    "UPDATE talent_profiles SET employment_type = 'contract' "
+                    "WHERE id = 1"
+                )
+            )
+
     engine.dispose()

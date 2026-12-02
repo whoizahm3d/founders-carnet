@@ -4,10 +4,12 @@
  * Reuses StartupStage from founder.ts for the stages allowed values.
  */
 
-export type { StartupStage } from './founder';
+import type { WorkMode } from './founder';
+export type { StartupStage, WorkMode } from './founder';
 
 /** Availability options for ecosystem/matching profile. */
 export type TalentAvailability = 'open' | 'limited' | 'closed';
+export type TalentEmploymentType = 'full_time' | 'part_time' | 'internship';
 
 /** One entry in the experience list. */
 export interface ExperienceEntry {
@@ -36,6 +38,10 @@ export interface TalentProfileWrite {
   portfolio_url?: string | null; // https only
   experience?: ExperienceEntry[]; // max 10
   education?: EducationEntry[];   // max 5
+  expected_salary_min?: number | null;
+  expected_salary_max?: number | null;
+  preferred_work_mode?: WorkMode | null;
+  employment_type?: TalentEmploymentType | null;
 }
 
 /** GET /api/v1/talent/me/profile */
@@ -48,6 +54,10 @@ export interface TalentProfileRead {
   portfolio_url: string | null;
   experience: ExperienceEntry[];
   education: EducationEntry[];
+  expected_salary_min: number | null;
+  expected_salary_max: number | null;
+  preferred_work_mode: WorkMode | null;
+  employment_type: TalentEmploymentType | null;
   consent_version: string;
   consented_at: string;
 }

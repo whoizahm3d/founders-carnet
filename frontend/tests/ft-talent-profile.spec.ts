@@ -39,6 +39,10 @@ const TALENT_PROFILE_STUB = {
       end_year: 2018,
     },
   ],
+  expected_salary_min: 200000,
+  expected_salary_max: 400000,
+  preferred_work_mode: 'hybrid',
+  employment_type: 'full_time',
   consent_version: 'talent-profile-v1',
   consented_at: '2026-01-01T00:00:00Z',
 };
@@ -403,5 +407,58 @@ test.describe('Talent profile page', () => {
     await expect(alert).toBeVisible();
     const alertText = await alert.textContent();
     expect(alertText?.toLowerCase()).toMatch(/too many requests|wait|rate/i);
+  });
+
+  test('loads, validates, and saves expected salary, work mode, and employment type', async ({ page }) => {
+    await injectSession(page);
+    await stubUsersMe(page);
+
+    let talentPutBody: Record<string, unknown> | null = null;
+    await page.route('**/api/v1/talent/me/profile', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(TALENT_PROFILE_STUB) });
+      } else {
+        talentPutBody = JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>;
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(TALENT_PROFILE_STUB) });
+      }
+    });
+    await page.route('**/api/v1/matching/me/profile', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ECOSYSTEM_PROFILE_STUB) });
+      } else {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ECOSYSTEM_PROFILE_STUB) });
+      }
+    });
+
+    await page.goto('/talent/profile');
+    const salMin = page.getByLabel('Expected salary, minimum (PKR per month)');
+    const salMax = page.getByLabel('Expected salary, maximum (PKR per month)');
+    const workMode = page.getByLabel('Preferred work mode');
+    const empType = page.getByLabel('Employment type');
+
+    await expect(salMin).toHaveValue('200000');
+    await expect(salMax).toHaveValue('400000');
+    await expect(workMode).toHaveValue('hybrid');
+    await expect(empType).toHaveValue('full_time');
+
+    // Invalid salary range blocks PUT
+    await salMin.fill('500000');
+    await salMax.fill('200000');
+    await page.locator('button[type="submit"]').click();
+    await expect(salMax).toHaveAttribute('aria-invalid', 'true');
+    await expect(salMax).toHaveAttribute('aria-describedby', 'expected-salary-max-error');
+    expect(talentPutBody).toBeNull();
+
+    // Valid edit sends numbers and select strings
+    await salMin.fill('150000');
+    await salMax.fill('300000');
+    await workMode.selectOption('remote');
+    await empType.selectOption('part_time');
+    await page.locator('button[type="submit"]').click();
+    await expect(page.locator('[role="status"]')).toContainText('Profile saved successfully');
+    expect(talentPutBody!['expected_salary_min']).toBe(150000);
+    expect(talentPutBody!['expected_salary_max']).toBe(300000);
+    expect(talentPutBody!['preferred_work_mode']).toBe('remote');
+    expect(talentPutBody!['employment_type']).toBe('part_time');
   });
 });

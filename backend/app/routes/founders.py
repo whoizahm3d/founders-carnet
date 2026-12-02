@@ -185,6 +185,13 @@ def update_startup(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="funding_need_max must be at least funding_need_min",
         )
+    offered_min = changes.get("offered_salary_min", startup.offered_salary_min)
+    offered_max = changes.get("offered_salary_max", startup.offered_salary_max)
+    if offered_min is not None and offered_max is not None and offered_min > offered_max:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="offered_salary_max must be at least offered_salary_min",
+        )
     if "skills" in changes and changes["skills"] is not None:
         changes["skills"] = _normalize_skills(changes["skills"])
     for field, value in changes.items():

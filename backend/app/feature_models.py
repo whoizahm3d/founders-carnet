@@ -11,6 +11,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -26,7 +27,32 @@ class TalentProfile(Base):
     """Talent-specific profile data, including an optional public GitHub link (FR-13)."""
 
     __tablename__ = "talent_profiles"
-    __table_args__ = (UniqueConstraint("user_id", name="uq_talent_profiles_user"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", name="uq_talent_profiles_user"),
+        CheckConstraint(
+            "expected_salary_min IS NULL OR expected_salary_min >= 0",
+            name="ck_talent_profiles_expected_salary_min",
+        ),
+        CheckConstraint(
+            "expected_salary_max IS NULL OR expected_salary_max >= 0",
+            name="ck_talent_profiles_expected_salary_max",
+        ),
+        CheckConstraint(
+            "expected_salary_min IS NULL OR expected_salary_max IS NULL "
+            "OR expected_salary_max >= expected_salary_min",
+            name="ck_talent_profiles_expected_salary_range",
+        ),
+        CheckConstraint(
+            "preferred_work_mode IS NULL OR "
+            "preferred_work_mode IN ('onsite', 'hybrid', 'remote')",
+            name="ck_talent_profiles_preferred_work_mode",
+        ),
+        CheckConstraint(
+            "employment_type IS NULL OR "
+            "employment_type IN ('full_time', 'part_time', 'internship')",
+            name="ck_talent_profiles_employment_type",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(
@@ -38,6 +64,10 @@ class TalentProfile(Base):
     portfolio_url: Mapped[str | None] = mapped_column(String(2048))
     experience: Mapped[list] = mapped_column(JSON, nullable=False, server_default=text("'[]'"))
     education: Mapped[list] = mapped_column(JSON, nullable=False, server_default=text("'[]'"))
+    expected_salary_min: Mapped[float | None] = mapped_column(Numeric(14, 2))
+    expected_salary_max: Mapped[float | None] = mapped_column(Numeric(14, 2))
+    preferred_work_mode: Mapped[str | None] = mapped_column(String(20))
+    employment_type: Mapped[str | None] = mapped_column(String(20))
     consent_version: Mapped[str] = mapped_column(String(80), nullable=False)
     consented_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), nullable=False

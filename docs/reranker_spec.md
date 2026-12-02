@@ -10,7 +10,7 @@ The study covers three matching pairs with one shared model using a `candidate_t
 - startup to investor
 - startup to talent
 
-`offered_salary_min`, `offered_salary_max`, `work_mode`, `expected_salary_min`, `expected_salary_max`, `preferred_work_mode`, and `employment_type` are study-only features that the live product does not collect.
+`offered_salary_min`, `offered_salary_max`, and `work_mode` are optional database columns on `startups` (migration `0025`). `expected_salary_min`, `expected_salary_max`, `preferred_work_mode`, and `employment_type` are optional database columns on `talent_profiles` (migration `0025`).
 
 `team_size` and `is_registered` are stored in the database on `startups` (`team_size` integer 1 to 200, default 1; `is_registered` boolean, default false).
 
@@ -31,9 +31,9 @@ The study covers three matching pairs with one shared model using a `candidate_t
 | `funding_need_max` | PKR, nullable >= `funding_need_min` | DB (`startups.funding_need_max`) |
 | `team_size` | int 1 to 200 (default 1) | DB (`startups.team_size`) |
 | `is_registered` | bool, SECP or NTN (default false) | DB (`startups.is_registered`) |
-| `offered_salary_min` | PKR per month, nullable | Study only |
-| `offered_salary_max` | PKR per month, nullable | Study only |
-| `work_mode` | `onsite`, `hybrid`, `remote` | Study only |
+| `offered_salary_min` | PKR per month, nullable | DB (`startups.offered_salary_min`) |
+| `offered_salary_max` | PKR per month, nullable | DB (`startups.offered_salary_max`) |
+| `work_mode` | `onsite`, `hybrid`, `remote`, nullable | DB (`startups.work_mode`) |
 
 ### Candidate side (`ecosystem_profiles`, all three roles)
 
@@ -55,10 +55,10 @@ The study covers three matching pairs with one shared model using a `candidate_t
 | --- | --- | --- |
 | `has_github` | bool (derived from `github_url`) | Derived from DB (`talent_profiles.github_url`) |
 | `years_experience` | int 0 to 20 (derived from `experience` JSON) | Derived from DB (`talent_profiles.experience`) |
-| `expected_salary_min` | PKR per month | Study only |
-| `expected_salary_max` | PKR per month | Study only |
-| `preferred_work_mode` | `onsite`, `hybrid`, `remote` | Study only |
-| `employment_type` | `full_time`, `part_time`, `internship` | Study only |
+| `expected_salary_min` | PKR per month, nullable | DB (`talent_profiles.expected_salary_min`) |
+| `expected_salary_max` | PKR per month, nullable | DB (`talent_profiles.expected_salary_max`) |
+| `preferred_work_mode` | `onsite`, `hybrid`, `remote`, nullable | DB (`talent_profiles.preferred_work_mode`) |
+| `employment_type` | `full_time`, `part_time`, `internship`, nullable | DB (`talent_profiles.employment_type`) |
 
 ## 3. Model input contract
 

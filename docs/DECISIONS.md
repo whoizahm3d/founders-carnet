@@ -1,5 +1,13 @@
 # Decisions log
 
+## 2026-12-03: Study features added to the database
+
+**Context:** All re-ranker study features now exist in the app, so a model trained on them can run live later.
+**What we found:** `offered_salary_min`, `offered_salary_max`, `work_mode` on startups and `expected_salary_min`, `expected_salary_max`, `preferred_work_mode`, `employment_type` on talent profiles were study-only features.
+**Decision:** Add all seven as nullable columns in migration `0025`, expose them as optional fields in the backend schemas, demo seed, and founder/talent profile forms, keep no verification reset on editing them, and keep the live matching score, weights, and embedding text unchanged.
+**Why:** So the study model and the product use the same inputs.
+**Follow-ups:** The live score still uses the hand-set weights until the re-ranker is evaluated.
+
 ## 2026-12-01: Location is a soft feature for mentor and investor
 
 **Context:** First generated data had 72 percent of pairs killed by the location hard rule (5,419 of 7,538 pairs labeled 0), leaving only about 220 mentor and 244 investor pending pairs.

@@ -2,9 +2,10 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 UserRole = Literal["founder", "talent", "mentor", "investor"]
+WorkMode = Literal["onsite", "hybrid", "remote"]
 
 
 class UserRegisterRequest(BaseModel):
@@ -93,6 +94,19 @@ class StartupCreate(BaseModel):
     funding_need_max: Decimal | None = Field(default=None, ge=0)
     team_size: int = Field(default=1, ge=1, le=200)
     is_registered: bool = False
+    offered_salary_min: Decimal | None = Field(default=None, ge=0)
+    offered_salary_max: Decimal | None = Field(default=None, ge=0)
+    work_mode: WorkMode | None = None
+
+    @model_validator(mode="after")
+    def validate_offered_salary_range(self) -> "StartupCreate":
+        if (
+            self.offered_salary_min is not None
+            and self.offered_salary_max is not None
+            and self.offered_salary_min > self.offered_salary_max
+        ):
+            raise ValueError("offered_salary_max must be at least offered_salary_min")
+        return self
 
 
 class StartupUpdate(BaseModel):
@@ -110,6 +124,19 @@ class StartupUpdate(BaseModel):
     funding_need_max: Decimal | None = Field(default=None, ge=0)
     team_size: int | None = Field(default=None, ge=1, le=200)
     is_registered: bool | None = None
+    offered_salary_min: Decimal | None = Field(default=None, ge=0)
+    offered_salary_max: Decimal | None = Field(default=None, ge=0)
+    work_mode: WorkMode | None = None
+
+    @model_validator(mode="after")
+    def validate_offered_salary_range(self) -> "StartupUpdate":
+        if (
+            self.offered_salary_min is not None
+            and self.offered_salary_max is not None
+            and self.offered_salary_min > self.offered_salary_max
+        ):
+            raise ValueError("offered_salary_max must be at least offered_salary_min")
+        return self
 
 
 class StartupRead(BaseModel):
@@ -130,4 +157,7 @@ class StartupRead(BaseModel):
     funding_need_max: Decimal | None
     team_size: int
     is_registered: bool
+    offered_salary_min: Decimal | None = None
+    offered_salary_max: Decimal | None = None
+    work_mode: WorkMode | None = None
     is_verified: bool
