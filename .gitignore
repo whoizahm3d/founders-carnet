@@ -314,3 +314,6 @@ frontend/screenshots.zip
 # local databases
 *.db
 *.sqlite3
+
+backend/app.db
+*.db
