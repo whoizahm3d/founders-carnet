@@ -145,8 +145,24 @@ def _select_candidates_for_startup(
     return chosen
 
 
+def _investor_ticket_relation(startup: StudyStartup, candidate: StudyCandidate) -> str:
+    if candidate.ticket_min is None and candidate.ticket_max is None:
+        return "fits"
+    if startup.funding_need_min is None and startup.funding_need_max is None:
+        return "below need"
+    s_min = float(startup.funding_need_min or 0)
+    s_max = float(startup.funding_need_max or s_min)
+    c_min = float(candidate.ticket_min or 0)
+    c_max = float(candidate.ticket_max if candidate.ticket_max is not None else c_min)
+    if max(s_min, c_min) <= min(s_max, c_max):
+        return "fits"
+    if c_max < s_min:
+        return "below need"
+    return "above need"
+
+
 def render_for_labeler(startup: StudyStartup, candidate: StudyCandidate) -> str:
-    """Render plain profile text for the LLM labeler without any factor or model scores."""
+    """Render plain profile text and pre-computed facts for the LLM labeler."""
     traction = compute_traction_level(startup.customer_count, startup.monthly_revenue)
     lines = [
         f"Candidate type: {candidate.candidate_type}",
@@ -200,6 +216,58 @@ def render_for_labeler(startup: StudyStartup, candidate: StudyCandidate) -> str:
                 f"- Expected salary (PKR/month): {candidate.expected_salary_min} to {candidate.expected_salary_max}",
                 f"- Preferred work mode: {candidate.preferred_work_mode}",
                 f"- Employment type: {candidate.employment_type}",
+            ]
+        )
+
+    same_sector = (
+        startup.sector.strip().casefold() == candidate.sector.strip().casefold()
+    )
+    stage_match = startup.stage.casefold() in {
+        value.casefold() for value in candidate.stages
+    }
+    startup_skills = {
+        value.strip().casefold() for value in startup.skills or [] if value.strip()
+    }
+    candidate_skills = {
+        value.strip().casefold() for value in candidate.skills or [] if value.strip()
+    }
+    shared_skills = sorted(startup_skills & candidate_skills)
+    same_city = _is_same_city(startup, candidate)
+
+    lines.extend(
+        [
+            "",
+            "Pre-computed facts (correct, do not recompute):",
+            f"- Same sector: {'yes' if same_sector else 'no'}",
+            (
+                "- Candidate preferred stages include the startup stage: "
+                f"{'yes' if stage_match else 'no'}"
+            ),
+            f"- Shared skills: {', '.join(shared_skills) if shared_skills else 'none'}",
+            f"- Same city: {'yes' if same_city else 'no'}",
+        ]
+    )
+    if candidate.candidate_type == "investor":
+        lines.append(
+            "- Ticket range vs funding need: "
+            f"{_investor_ticket_relation(startup, candidate)}"
+        )
+    if candidate.candidate_type == "talent":
+        salary_overlap = compute_salary_fit(startup, candidate) == 1.0
+        work_mode_score = compute_work_mode_fit(startup, candidate)
+        if work_mode_score == 1.0:
+            work_mode_label = "match"
+        elif work_mode_score == 0.5:
+            work_mode_label = "hybrid compromise"
+        else:
+            work_mode_label = "clash"
+        lines.extend(
+            [
+                (
+                    "- Salary overlap (inclusive, touching ranges count as overlap): "
+                    f"{'yes' if salary_overlap else 'no'}"
+                ),
+                f"- Work mode: {work_mode_label}",
             ]
         )
     return "\n".join(lines)

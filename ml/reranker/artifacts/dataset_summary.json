@@ -1,0 +1,33 @@
+{
+  "total_pairs": 8128,
+  "counts_by_split": {
+    "test": 1217,
+    "train": 5698,
+    "validation": 1213
+  },
+  "counts_by_candidate_type": {
+    "investor": 2700,
+    "mentor": 2734,
+    "talent": 2694
+  },
+  "counts_by_label": {
+    "0": 5731,
+    "1": 1856,
+    "2": 472,
+    "3": 69
+  },
+  "hard_rule_share": 0.278666,
+  "pending_label_grade_share": {
+    "0": 0.591165,
+    "1": 0.316561,
+    "2": 0.080505,
+    "3": 0.011769
+  },
+  "startups_per_split": {
+    "test": 30,
+    "train": 140,
+    "validation": 30
+  },
+  "groups_with_fewer_than_2_distinct_labels": 103,
+  "total_groups": 600
+}

@@ -1,5 +1,30 @@
 # Decisions log
 
+## 2026-12-04: Re-ranker evaluation skips empty NDCG groups and uses eligible pairs only
+
+**Context:** The first re-ranker evaluation run counted groups with no relevant item as NDCG 0 and kept hard-rule grade 0 pairs (closed or unverified candidates) in the test set, producing lower scores for every system (for example NDCG@5 0.758). In the live platform, closed and unverified candidates are hard-filtered before scoring.
+**Decision:** Skip groups with no relevant item (where ideal DCG is 0 and NDCG is undefined) when averaging NDCG, and evaluate on eligible pairs only (`--eligible-only`, default true). Do not use earlier numbers such as NDCG@5 0.758 anywhere. Keep the trained re-ranker (`HistGradientBoostingRegressor` with default settings, no hyperparameter tuning, chosen over Ridge on validation NDCG@5; LightGBM skipped) offline for now; live matching continues to use fixed weights.
+**Why:** Evaluating on eligible pairs only matches the live hard-filter behavior, and skipping groups with no relevant item avoids distorting mean NDCG with undefined 0/0 cases.
+**Follow-ups:** Complete the planned blind human check before final report submission: Ali, Shahzeb, and Taha each label about 40 pairs from the held-out test split without seeing model labels, then compute kappa against model labels and NDCG against human labels. Apply the draft text in `docs/report/reranker_report_text.md` to `main.tex`.
+
+## 2026-12-03: Rubric v2: pre-computed facts given to labelers, because the pilot showed factual errors and low agreement; v1 pilot labels discarded
+
+**Context:** The `v1` AI pilot showed factual mistakes by the labelers (salary overlap, stage match, shared skills) and vague boundaries between grades `0` and `1`, producing low inter-model agreement.
+**Decision:** Bump `RUBRIC_VERSION` to `"v2"`. Append a `Pre-computed facts (correct, do not recompute)` block in `render_for_labeler` (same logic as `factors.py` and `hard_rules.py`, in plain words with no cosine or factor numbers), add strict `0`/`1`/`2`/`3` boundary rules in `ml/reranker/rubric.py` and `docs/reranker_spec.md`, and hash `batch_id` from sorted `pair_ids`, `labeler`, and `rubric_version` so `--max-batch` changes never collide. Discard all `v1` pilot labels and re-run the pilot under `v2`.
+**Why:** Removing arithmetic and set-intersection errors from the LLM prompt isolates judgment to the rubric itself and makes `0` vs `1` consistent across models.
+**Follow-ups:** Re-run `pilot select` (or clear `v1` label files) and run both labelers on the pilot under `v2`.
+
+## 2026-12-03: Labeling workflow for the re-ranker study
+
+**Context:** About 5,863 synthetic startup-candidate pairs remain `pending_llm` after hard rules. We need a repeatable, cost-bounded workflow to compute embedding cosine similarity, grade pairs under rubric v1, check inter-model agreement before scaling, and produce the final artifact set.
+**Decision:**
+1. The final label of every pending pair comes from the primary labeler.
+2. A second labeler grades all pilot pairs plus a deterministic 25 percent sample of non-pilot batches (fixed seed) and is used only for agreement statistics.
+3. The pilot (~45 pairs, at least 15 per candidate type) is drawn from `pending_llm` pairs in the `test` split, stratified by candidate type and factor-sum tertile. There are no human labels; the pilot is an AI-only agreement gate (`quadratic_weighted_kappa >= 0.6` and `within_one_agreement >= 0.9` per type with >= 10 pilot pairs) checked before scaling to the full run.
+4. Execution order is fixed: cosine embedding, AI pilot with both labelers, agreement check (and rubric fixes if agreement is poor), primary full run, second 25 percent sample run, and finalize.
+5. Model names, API key environment variable name, and call pacing are configurable via CLI and `ml/reranker/config.py`. API keys are read from environment variables only and are never logged, printed, or written to files.
+**Why:** Separating the primary labeler from the second checker keeps costs bounded while catching rubric ambiguity on a stratified test-split pilot before running all batches.
+**Follow-ups:** Run offline tests, execute the workflow through pilot agreement, and finalize `ml/reranker/artifacts/`.
 ## 2026-12-03: Study features added to the database
 
 **Context:** All re-ranker study features now exist in the app, so a model trained on them can run live later.

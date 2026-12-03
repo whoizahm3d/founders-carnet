@@ -1,1 +1,4 @@
 extend-exclude = ["*.ipynb"]
+
+[lint.per-file-ignores]
+"reranker/**/*.py" = ["BLE001", "TRY004"]

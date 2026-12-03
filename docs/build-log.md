@@ -2,6 +2,41 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-04: Re-ranker offline study completed (rubric v2, HistGradientBoostingRegressor, 5-fold CV)
+
+- **Feature and IDs:** Re-ranker offline study completion, agreement check, and evaluation (`ml/reranker/`); FR-7, NFR-6.
+- **Built and completed:**
+  - Finished the offline re-ranker study on 200 synthetic startups, 140 candidates, and 8,128 pairs: 2,265 pairs received grade 0 by hard rule (closed or unverified), and 5,863 eligible pairs were graded 0 to 3 by `gemini-3.1-flash-lite` under rubric `v2` (pre-computed facts in the prompt; cosine similarity and factor scores hidden).
+  - Second labeler `gemini-3.5-flash-lite` labeled a 1,560-pair sample. Agreement: overall kappa 0.804, mentor 0.858, investor 0.831, talent 0.650, within-one 0.999. The gate (kappa 0.6, within-one 0.9) passed.
+  - Final label distribution across all 8,128 pairs: 0 = 5731, 1 = 1856, 2 = 472, 3 = 69.
+  - Evaluation decision: skip groups with no relevant item (where NDCG is undefined) and evaluate on eligible pairs only, matching the live system's hard filter on closed and unverified candidates. Earlier numbers that counted empty groups as 0 and kept ineligible pairs (such as NDCG@5 0.758) must not be used anywhere.
+  - Model: `HistGradientBoostingRegressor` with default settings (no hyperparameter tuning), chosen over Ridge on validation NDCG@5; LightGBM skipped (not in `ml/requirements.txt`).
+  - Grouped 5-fold CV over all 200 startups (507 eligible groups): NDCG@5 `hist_gb` 0.958 (95 percent CI 0.950 to 0.965), `live_score` 0.859, `cosine_only` 0.865, `random` 0.409; NDCG@3 `0.953`, `0.876`, `0.861`, `0.344`. Paired gain over live: NDCG@5 +0.099 (CI 0.085 to 0.113), NDCG@3 +0.078 (CI 0.062 to 0.094). Paired gain over cosine: NDCG@5 +0.093 (CI 0.080 to 0.107), NDCG@3 +0.092 (CI 0.074 to 0.112).
+  - Hold-out test (30 startups, 75 eligible groups, 861 pairs; only 7 grade 3 pairs): NDCG@5 `hist_gb` 0.952, `live_score` 0.830, `cosine_only` 0.848, no-factors ablation 0.827, `random` 0.433; paired gain over live NDCG@5 +0.122 (CI 0.083 to 0.167).
+  - MRR at grade >= 2 in CV: 0.958 overall vs 0.914 live, driven by talent (0.864 vs 0.575); for mentors and investors live is about equal. No paired MRR test was run, so no significance claim is made for MRR.
+  - Validation permutation importance: `skill_overlap`, `sector_fit`, `availability_fit`, `stage_fit`, and `salary_fit` are top; `cosine_similarity` is low.
+  - Operational note: free-tier Gemini quota (around 500 requests per day per model) slowed labeling; the labeler resumed safely after quota resets.
+  - Drafted `docs/report/reranker_report_text.md` as replacement text for `main.tex` (not yet applied).
+- **Caveats and cut or planned:**
+  - Labels are model-made and checked only by agreement between two Gemini models from the same family; there are no human labels yet.
+  - The model learns the labeling rubric (which uses the same facts as the features), so results show agreement with the rubric rather than better matches for real users. Talent has the weakest agreement (kappa 0.650).
+  - The re-ranker is not part of the live system; live matching still uses fixed weights.
+  - Planned, not done: blind human check before evaluation where Ali, Shahzeb, and Taha each label about 40 pairs from the held-out test split without seeing model labels, then compute kappa against model labels and NDCG against human labels.
+- **Differs from the report?** Yes: draft replacement text is staged in `docs/report/reranker_report_text.md` and recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
+
+## 2026-12-03: Re-ranker cosine embedding, LLM labeling, AI pilot gate, and finalize pipeline
+
+- **Feature and IDs:** Re-ranker offline study labeling pipeline (Stages 1 to 4); FR-7, NFR-6.
+- **Built:**
+  - Stage 1: Added `ml/reranker/match_text.py` (mirroring backend `startup_match_text` and `profile_match_text` with E5 `passage:` prefixing) and `ml/reranker/embed_pairs.py` (`Encoder` protocol, lazy `SentenceTransformerEncoder`, `data/embeddings.npz` SHA-256 cache, `data/pairs_scored.jsonl`). Pinned `sentence-transformers==6.1.0` and `google-genai==2.31.0` in `ml/requirements.txt`.
+  - Stage 2: Added `ml/reranker/rubric.py` (rubric v1 from `docs/reranker_spec.md`), `ml/reranker/labeler_client.py` (`LabelerClient` protocol and `GeminiLabelerClient` with retry/backoff and pacing), and `ml/reranker/label_pairs.py` (balanced batching up to 10, strict JSON validation, append-only resume, deterministic 25 percent sampling for `second`, `--pilot-only`, `--dry-run`).
+  - Stage 3: Added `ml/reranker/pilot.py` (`select` command for stratified test-split pilot) and `ml/reranker/agreement.py` (`artifacts/label_agreement.json` with quadratic weighted kappa, Spearman, exact/within-one agreement, 4x4 confusion matrix, and `pilot_gate`).
+  - Stage 4: Added `ml/reranker/finalize.py` (`artifacts/reranker_pairs_labeled.jsonl`, `artifacts/dataset_summary.json`, `artifacts/manifest.json` with SHA-256 hashes).
+  - Tests and docs: Added `test_embed_pairs.py`, `test_rubric.py`, `test_label_pairs.py`, `test_pilot.py`, `test_agreement.py`, and `test_finalize.py` in `ml/reranker/tests/`; updated `ml/reranker/README.md` and `docs/DECISIONS.md`.
+  - Free-tier quota and pilot update: Added fail-fast `quota_exhausted` handling on daily 429 limits in `labeler_client.py` and `label_pairs.py`, added `--max-batch` (up to 15) and `--max-retries`, and updated `pilot.py select` to whole startup groups (`--pilot-startups`, default 3).
+- **Tested:** Written, not run (code-only task; no pytest, ruff, python, pip, or network calls executed).
+- **Cut or partial:** Live Gemini labeling and embedding runs are left to the user.
+- **Differs from the report?** Yes: the pilot is an AI-only agreement gate between two language models with no human labels, recorded in `docs/DECISIONS.md`.
 ## 2026-12-03: Add seven re-ranker study fields to database, backend, and profile forms
 
 - **Feature and IDs:** Re-ranker study fields promoted to DB columns (`startups.offered_salary_min`, `offered_salary_max`, `work_mode`; `talent_profiles.expected_salary_min`, `expected_salary_max`, `preferred_work_mode`, `employment_type`); FR-1, FR-6, FR-7, NFR-6.

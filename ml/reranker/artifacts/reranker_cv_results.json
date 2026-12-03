@@ -1,0 +1,312 @@
+{
+  "seed": 42,
+  "n_folds": 5,
+  "model_name": "hist_gb",
+  "eligible_only": true,
+  "pair_counts_before_filter": 8128,
+  "pair_counts_after_filter": 5863,
+  "results": {
+    "hist_gb": {
+      "overall": {
+        "num_groups": 507,
+        "ndcg@3": 0.953493,
+        "ndcg@5": 0.958103,
+        "ndcg_groups_ranked": 497,
+        "ndcg_groups_skipped": 10,
+        "mrr_ge2": 0.958064,
+        "mrr_ge2_skipped": 198,
+        "mrr_ge1": 0.982394,
+        "mrr_ge1_skipped": 10
+      },
+      "by_candidate_type": {
+        "mentor": {
+          "num_groups": 169,
+          "ndcg@3": 0.972745,
+          "ndcg@5": 0.977846,
+          "ndcg_groups_ranked": 169,
+          "ndcg_groups_skipped": 0,
+          "mrr_ge2": 0.977541,
+          "mrr_ge2_skipped": 28,
+          "mrr_ge1": 0.997041,
+          "mrr_ge1_skipped": 0
+        },
+        "investor": {
+          "num_groups": 169,
+          "ndcg@3": 0.98335,
+          "ndcg@5": 0.982359,
+          "ndcg_groups_ranked": 168,
+          "ndcg_groups_skipped": 1,
+          "mrr_ge2": 0.975783,
+          "mrr_ge2_skipped": 52,
+          "mrr_ge1": 0.994048,
+          "mrr_ge1_skipped": 1
+        },
+        "talent": {
+          "num_groups": 169,
+          "ndcg@3": 0.901808,
+          "ndcg@5": 0.91178,
+          "ndcg_groups_ranked": 160,
+          "ndcg_groups_skipped": 9,
+          "mrr_ge2": 0.863562,
+          "mrr_ge2_skipped": 118,
+          "mrr_ge1": 0.954688,
+          "mrr_ge1_skipped": 9
+        }
+      },
+      "bootstrap_95_ci_overall": {
+        "ndcg@3": [
+          0.942938,
+          0.962843
+        ],
+        "ndcg@5": [
+          0.9503,
+          0.965487
+        ],
+        "mrr_ge2": [
+          0.940225,
+          0.974444
+        ],
+        "mrr_ge1": [
+          0.973112,
+          0.989982
+        ]
+      }
+    },
+    "live_score": {
+      "overall": {
+        "num_groups": 507,
+        "ndcg@3": 0.87604,
+        "ndcg@5": 0.859299,
+        "ndcg_groups_ranked": 497,
+        "ndcg_groups_skipped": 10,
+        "mrr_ge2": 0.914161,
+        "mrr_ge2_skipped": 198,
+        "mrr_ge1": 0.959129,
+        "mrr_ge1_skipped": 10
+      },
+      "by_candidate_type": {
+        "mentor": {
+          "num_groups": 169,
+          "ndcg@3": 0.958915,
+          "ndcg@5": 0.927968,
+          "ndcg_groups_ranked": 169,
+          "ndcg_groups_skipped": 0,
+          "mrr_ge2": 0.989362,
+          "mrr_ge2_skipped": 28,
+          "mrr_ge1": 1.0,
+          "mrr_ge1_skipped": 0
+        },
+        "investor": {
+          "num_groups": 169,
+          "ndcg@3": 0.921759,
+          "ndcg@5": 0.896349,
+          "ndcg_groups_ranked": 168,
+          "ndcg_groups_skipped": 1,
+          "mrr_ge2": 0.971306,
+          "mrr_ge2_skipped": 52,
+          "mrr_ge1": 0.991922,
+          "mrr_ge1_skipped": 1
+        },
+        "talent": {
+          "num_groups": 169,
+          "ndcg@3": 0.7405,
+          "ndcg@5": 0.747866,
+          "ndcg_groups_ranked": 160,
+          "ndcg_groups_skipped": 9,
+          "mrr_ge2": 0.575156,
+          "mrr_ge2_skipped": 118,
+          "mrr_ge1": 0.881528,
+          "mrr_ge1_skipped": 9
+        }
+      },
+      "bootstrap_95_ci_overall": {
+        "ndcg@3": [
+          0.859206,
+          0.891608
+        ],
+        "ndcg@5": [
+          0.844136,
+          0.873103
+        ],
+        "mrr_ge2": [
+          0.891585,
+          0.937928
+        ],
+        "mrr_ge1": [
+          0.945062,
+          0.971589
+        ]
+      }
+    },
+    "cosine_only": {
+      "overall": {
+        "num_groups": 507,
+        "ndcg@3": 0.861254,
+        "ndcg@5": 0.864873,
+        "ndcg_groups_ranked": 497,
+        "ndcg_groups_skipped": 10,
+        "mrr_ge2": 0.884101,
+        "mrr_ge2_skipped": 198,
+        "mrr_ge1": 0.962494,
+        "mrr_ge1_skipped": 10
+      },
+      "by_candidate_type": {
+        "mentor": {
+          "num_groups": 169,
+          "ndcg@3": 0.909237,
+          "ndcg@5": 0.904819,
+          "ndcg_groups_ranked": 169,
+          "ndcg_groups_skipped": 0,
+          "mrr_ge2": 0.953901,
+          "mrr_ge2_skipped": 28,
+          "mrr_ge1": 0.986391,
+          "mrr_ge1_skipped": 0
+        },
+        "investor": {
+          "num_groups": 169,
+          "ndcg@3": 0.892863,
+          "ndcg@5": 0.887412,
+          "ndcg_groups_ranked": 168,
+          "ndcg_groups_skipped": 1,
+          "mrr_ge2": 0.880342,
+          "mrr_ge2_skipped": 52,
+          "mrr_ge1": 0.982993,
+          "mrr_ge1_skipped": 1
+        },
+        "talent": {
+          "num_groups": 169,
+          "ndcg@3": 0.777382,
+          "ndcg@5": 0.799013,
+          "ndcg_groups_ranked": 160,
+          "ndcg_groups_skipped": 9,
+          "mrr_ge2": 0.699751,
+          "mrr_ge2_skipped": 118,
+          "mrr_ge1": 0.915729,
+          "mrr_ge1_skipped": 9
+        }
+      },
+      "bootstrap_95_ci_overall": {
+        "ndcg@3": [
+          0.841519,
+          0.879308
+        ],
+        "ndcg@5": [
+          0.849066,
+          0.879284
+        ],
+        "mrr_ge2": [
+          0.85837,
+          0.906497
+        ],
+        "mrr_ge1": [
+          0.949349,
+          0.97438
+        ]
+      }
+    },
+    "random_order": {
+      "overall": {
+        "num_groups": 507,
+        "ndcg@3": 0.343981,
+        "ndcg@5": 0.409188,
+        "ndcg_groups_ranked": 497,
+        "ndcg_groups_skipped": 10,
+        "mrr_ge2": 0.359807,
+        "mrr_ge2_skipped": 198,
+        "mrr_ge1": 0.60943,
+        "mrr_ge1_skipped": 10
+      },
+      "by_candidate_type": {
+        "mentor": {
+          "num_groups": 169,
+          "ndcg@3": 0.32918,
+          "ndcg@5": 0.403034,
+          "ndcg_groups_ranked": 169,
+          "ndcg_groups_skipped": 0,
+          "mrr_ge2": 0.385121,
+          "mrr_ge2_skipped": 28,
+          "mrr_ge1": 0.650916,
+          "mrr_ge1_skipped": 0
+        },
+        "investor": {
+          "num_groups": 169,
+          "ndcg@3": 0.307895,
+          "ndcg@5": 0.378028,
+          "ndcg_groups_ranked": 168,
+          "ndcg_groups_skipped": 1,
+          "mrr_ge2": 0.340819,
+          "mrr_ge2_skipped": 52,
+          "mrr_ge1": 0.568441,
+          "mrr_ge1_skipped": 1
+        },
+        "talent": {
+          "num_groups": 169,
+          "ndcg@3": 0.397504,
+          "ndcg@5": 0.448406,
+          "ndcg_groups_ranked": 160,
+          "ndcg_groups_skipped": 9,
+          "mrr_ge2": 0.333381,
+          "mrr_ge2_skipped": 118,
+          "mrr_ge1": 0.608649,
+          "mrr_ge1_skipped": 9
+        }
+      },
+      "bootstrap_95_ci_overall": {
+        "ndcg@3": [
+          0.317772,
+          0.373078
+        ],
+        "ndcg@5": [
+          0.385,
+          0.435684
+        ],
+        "mrr_ge2": [
+          0.324644,
+          0.393831
+        ],
+        "mrr_ge1": [
+          0.577044,
+          0.64398
+        ]
+      }
+    }
+  },
+  "paired_differences": {
+    "hist_gb_minus_live_score": {
+      "ndcg@3": {
+        "mean_diff": 0.077559,
+        "ci_95": [
+          0.062019,
+          0.094346
+        ],
+        "share_positive": 1.0
+      },
+      "ndcg@5": {
+        "mean_diff": 0.098895,
+        "ci_95": [
+          0.084608,
+          0.113287
+        ],
+        "share_positive": 1.0
+      }
+    },
+    "hist_gb_minus_cosine_only": {
+      "ndcg@3": {
+        "mean_diff": 0.092344,
+        "ci_95": [
+          0.074184,
+          0.112015
+        ],
+        "share_positive": 1.0
+      },
+      "ndcg@5": {
+        "mean_diff": 0.093449,
+        "ci_95": [
+          0.079883,
+          0.107483
+        ],
+        "share_positive": 1.0
+      }
+    }
+  }
+}

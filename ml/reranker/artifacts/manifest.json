@@ -1,0 +1,36 @@
+{
+  "dataset_name": "founders_carnet_reranker_study_v1",
+  "rubric_version": "v2",
+  "seed": 42,
+  "generator_git_commit": "430e29cdc642c841471a1b8b494795de49447df7",
+  "embedding_model": "intfloat/multilingual-e5-base",
+  "labelers": {
+    "primary": [
+      "gemini-3.1-flash-lite"
+    ],
+    "second": [
+      "gemini-3.5-flash-lite"
+    ]
+  },
+  "num_calls": {
+    "primary": 510,
+    "second": 259
+  },
+  "labeling_date_range": {
+    "min": "2026-12-03T00:11:14.271068+00:00",
+    "max": "2026-12-03T21:42:05.851525+00:00"
+  },
+  "artifacts_sha256": {
+    "reranker_pairs_labeled.jsonl": "2a651481d272fa06f65a2e90b652c70c42fdac3eab74597b441437846fd5dfb7",
+    "dataset_summary.json": "4b725a388b99830e676be56db371b53352774f8da1a744ae786ef0bf95bcfb97",
+    "label_agreement.json": "211da33bf7909aa2d7d3b2eaacf767330b757b7533a146cc3892a69f071c9e4b"
+  },
+  "counts": {
+    "total_pairs": 8128,
+    "hard_rule": 2265,
+    "primary_labeled": 5863,
+    "second_labeled": 1560,
+    "pilot_pairs": 106
+  },
+  "honesty_statement": "Synthetic startup-candidate pairs labeled by a language model using rubric v1 and checked against a second language model on a stratified test-split pilot; not evidence of real user choices."
+}
