@@ -42,6 +42,10 @@ const TALENT_PROFILE_STUB = {
       end_year: 2018,
     },
   ],
+  expected_salary_min: 200000,
+  expected_salary_max: 400000,
+  preferred_work_mode: 'hybrid',
+  employment_type: 'full_time',
   consent_version: 'talent-profile-v1',
   consented_at: '2026-01-01T00:00:00Z',
 };

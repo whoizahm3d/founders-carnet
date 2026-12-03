@@ -133,3 +133,58 @@ def test_startup_team_size_validation_limits_and_null_patch():
         json={"is_registered": None},
     )
     assert clear_registered.status_code == 422
+
+
+def test_startup_salary_and_work_mode_round_trip_and_validation():
+    headers = _create_founder_headers("startup-study-fields@example.com")
+
+    default_res = client.post(
+        "/api/v1/founders/me/startups",
+        headers=headers,
+        json=_base_startup_payload(),
+    )
+    assert default_res.status_code == 201, default_res.text
+    default_body = default_res.json()
+    assert default_body["offered_salary_min"] is None
+    assert default_body["offered_salary_max"] is None
+    assert default_body["work_mode"] is None
+
+    updated = client.patch(
+        f"/api/v1/founders/me/startups/{default_body['id']}",
+        headers=headers,
+        json={
+            "offered_salary_min": 80000,
+            "offered_salary_max": 200000,
+            "work_mode": "hybrid",
+        },
+    )
+    assert updated.status_code == 200, updated.text
+    assert float(updated.json()["offered_salary_min"]) == 80000.0
+    assert float(updated.json()["offered_salary_max"]) == 200000.0
+    assert updated.json()["work_mode"] == "hybrid"
+
+    fetched = client.get("/api/v1/founders/me/startups", headers=headers)
+    assert fetched.status_code == 200
+    assert float(fetched.json()[0]["offered_salary_min"]) == 80000.0
+    assert float(fetched.json()[0]["offered_salary_max"]) == 200000.0
+    assert fetched.json()[0]["work_mode"] == "hybrid"
+
+    # 422 cases: negative, min > max, bad work_mode
+    bad_range = {
+        **_base_startup_payload(),
+        "offered_salary_min": 300000,
+        "offered_salary_max": 100000,
+    }
+    assert client.post("/api/v1/founders/me/startups", headers=headers, json=bad_range).status_code == 422
+
+    bad_neg = {**_base_startup_payload(), "offered_salary_min": -1}
+    assert client.post("/api/v1/founders/me/startups", headers=headers, json=bad_neg).status_code == 422
+
+    bad_mode = {**_base_startup_payload(), "work_mode": "office"}
+    assert client.post("/api/v1/founders/me/startups", headers=headers, json=bad_mode).status_code == 422
+
+    assert client.patch(
+        f"/api/v1/founders/me/startups/{default_body['id']}",
+        headers=headers,
+        json={"offered_salary_min": 250000},
+    ).status_code == 422

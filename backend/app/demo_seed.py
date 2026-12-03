@@ -43,6 +43,8 @@ _STARTUP_DETAILS = {
         "skills": ["fintech", "accounting", "payments"],
         "team_size": 6,
         "is_registered": True,
+        "offered_salary": (200_000, 400_000),
+        "work_mode": "hybrid",
     },
     "Mehran Works": {
         "description": "B2B SaaS for Pakistani distributors coordinating inventory and orders.",
@@ -54,6 +56,8 @@ _STARTUP_DETAILS = {
         "skills": ["b2b saas", "inventory", "operations"],
         "team_size": 3,
         "is_registered": False,
+        "offered_salary": (80_000, 200_000),
+        "work_mode": "hybrid",
     },
     "Chenab Pay": {
         "description": "Digital merchant billing and payment tools for Lahore retailers.",
@@ -65,6 +69,8 @@ _STARTUP_DETAILS = {
         "skills": ["payments", "merchant billing", "fintech"],
         "team_size": 8,
         "is_registered": True,
+        "offered_salary": (400_000, 800_000),
+        "work_mode": "onsite",
     },
     "Indus Logistics": {
         "description": "Supply-chain coordination for regional wholesalers and retailers.",
@@ -76,6 +82,8 @@ _STARTUP_DETAILS = {
         "skills": ["supply chain", "logistics", "operations"],
         "team_size": 5,
         "is_registered": True,
+        "offered_salary": (200_000, 400_000),
+        "work_mode": "onsite",
     },
     "Ravi Health": {
         "description": "Clinic workflow software for appointment and follow-up management.",
@@ -87,6 +95,8 @@ _STARTUP_DETAILS = {
         "skills": ["healthtech", "clinic operations", "software"],
         "team_size": 2,
         "is_registered": False,
+        "offered_salary": (80_000, 200_000),
+        "work_mode": "remote",
     },
     "Korangi Tech": {
         "description": "Energy monitoring software for small commercial buildings.",
@@ -98,6 +108,8 @@ _STARTUP_DETAILS = {
         "skills": ["climate tech", "energy", "software"],
         "team_size": 2,
         "is_registered": False,
+        "offered_salary": (25_000, 60_000),
+        "work_mode": "remote",
     },
     "Bolan Commerce": {
         "description": "Online ordering tools for independent Pakistani retailers.",
@@ -109,6 +121,8 @@ _STARTUP_DETAILS = {
         "skills": ["e-commerce", "retail", "payments"],
         "team_size": 4,
         "is_registered": False,
+        "offered_salary": (80_000, 200_000),
+        "work_mode": "onsite",
     },
 }
 
@@ -190,6 +204,9 @@ def seed_demo(db: Session, password: str, *, encoder=None) -> None:
                 funding_need_max=details["funding"][1],
                 team_size=details["team_size"],
                 is_registered=details["is_registered"],
+                offered_salary_min=details["offered_salary"][0],
+                offered_salary_max=details["offered_salary"][1],
+                work_mode=details["work_mode"],
                 is_verified=verified,
             )
             db.add(startup)
@@ -211,6 +228,9 @@ def seed_demo(db: Session, password: str, *, encoder=None) -> None:
             startup.funding_need_max = details["funding"][1]
             startup.team_size = details["team_size"]
             startup.is_registered = details["is_registered"]
+            startup.offered_salary_min = details["offered_salary"][0]
+            startup.offered_salary_max = details["offered_salary"][1]
+            startup.work_mode = details["work_mode"]
             startup.is_verified = verified
         founders[startup_name] = (user, startup)
 
@@ -233,6 +253,10 @@ def seed_demo(db: Session, password: str, *, encoder=None) -> None:
             "headline": "Backend developer",
             "experience": [{"title": "Backend developer", "skills": ["PostgreSQL", "distributed queues"]}],
             "education": [],
+            "expected_salary_min": 200_000,
+            "expected_salary_max": 400_000,
+            "preferred_work_mode": "hybrid",
+            "employment_type": "full_time",
             "consent_version": "talent-profile-v1",
         },
     )

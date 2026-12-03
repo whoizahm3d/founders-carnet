@@ -242,3 +242,40 @@ def test_portfolio_url_requires_https():
     payload = {**FULL_PAYLOAD, "portfolio_url": "http://portfolio.example.com"}
     resp = client.put("/api/v1/talent/me/profile", headers=headers, json=payload)
     assert resp.status_code == 422, resp.text
+
+
+def test_talent_salary_work_mode_and_employment_type_round_trip_and_422():
+    headers = _register_and_login("talent-study-fields@example.com")
+    payload = {
+        **FULL_PAYLOAD,
+        "expected_salary_min": 200000,
+        "expected_salary_max": 400000,
+        "preferred_work_mode": "remote",
+        "employment_type": "full_time",
+    }
+    saved = client.put("/api/v1/talent/me/profile", headers=headers, json=payload)
+    assert saved.status_code == 200, saved.text
+    body = saved.json()
+    assert float(body["expected_salary_min"]) == 200000.0
+    assert float(body["expected_salary_max"]) == 400000.0
+    assert body["preferred_work_mode"] == "remote"
+    assert body["employment_type"] == "full_time"
+
+    fetched = client.get("/api/v1/talent/me/profile", headers=headers)
+    assert fetched.status_code == 200, fetched.text
+    assert float(fetched.json()["expected_salary_min"]) == 200000.0
+    assert float(fetched.json()["expected_salary_max"]) == 400000.0
+    assert fetched.json()["preferred_work_mode"] == "remote"
+    assert fetched.json()["employment_type"] == "full_time"
+
+    for invalid_patch in (
+        {"expected_salary_min": -100},
+        {"expected_salary_min": 500000, "expected_salary_max": 200000},
+        {"preferred_work_mode": "anywhere"},
+        {"employment_type": "freelance"},
+    ):
+        bad = {**FULL_PAYLOAD, **invalid_patch}
+        assert (
+            client.put("/api/v1/talent/me/profile", headers=headers, json=bad).status_code
+            == 422
+        )

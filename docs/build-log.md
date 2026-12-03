@@ -37,6 +37,17 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** Written, not run (code-only task; no pytest, ruff, python, pip, or network calls executed).
 - **Cut or partial:** Live Gemini labeling and embedding runs are left to the user.
 - **Differs from the report?** Yes: the pilot is an AI-only agreement gate between two language models with no human labels, recorded in `docs/DECISIONS.md`.
+## 2026-12-03: Add seven re-ranker study fields to database, backend, and profile forms
+
+- **Feature and IDs:** Re-ranker study fields promoted to DB columns (`startups.offered_salary_min`, `offered_salary_max`, `work_mode`; `talent_profiles.expected_salary_min`, `expected_salary_max`, `preferred_work_mode`, `employment_type`); FR-1, FR-6, FR-7, NFR-6.
+- **Built:**
+  - Migration `0025_startup_and_talent_study_fields.py` adding the seven nullable columns with SQLite-safe check constraints.
+  - Updated `Startup`, `TalentProfile`, `schemas.py`, `feature_schemas.py`, `founders.py`, `intelligence.py`, and `demo_seed.py`.
+  - Updated `frontend/src/types/founder.ts`, `frontend/src/types/talent.ts`, `founder/profile/page.tsx`, and `talent/profile/page.tsx` with accessible optional inputs, range validation, and `aria-describedby` error binding.
+  - Extended backend tests (`test_migrations.py`, `test_startup_fields.py`, `test_talent_profile_fields.py`) and Playwright specs (`ft-founder-profile.spec.ts`, `ft-talent-profile.spec.ts`, `ft-talent-dashboard.spec.ts`, `ft-09`, `ft-11`, `ft-12`).
+- **Tested:** Written, not run (code-only task; no pytest, ruff, alembic, tsc, lint, build, or Playwright commands executed).
+- **Cut or partial:** Live matching score, weights, and embedding inputs remain unchanged.
+- **Differs from the report?** Yes. Recorded in `docs/DECISIONS.md` and `docs/pending-report-changes.md`.
 
 ## 2026-12-01: Re-ranker study spec, startup team_size/is_registered fields, and synthetic pair generator (Stages 1 to 3)
 

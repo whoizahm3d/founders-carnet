@@ -5,6 +5,7 @@
  */
 
 export type StartupStage = 'idea' | 'mvp' | 'growth' | 'scaling';
+export type WorkMode = 'onsite' | 'hybrid' | 'remote';
 
 export interface FounderProfileRead {
   id: number;
@@ -36,6 +37,9 @@ export interface StartupRead {
   funding_need_max: number | null;
   team_size: number;
   is_registered: boolean;
+  offered_salary_min: number | null;
+  offered_salary_max: number | null;
+  work_mode: WorkMode | null;
   is_verified: boolean;
 }
 
@@ -54,6 +58,9 @@ export interface StartupCreate {
   funding_need_max?: number | null;
   team_size?: number;
   is_registered?: boolean;
+  offered_salary_min?: number | null;
+  offered_salary_max?: number | null;
+  work_mode?: WorkMode | null;
 }
 
 export interface StartupUpdate {
@@ -71,6 +78,9 @@ export interface StartupUpdate {
   funding_need_max?: number | null;
   team_size?: number;
   is_registered?: boolean;
+  offered_salary_min?: number | null;
+  offered_salary_max?: number | null;
+  work_mode?: WorkMode | null;
 }
 
 export type StartupVerificationStatus = 'pending' | 'approved' | 'rejected';

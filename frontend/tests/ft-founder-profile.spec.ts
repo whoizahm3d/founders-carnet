@@ -38,6 +38,9 @@ const STARTUP_STUB = {
   customer_count: 12,
   team_size: 6,
   is_registered: true,
+  offered_salary_min: 80000,
+  offered_salary_max: 200000,
+  work_mode: 'hybrid',
   skills: ['Python', 'React'],
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
@@ -458,5 +461,69 @@ test.describe('Founder profile page', () => {
     expect(typeof patchPayload!['team_size']).toBe('number');
     expect(patchPayload!['is_registered']).toBe(true);
     expect(typeof patchPayload!['is_registered']).toBe('boolean');
+  });
+
+  test('Offered salary and work mode load, block invalid range, and send typed values', async ({ page }) => {
+    await injectSession(page);
+    await stubUsersMe(page);
+
+    await page.route('**/api/v1/founders/me/profile', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(PROFILE_STUB),
+      })
+    );
+    await page.route('**/api/v1/founders/me/startups', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([STARTUP_STUB]),
+      })
+    );
+    await page.route('**/api/v1/founders/me/startups/1/verification-request', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(VERIF_PENDING),
+      })
+    );
+
+    let patchPayload: Record<string, unknown> | null = null;
+    await page.route('**/api/v1/founders/me/startups/1', async (route) => {
+      patchPayload = JSON.parse(route.request().postData() || '{}') as Record<string, unknown>;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(STARTUP_STUB),
+      });
+    });
+
+    await page.goto('/founder/profile');
+    const salMin = page.getByLabel('Offered salary, minimum (PKR per month)');
+    const salMax = page.getByLabel('Offered salary, maximum (PKR per month)');
+    const workModeSelect = page.getByLabel('Work mode');
+
+    await expect(salMin).toHaveValue('80000');
+    await expect(salMax).toHaveValue('200000');
+    await expect(workModeSelect).toHaveValue('hybrid');
+
+    // Invalid range blocks PATCH
+    await salMin.fill('300000');
+    await salMax.fill('100000');
+    await page.click('button[type="submit"]');
+    await expect(salMax).toHaveAttribute('aria-invalid', 'true');
+    await expect(salMax).toHaveAttribute('aria-describedby', 'offered-salary-max-input-error');
+    expect(patchPayload).toBeNull();
+
+    // Valid edit sends numbers and selected work_mode
+    await salMin.fill('120000');
+    await salMax.fill('250000');
+    await workModeSelect.selectOption('remote');
+    await page.click('button[type="submit"]');
+    await expect(page.locator('[role="status"]')).toContainText('Profile saved successfully');
+    expect(patchPayload!['offered_salary_min']).toBe(120000);
+    expect(patchPayload!['offered_salary_max']).toBe(250000);
+    expect(patchPayload!['work_mode']).toBe('remote');
   });
 });
