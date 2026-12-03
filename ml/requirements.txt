@@ -13,7 +13,7 @@ pydantic==2.14.1
 # Shared numerical and classifier dependencies
 numpy==2.4.6
 scikit-learn==1.9.1
-pytest==8.3.4
+pytest==9.0.3
 
 # Offline re-ranker study (embedding parity and Gemini labeling)
 sentence-transformers==6.1.0
