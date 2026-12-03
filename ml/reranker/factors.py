@@ -4,6 +4,34 @@ from ml.reranker.schemas import StudyCandidate, StudyStartup
 
 _TRACTION_ORDER = {"none": 0, "early": 1, "moderate": 2, "strong": 3}
 
+MATCH_WEIGHTS: dict[str, float] = {
+    "sector_fit": 0.25,
+    "stage_fit": 0.20,
+    "skill_overlap": 0.25,
+    "availability_fit": 0.15,
+    "ticket_fit": 0.15,
+}
+SEMANTIC_SIMILARITY_WEIGHT = 0.5
+
+
+def weighted_match_score(factors: dict[str, float]) -> float:
+    """Compute the weighted factor score matching backend weighted_match_score."""
+    return round(
+        sum(factors[key] * weight for key, weight in MATCH_WEIGHTS.items()), 6
+    )
+
+
+def combined_match_score(
+    similarity: float, factors: dict[str, float]
+) -> tuple[float, float]:
+    """Blend cosine similarity with weighted factors matching backend combined_match_score."""
+    normalized_similarity = max(0.0, min(1.0, float(similarity)))
+    factor_score = weighted_match_score(factors)
+    combined = normalized_similarity * SEMANTIC_SIMILARITY_WEIGHT + factor_score * (
+        1.0 - SEMANTIC_SIMILARITY_WEIGHT
+    )
+    return normalized_similarity, round(combined, 6)
+
 
 def score_profile(startup: StudyStartup, candidate: StudyCandidate) -> dict[str, float]:
     """Compute the five matching factors using the exact backend formulas."""

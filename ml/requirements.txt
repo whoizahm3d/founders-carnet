@@ -15,6 +15,10 @@ numpy==2.4.6
 scikit-learn==1.9.1
 pytest==8.3.4
 
+# Offline re-ranker study (embedding parity and Gemini labeling)
+sentence-transformers==6.1.0
+google-genai==2.31.0
+
 # Optional: only needed when there is no local Roman-Urdu-Parl folder on disk
 # (the notebook falls back to the Hugging Face metadata API).
 # Not yet installed in .venv. Install with:

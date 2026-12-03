@@ -86,6 +86,19 @@ def test_render_for_labeler_excludes_factor_and_model_keys():
         rendered = render_for_labeler(startups[0], candidate)
         for key in forbidden:
             assert key not in rendered
+        assert "Pre-computed facts (correct, do not recompute):" in rendered
+        assert "- Same sector:" in rendered
+        assert "- Candidate preferred stages include the startup stage:" in rendered
+        assert "- Shared skills:" in rendered
+        assert "- Same city:" in rendered
+        if candidate.candidate_type == "investor":
+            assert "- Ticket range vs funding need:" in rendered
+        if candidate.candidate_type == "talent":
+            assert (
+                "- Salary overlap (inclusive, touching ranges count as overlap):"
+                in rendered
+            )
+            assert "- Work mode:" in rendered
 
 
 def test_run_build_pairs_writes_summary_and_jsonl(tmp_path: Path):
@@ -94,7 +107,7 @@ def test_run_build_pairs_writes_summary_and_jsonl(tmp_path: Path):
     assert pairs_path.exists()
     assert summary_path.exists()
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
-    assert summary["rubric_version"] == "v1"
+    assert summary["rubric_version"] == "v2"
     assert set(summary["candidate_types"]) == {"investor", "mentor", "talent"}
 
 

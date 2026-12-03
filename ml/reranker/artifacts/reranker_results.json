@@ -1,0 +1,574 @@
+{
+  "seed": 42,
+  "lightgbm_status": "skipped: lightgbm is not in ml/requirements.txt",
+  "eligible_only": true,
+  "test_pair_counts_before_filter": 1217,
+  "test_pair_counts_after_filter": 861,
+  "validation_comparison": {
+    "ridge": {
+      "overall": {
+        "num_groups": 90,
+        "ndcg@3": 0.868746,
+        "ndcg@5": 0.890246,
+        "ndcg_groups_ranked": 68,
+        "ndcg_groups_skipped": 22,
+        "mrr_ge2": 0.876812,
+        "mrr_ge2_skipped": 44,
+        "mrr_ge1": 0.954307,
+        "mrr_ge1_skipped": 22
+      },
+      "by_candidate_type": {
+        "mentor": {
+          "num_groups": 30,
+          "ndcg@3": 0.941489,
+          "ndcg@5": 0.930271,
+          "ndcg_groups_ranked": 23,
+          "ndcg_groups_skipped": 7,
+          "mrr_ge2": 0.95,
+          "mrr_ge2_skipped": 10,
+          "mrr_ge1": 0.956522,
+          "mrr_ge1_skipped": 7
+        },
+        "investor": {
+          "num_groups": 30,
+          "ndcg@3": 0.858674,
+          "ndcg@5": 0.885712,
+          "ndcg_groups_ranked": 23,
+          "ndcg_groups_skipped": 7,
+          "mrr_ge2": 0.837963,
+          "mrr_ge2_skipped": 12,
+          "mrr_ge1": 0.962733,
+          "mrr_ge1_skipped": 7
+        },
+        "talent": {
+          "num_groups": 30,
+          "ndcg@3": 0.803225,
+          "ndcg@5": 0.853142,
+          "ndcg_groups_ranked": 22,
+          "ndcg_groups_skipped": 8,
+          "mrr_ge2": 0.78125,
+          "mrr_ge2_skipped": 22,
+          "mrr_ge1": 0.943182,
+          "mrr_ge1_skipped": 8
+        }
+      }
+    },
+    "hist_gb": {
+      "overall": {
+        "num_groups": 90,
+        "ndcg@3": 0.928082,
+        "ndcg@5": 0.934665,
+        "ndcg_groups_ranked": 68,
+        "ndcg_groups_skipped": 22,
+        "mrr_ge2": 0.963768,
+        "mrr_ge2_skipped": 44,
+        "mrr_ge1": 0.971814,
+        "mrr_ge1_skipped": 22
+      },
+      "by_candidate_type": {
+        "mentor": {
+          "num_groups": 30,
+          "ndcg@3": 0.966124,
+          "ndcg@5": 0.960137,
+          "ndcg_groups_ranked": 23,
+          "ndcg_groups_skipped": 7,
+          "mrr_ge2": 0.975,
+          "mrr_ge2_skipped": 10,
+          "mrr_ge1": 0.978261,
+          "mrr_ge1_skipped": 7
+        },
+        "investor": {
+          "num_groups": 30,
+          "ndcg@3": 0.906623,
+          "ndcg@5": 0.937595,
+          "ndcg_groups_ranked": 23,
+          "ndcg_groups_skipped": 7,
+          "mrr_ge2": 0.935185,
+          "mrr_ge2_skipped": 12,
+          "mrr_ge1": 0.967391,
+          "mrr_ge1_skipped": 7
+        },
+        "talent": {
+          "num_groups": 30,
+          "ndcg@3": 0.910746,
+          "ndcg@5": 0.90497,
+          "ndcg_groups_ranked": 22,
+          "ndcg_groups_skipped": 8,
+          "mrr_ge2": 1.0,
+          "mrr_ge2_skipped": 22,
+          "mrr_ge1": 0.969697,
+          "mrr_ge1_skipped": 8
+        }
+      }
+    }
+  },
+  "chosen_model_name": "hist_gb",
+  "test_results": {
+    "hist_gb": {
+      "overall": {
+        "num_groups": 75,
+        "ndcg@3": 0.940221,
+        "ndcg@5": 0.951733,
+        "ndcg_groups_ranked": 73,
+        "ndcg_groups_skipped": 2,
+        "mrr_ge2": 0.941057,
+        "mrr_ge2_skipped": 34,
+        "mrr_ge1": 0.981735,
+        "mrr_ge1_skipped": 2
+      },
+      "by_candidate_type": {
+        "mentor": {
+          "num_groups": 25,
+          "ndcg@3": 0.97381,
+          "ndcg@5": 0.967259,
+          "ndcg_groups_ranked": 25,
+          "ndcg_groups_skipped": 0,
+          "mrr_ge2": 0.94697,
+          "mrr_ge2_skipped": 3,
+          "mrr_ge1": 1.0,
+          "mrr_ge1_skipped": 0
+        },
+        "investor": {
+          "num_groups": 25,
+          "ndcg@3": 0.994957,
+          "ndcg@5": 0.996705,
+          "ndcg_groups_ranked": 24,
+          "ndcg_groups_skipped": 1,
+          "mrr_ge2": 1.0,
+          "mrr_ge2_skipped": 11,
+          "mrr_ge1": 1.0,
+          "mrr_ge1_skipped": 1
+        },
+        "talent": {
+          "num_groups": 25,
+          "ndcg@3": 0.850495,
+          "ndcg@5": 0.890588,
+          "ndcg_groups_ranked": 24,
+          "ndcg_groups_skipped": 1,
+          "mrr_ge2": 0.75,
+          "mrr_ge2_skipped": 20,
+          "mrr_ge1": 0.944444,
+          "mrr_ge1_skipped": 1
+        }
+      },
+      "bootstrap_95_ci_overall": {
+        "ndcg@3": [
+          0.906321,
+          0.970037
+        ],
+        "ndcg@5": [
+          0.931778,
+          0.970666
+        ],
+        "mrr_ge2": [
+          0.880944,
+          0.988372
+        ],
+        "mrr_ge1": [
+          0.95494,
+          1.0
+        ]
+      }
+    },
+    "hist_gb_no_factors": {
+      "overall": {
+        "num_groups": 75,
+        "ndcg@3": 0.831067,
+        "ndcg@5": 0.826736,
+        "ndcg_groups_ranked": 73,
+        "ndcg_groups_skipped": 2,
+        "mrr_ge2": 0.805285,
+        "mrr_ge2_skipped": 34,
+        "mrr_ge1": 0.941781,
+        "mrr_ge1_skipped": 2
+      },
+      "by_candidate_type": {
+        "mentor": {
+          "num_groups": 25,
+          "ndcg@3": 0.890322,
+          "ndcg@5": 0.871866,
+          "ndcg_groups_ranked": 25,
+          "ndcg_groups_skipped": 0,
+          "mrr_ge2": 0.863636,
+          "mrr_ge2_skipped": 3,
+          "mrr_ge1": 1.0,
+          "mrr_ge1_skipped": 0
+        },
+        "investor": {
+          "num_groups": 25,
+          "ndcg@3": 0.881156,
+          "ndcg@5": 0.844203,
+          "ndcg_groups_ranked": 24,
+          "ndcg_groups_skipped": 1,
+          "mrr_ge2": 0.821429,
+          "mrr_ge2_skipped": 11,
+          "mrr_ge1": 1.0,
+          "mrr_ge1_skipped": 1
+        },
+        "talent": {
+          "num_groups": 25,
+          "ndcg@3": 0.719256,
+          "ndcg@5": 0.76226,
+          "ndcg_groups_ranked": 24,
+          "ndcg_groups_skipped": 1,
+          "mrr_ge2": 0.503333,
+          "mrr_ge2_skipped": 20,
+          "mrr_ge1": 0.822917,
+          "mrr_ge1_skipped": 1
+        }
+      },
+      "bootstrap_95_ci_overall": {
+        "ndcg@3": [
+          0.773163,
+          0.885212
+        ],
+        "ndcg@5": [
+          0.782445,
+          0.869946
+        ],
+        "mrr_ge2": [
+          0.722358,
+          0.891673
+        ],
+        "mrr_ge1": [
+          0.901826,
+          0.97686
+        ]
+      }
+    },
+    "cosine_only": {
+      "overall": {
+        "num_groups": 75,
+        "ndcg@3": 0.846676,
+        "ndcg@5": 0.847765,
+        "ndcg_groups_ranked": 73,
+        "ndcg_groups_skipped": 2,
+        "mrr_ge2": 0.848238,
+        "mrr_ge2_skipped": 34,
+        "mrr_ge1": 0.965068,
+        "mrr_ge1_skipped": 2
+      },
+      "by_candidate_type": {
+        "mentor": {
+          "num_groups": 25,
+          "ndcg@3": 0.933518,
+          "ndcg@5": 0.906116,
+          "ndcg_groups_ranked": 25,
+          "ndcg_groups_skipped": 0,
+          "mrr_ge2": 0.931818,
+          "mrr_ge2_skipped": 3,
+          "mrr_ge1": 1.0,
+          "mrr_ge1_skipped": 0
+        },
+        "investor": {
+          "num_groups": 25,
+          "ndcg@3": 0.879358,
+          "ndcg@5": 0.844764,
+          "ndcg_groups_ranked": 24,
+          "ndcg_groups_skipped": 1,
+          "mrr_ge2": 0.809524,
+          "mrr_ge2_skipped": 11,
+          "mrr_ge1": 1.0,
+          "mrr_ge1_skipped": 1
+        },
+        "talent": {
+          "num_groups": 25,
+          "ndcg@3": 0.723533,
+          "ndcg@5": 0.789983,
+          "ndcg_groups_ranked": 24,
+          "ndcg_groups_skipped": 1,
+          "mrr_ge2": 0.588889,
+          "mrr_ge2_skipped": 20,
+          "mrr_ge1": 0.89375,
+          "mrr_ge1_skipped": 1
+        }
+      },
+      "bootstrap_95_ci_overall": {
+        "ndcg@3": [
+          0.791134,
+          0.898984
+        ],
+        "ndcg@5": [
+          0.803333,
+          0.886854
+        ],
+        "mrr_ge2": [
+          0.773259,
+          0.921688
+        ],
+        "mrr_ge1": [
+          0.929986,
+          0.993151
+        ]
+      }
+    },
+    "live_score": {
+      "overall": {
+        "num_groups": 75,
+        "ndcg@3": 0.857343,
+        "ndcg@5": 0.829641,
+        "ndcg_groups_ranked": 73,
+        "ndcg_groups_skipped": 2,
+        "mrr_ge2": 0.927507,
+        "mrr_ge2_skipped": 34,
+        "mrr_ge1": 0.939726,
+        "mrr_ge1_skipped": 2
+      },
+      "by_candidate_type": {
+        "mentor": {
+          "num_groups": 25,
+          "ndcg@3": 0.956587,
+          "ndcg@5": 0.915102,
+          "ndcg_groups_ranked": 25,
+          "ndcg_groups_skipped": 0,
+          "mrr_ge2": 0.977273,
+          "mrr_ge2_skipped": 3,
+          "mrr_ge1": 1.0,
+          "mrr_ge1_skipped": 0
+        },
+        "investor": {
+          "num_groups": 25,
+          "ndcg@3": 0.883773,
+          "ndcg@5": 0.857053,
+          "ndcg_groups_ranked": 24,
+          "ndcg_groups_skipped": 1,
+          "mrr_ge2": 1.0,
+          "mrr_ge2_skipped": 11,
+          "mrr_ge1": 0.979167,
+          "mrr_ge1_skipped": 1
+        },
+        "talent": {
+          "num_groups": 25,
+          "ndcg@3": 0.727534,
+          "ndcg@5": 0.713207,
+          "ndcg_groups_ranked": 24,
+          "ndcg_groups_skipped": 1,
+          "mrr_ge2": 0.505556,
+          "mrr_ge2_skipped": 20,
+          "mrr_ge1": 0.8375,
+          "mrr_ge1_skipped": 1
+        }
+      },
+      "bootstrap_95_ci_overall": {
+        "ndcg@3": [
+          0.811973,
+          0.899217
+        ],
+        "ndcg@5": [
+          0.783388,
+          0.870562
+        ],
+        "mrr_ge2": [
+          0.861111,
+          0.982558
+        ],
+        "mrr_ge1": [
+          0.90137,
+          0.972973
+        ]
+      }
+    },
+    "random_order": {
+      "overall": {
+        "num_groups": 75,
+        "ndcg@3": 0.379793,
+        "ndcg@5": 0.43275,
+        "ndcg_groups_ranked": 73,
+        "ndcg_groups_skipped": 2,
+        "mrr_ge2": 0.332404,
+        "mrr_ge2_skipped": 34,
+        "mrr_ge1": 0.626272,
+        "mrr_ge1_skipped": 2
+      },
+      "by_candidate_type": {
+        "mentor": {
+          "num_groups": 25,
+          "ndcg@3": 0.357288,
+          "ndcg@5": 0.396659,
+          "ndcg_groups_ranked": 25,
+          "ndcg_groups_skipped": 0,
+          "mrr_ge2": 0.360748,
+          "mrr_ge2_skipped": 3,
+          "mrr_ge1": 0.534667,
+          "mrr_ge1_skipped": 0
+        },
+        "investor": {
+          "num_groups": 25,
+          "ndcg@3": 0.377113,
+          "ndcg@5": 0.432273,
+          "ndcg_groups_ranked": 24,
+          "ndcg_groups_skipped": 1,
+          "mrr_ge2": 0.295581,
+          "mrr_ge2_skipped": 11,
+          "mrr_ge1": 0.735119,
+          "mrr_ge1_skipped": 1
+        },
+        "talent": {
+          "num_groups": 25,
+          "ndcg@3": 0.405915,
+          "ndcg@5": 0.470822,
+          "ndcg_groups_ranked": 24,
+          "ndcg_groups_skipped": 1,
+          "mrr_ge2": 0.310794,
+          "mrr_ge2_skipped": 20,
+          "mrr_ge1": 0.612847,
+          "mrr_ge1_skipped": 1
+        }
+      },
+      "bootstrap_95_ci_overall": {
+        "ndcg@3": [
+          0.283852,
+          0.481962
+        ],
+        "ndcg@5": [
+          0.352392,
+          0.517372
+        ],
+        "mrr_ge2": [
+          0.254039,
+          0.421262
+        ],
+        "mrr_ge1": [
+          0.529175,
+          0.719077
+        ]
+      }
+    }
+  },
+  "paired_differences": {
+    "hist_gb_minus_live_score": {
+      "ndcg@3": {
+        "mean_diff": 0.083369,
+        "ci_95": [
+          0.039458,
+          0.131359
+        ],
+        "share_positive": 1.0
+      },
+      "ndcg@5": {
+        "mean_diff": 0.122304,
+        "ci_95": [
+          0.082659,
+          0.166867
+        ],
+        "share_positive": 1.0
+      }
+    },
+    "hist_gb_minus_cosine_only": {
+      "ndcg@3": {
+        "mean_diff": 0.093905,
+        "ci_95": [
+          0.045674,
+          0.143822
+        ],
+        "share_positive": 1.0
+      },
+      "ndcg@5": {
+        "mean_diff": 0.104071,
+        "ci_95": [
+          0.06742,
+          0.144438
+        ],
+        "share_positive": 1.0
+      }
+    }
+  },
+  "test_pair_counts_by_type": {
+    "investor": 286,
+    "mentor": 289,
+    "talent": 286
+  },
+  "test_group_counts_by_type": {
+    "mentor": 25,
+    "investor": 25,
+    "talent": 25
+  },
+  "test_grade_distribution": {
+    "0": 504,
+    "1": 296,
+    "2": 54,
+    "3": 7
+  },
+  "feature_importances": [
+    {
+      "feature": "skill_overlap",
+      "importance_mean": 0.138634,
+      "importance_std": 0.008696
+    },
+    {
+      "feature": "sector_fit",
+      "importance_mean": 0.093427,
+      "importance_std": 0.007653
+    },
+    {
+      "feature": "availability_fit",
+      "importance_mean": 0.052729,
+      "importance_std": 0.008528
+    },
+    {
+      "feature": "stage_fit",
+      "importance_mean": 0.032695,
+      "importance_std": 0.006945
+    },
+    {
+      "feature": "salary_fit",
+      "importance_mean": 0.027969,
+      "importance_std": 0.008736
+    },
+    {
+      "feature": "cosine_similarity",
+      "importance_mean": 0.023635,
+      "importance_std": 0.004692
+    },
+    {
+      "feature": "same_city",
+      "importance_mean": 0.014661,
+      "importance_std": 0.00315
+    },
+    {
+      "feature": "ticket_fit",
+      "importance_mean": 0.014067,
+      "importance_std": 0.003491
+    },
+    {
+      "feature": "work_mode_fit",
+      "importance_mean": 0.010377,
+      "importance_std": 0.001519
+    },
+    {
+      "feature": "customer_count_log",
+      "importance_mean": 0.01015,
+      "importance_std": 0.001812
+    },
+    {
+      "feature": "monthly_revenue_log",
+      "importance_mean": 0.008464,
+      "importance_std": 0.005019
+    },
+    {
+      "feature": "candidate_type",
+      "importance_mean": 0.007845,
+      "importance_std": 0.005555
+    },
+    {
+      "feature": "is_registered",
+      "importance_mean": 8e-05,
+      "importance_std": 0.000569
+    },
+    {
+      "feature": "has_github",
+      "importance_mean": 1.4e-05,
+      "importance_std": 0.000478
+    },
+    {
+      "feature": "years_experience",
+      "importance_mean": -0.000106,
+      "importance_std": 0.001796
+    },
+    {
+      "feature": "team_size",
+      "importance_mean": -0.002181,
+      "importance_std": 0.001995
+    }
+  ]
+}
