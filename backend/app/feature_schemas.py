@@ -249,23 +249,28 @@ class ReadinessScore(BaseModel):
 
 
 class PitchTurnResult(BaseModel):
-    next_question: str | None = Field(default=None, max_length=1000)
+    next_question: str | None = Field(default=None, max_length=2000)
     finished: bool
     clarity: ReadinessScore | None = None
     confidence: ReadinessScore | None = None
     content: ReadinessScore | None = None
+    note: str | None = Field(default=None, max_length=1000)
 
     @model_validator(mode="after")
     def match_completion_fields(self) -> "PitchTurnResult":
         scores = (self.clarity, self.confidence, self.content)
-        if self.finished and (
-            self.next_question is not None or any(score is None for score in scores)
-        ):
-            raise ValueError(
-                "A finished pitch must contain the three scores and no next question"
-            )
+        has_all_scores = all(score is not None for score in scores)
+        has_any_score = any(score is not None for score in scores)
+        has_note = bool(self.note and self.note.strip())
+        if self.finished:
+            if self.next_question is not None:
+                raise ValueError("A finished pitch must not contain a next question")
+            if not has_all_scores and not has_note:
+                raise ValueError(
+                    "A finished pitch must contain all three scores or a completion note"
+                )
         if not self.finished and (
-            not self.next_question or any(score is not None for score in scores)
+            not self.next_question or has_any_score or has_note
         ):
             raise ValueError(
                 "An unfinished pitch needs a follow-up question and no scores"
@@ -279,7 +284,19 @@ class PitchStart(BaseModel):
 
 
 class PitchAnswer(BaseModel):
-    answer: str = Field(min_length=1, max_length=5000)
+    answer: str
+
+    @field_validator("answer", mode="before")
+    @classmethod
+    def strip_edges_keep_newlines(cls, value: object) -> str:
+        if not isinstance(value, str):
+            raise ValueError("Answer must be a string")  # noqa: TRY004
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Answer must not be empty")
+        if len(cleaned) > 2000:
+            raise ValueError("Answer must be at most 2000 characters")
+        return cleaned
 
 
 class PitchTurnRead(BaseModel):
@@ -297,4 +314,6 @@ class PitchSessionRead(BaseModel):
     rubric_version: str
     created_at: datetime
     completed_at: datetime | None
+    turns_used: int = 0
+    max_turns: int = 8
     turns: list[PitchTurnRead]

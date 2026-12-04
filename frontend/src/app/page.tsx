@@ -3,7 +3,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
-import { ChevronDownIcon, ArrowRightIcon, AlertCircleIcon } from '@/components/ui/icons';
+import { FormMessage } from '@/components/ui/FormMessage';
+import { ChevronDownIcon, ArrowRightIcon } from '@/components/ui/icons';
 import { PublicNav, PublicFooter } from '@/components/layout';
 import { ProductPreview } from '@/components/landing/ProductPreview';
 import {
@@ -332,23 +333,31 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col selection:bg-accent-wash selection:text-accent-deep">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:min-h-[44px] focus:inline-flex focus:items-center focus:px-4 focus:py-2 focus:rounded-pill focus:bg-ink focus:text-white focus:font-sans focus:text-sm focus:font-semibold focus:outline-none focus:ring-2 focus:ring-accent"
+      >
+        Skip to content
+      </a>
+
       {/* 1. Glass Pill TopNav */}
       <PublicNav />
 
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
       {/* 2. Hero Section (full-bleed sign-in gradient artwork, taller min-height) */}
-      <section className="bg-hero-gradient min-h-hero lg:min-h-hero-desktop flex flex-col justify-center px-4 sm:px-6 md:px-16 py-16 sm:py-20 lg:py-24 text-white">
+      <section aria-labelledby="hero-heading" className="bg-hero-gradient min-h-hero lg:min-h-hero-desktop flex flex-col justify-center px-4 sm:px-6 md:px-16 py-16 sm:py-20 lg:py-24 text-white">
         <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
           {/* Left Column: Headline, subline, CTAs */}
-          <div className="lg:col-span-7">
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white tracking-tight leading-tight">
+          <div className="lg:col-span-7 min-w-0">
+            <h1 id="hero-heading" className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white tracking-tight leading-tight">
               Introductions for{' '}
               <span className="block sm:inline font-serif italic font-normal text-carnet-yellow tracking-normal text-4xl sm:text-5xl lg:text-6xl mt-1 sm:mt-0">
                 Pakistan&apos;s startup ecosystem.
               </span>
             </h1>
 
-            <p className="text-base sm:text-lg text-white font-normal leading-relaxed max-w-xl mt-6">
-              A network that introduces founders, talent, mentors and investors across Karachi, Lahore and Islamabad. Contact details stay private until both sides accept.
+            <p className="text-base sm:text-lg text-white font-normal leading-relaxed max-w-[65ch] mt-6">
+              A network connecting founders, talent, mentors, and investors across Lahore, Karachi, and Islamabad in PKR. Contact details stay hidden until both sides accept.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 mt-8">
@@ -458,21 +467,69 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 3. What it is Section (on canvas) */}
-      <section id="what-it-is" className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20">
+      {/* 3. Workspace Preview Section */}
+      <ProductPreview />
+
+      {/* 4. Who it is for Section (4 role cards, no Admin) */}
+      <section
+        id="who-it-is-for"
+        aria-labelledby="who-it-is-for-heading"
+        className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row"
+      >
+        <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto space-y-8">
+          <div className="max-w-[65ch] space-y-2">
+            <h2
+              id="who-it-is-for-heading"
+              className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight"
+            >
+              Who it is <span className="font-bold text-accent">for</span>
+            </h2>
+            <p className="text-base sm:text-lg text-text-secondary leading-relaxed">
+              Four roles across Pakistan&apos;s startup ecosystem, each verified before introductions open.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {CLOSING_ROLE_CARDS.map((card) => (
+              <div
+                key={card.role}
+                className="bg-card rounded-card border border-hairline-row p-6 flex flex-col justify-between gap-4 min-w-0"
+              >
+                <div className="space-y-2 min-w-0">
+                  <h3 className="text-xl font-semibold text-ink">{card.role}</h3>
+                  <p className="text-base text-text-secondary leading-relaxed break-words">
+                    {card.description}
+                  </p>
+                </div>
+                <Link
+                  href="/register"
+                  className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-sans font-semibold text-accent-deep hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control w-fit"
+                >
+                  <span>Join as {card.role}</span>
+                  <ArrowRightIcon size={14} />
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 5. What it is Section (on canvas) */}
+      <section id="what-it-is" aria-labelledby="what-it-is-heading" className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row">
         <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-start">
           <div className="lg:col-span-5">
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-semibold text-ink tracking-tight leading-tight">
-              Finding the right people should not depend on who you already know.
+            <h2 id="what-it-is-heading" className="text-3xl sm:text-4xl lg:text-5xl font-semibold text-ink tracking-tight leading-tight">
+              Finding the right people should not depend on who you already{' '}
+              <span className="font-bold text-accent">know.</span>
             </h2>
           </div>
 
-          <div className="lg:col-span-7 space-y-6 text-base sm:text-lg text-text-secondary leading-relaxed">
+          <div className="lg:col-span-7 space-y-6 text-base sm:text-lg text-text-secondary leading-relaxed max-w-[65ch]">
             <p>
               Early-stage teams in Pakistan rely on personal networks to find co-founders, advisors, investors and early hires. If your network is thin, the gap is real and hard to close on your own.
             </p>
             <p>
-              The Founder&apos;s Carnet builds a profile for every member, gives founders a readiness guide on a 1 to 5 rubric, and ranks matches by how well two profiles fit. When you see a match you want to meet, you send an introduction request. Contact details appear only after the other side accepts.
+              The Founder&apos;s Carnet builds a profile for every member, gives founders a readiness guide on a 1 to 5 rubric, and ranks matches by how well two profiles fit. Optional SECP and PSEB details can be added during verification. Contact details appear only after both sides accept.
             </p>
             <p>
               The platform makes introductions. It does not handle payments, broker deals, take shares, give legal or tax advice, or send outreach on your behalf.
@@ -481,11 +538,11 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 4. How it works Section (hairline list on canvas) */}
-      <section id="how-it-works" className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row">
+      {/* 6. How it works Section (hairline list on canvas) */}
+      <section id="how-it-works" aria-labelledby="how-it-works-heading" className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row">
         <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto">
-          <h2 className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight mb-10">
-            How it works
+          <h2 id="how-it-works-heading" className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight mb-10">
+            How it <span className="font-bold text-accent">works</span>
           </h2>
 
           <div className="border-t border-hairline-row">
@@ -503,7 +560,7 @@ export default function LandingPage() {
                       <h3 className="text-lg sm:text-xl font-medium text-ink tracking-tight">
                         {item.title}
                       </h3>
-                      <p className="text-base text-text-secondary mt-2 leading-normal max-w-2xl">
+                      <p className="text-base text-text-secondary mt-2 leading-normal max-w-[65ch]">
                         {item.description}
                       </p>
                     </div>
@@ -522,11 +579,11 @@ export default function LandingPage() {
       <SampleMatchSection />
       <VerificationTimeline />
 
-      {/* 5. Roles Section (hairline table on canvas) */}
-      <section id="roles" className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row">
+      {/* 7. Roles Section (hairline table on canvas) */}
+      <section id="roles" aria-labelledby="roles-heading" className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row">
         <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto">
-          <h2 className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight mb-10">
-            Roles
+          <h2 id="roles-heading" className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight mb-10">
+            Ecosystem <span className="font-bold text-accent">roles</span>
           </h2>
 
           <div className="border-t border-hairline-row">
@@ -576,19 +633,16 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 6. Product preview Section */}
-      <ProductPreview />
-
-      {/* 7. Principles Section (flat ink monolith, single column below lg) */}
-      <section id="principles" className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20">
+      {/* 8. Principles Section (flat ink monolith, single column below lg) */}
+      <section id="principles" aria-labelledby="principles-heading" className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row">
         <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto">
           <div className="bg-ink rounded-card p-6 sm:p-10 lg:p-12 border border-ink-border text-white">
             {/* Sentence-case Hanken Grotesk eyebrow */}
             <span className="font-sans text-sm text-white/70 mb-3 block">
               Principles
             </span>
-            <h2 className="text-2xl sm:text-3xl font-semibold text-white tracking-tight mb-8">
-              Our commitments to the ecosystem.
+            <h2 id="principles-heading" className="text-2xl sm:text-3xl font-semibold text-white tracking-tight mb-8">
+              Our commitments to the <span className="font-bold text-carnet-yellow">ecosystem.</span>
             </h2>
 
             {/* Single column at 768 and below, 2-column only at lg and up */}
@@ -610,11 +664,11 @@ export default function LandingPage() {
 
       <WhatThisIsNotStrip />
 
-      {/* 8. FAQ Accordion Section */}
-      <section id="faq" className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row">
+      {/* 9. FAQ Accordion Section */}
+      <section id="faq" aria-labelledby="faq-heading" className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row">
         <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto">
-          <h2 className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight mb-10">
-            Frequently asked questions
+          <h2 id="faq-heading" className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight mb-10">
+            Frequently asked <span className="font-bold text-accent">questions</span>
           </h2>
 
           <div className="border-t border-hairline-row">
@@ -661,15 +715,15 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 9. Contact Section */}
-      <section id="contact" className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row">
+      {/* 10. Contact Section */}
+      <section id="contact" aria-labelledby="contact-heading" className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row">
         <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-start">
-          <div className="lg:col-span-5">
-            <h2 className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight mb-4">
-              Get in touch
+          <div className="lg:col-span-5 max-w-[65ch]">
+            <h2 id="contact-heading" className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight mb-4">
+              Get in <span className="font-bold text-accent">touch</span>
             </h2>
             <p className="text-base text-text-secondary leading-relaxed">
-              Questions about the platform can be sent with this form.
+              Messages are read by the platform team in Pakistan; we aim to reply within a few business days.
             </p>
           </div>
 
@@ -680,22 +734,11 @@ export default function LandingPage() {
               className="bg-card rounded-card p-6 sm:p-8 border border-hairline-row shadow-glass space-y-4"
             >
               {contactError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2.5 px-4 py-3 rounded-control bg-status-error-wash border border-status-error/20 text-sm text-status-error"
-                >
-                  <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
-                  <span>{contactError}</span>
-                </div>
+                <FormMessage variant="error">{contactError}</FormMessage>
               )}
 
               {contactSuccess && (
-                <div
-                  role="status"
-                  className="px-4 py-3 rounded-control bg-status-success-wash border border-status-success/20 text-sm text-status-success font-medium"
-                >
-                  {contactSuccess}
-                </div>
+                <FormMessage variant="success">{contactSuccess}</FormMessage>
               )}
 
               <div className="space-y-2">
@@ -761,41 +804,17 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 10. Closing Section (flat ink container above floating footer) */}
-      <section className="bg-canvas px-4 sm:px-6 lg:px-8 pt-12 pb-8">
+      {/* 11. Closing Section (flat ink container above floating footer) */}
+      <section aria-labelledby="closing-cta-heading" className="bg-canvas px-4 sm:px-6 lg:px-8 pt-12 pb-8">
         <div className="w-full max-w-[1280px] mx-auto bg-ink border border-ink-border rounded-card p-6 sm:p-10 lg:p-12 text-white space-y-10">
-          <div className="space-y-4 max-w-3xl">
+          <div className="space-y-4 max-w-[65ch]">
             <div className="w-12 h-1 bg-accent rounded-pill" aria-hidden="true" />
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight text-white">
-              Ready for an introduction?
+            <h2 id="closing-cta-heading" className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight text-white">
+              Ready for an <span className="font-bold text-carnet-yellow">introduction?</span>
             </h2>
             <p className="text-lg text-white/90 leading-normal">
               Create an account, choose your role, build a profile, and receive matches ranked by profile similarity. Contact details stay private until both sides accept an introduction request.
             </p>
-          </div>
-
-          {/* Four role cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {CLOSING_ROLE_CARDS.map((card) => (
-              <Link
-                key={card.role}
-                href="/register"
-                className="min-h-[44px] rounded-control bg-ink-raised border border-ink-border p-5 flex flex-col justify-between gap-3 hover:border-accent transition-colors duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                <div className="space-y-2">
-                  <span className="inline-block w-2 h-2 rounded-pill bg-accent" aria-hidden="true" />
-                  <h3 className="text-xl font-semibold text-white">
-                    {card.role}
-                  </h3>
-                  <p className="text-base text-white/80 leading-normal">
-                    {card.description}
-                  </p>
-                </div>
-                <span className="font-mono text-sm uppercase tracking-wider text-carnet-yellow">
-                  Register &rarr;
-                </span>
-              </Link>
-            ))}
           </div>
 
           {/* What happens next */}
@@ -829,7 +848,7 @@ export default function LandingPage() {
                   badgeIcon={<ArrowRightIcon size={16} direction="up-right" />}
                   onDark
                 >
-                  Create account
+                  Create your account
                 </Button>
               </Link>
               <Link href="/login" className="w-full sm:w-auto">
@@ -839,12 +858,13 @@ export default function LandingPage() {
               </Link>
             </div>
 
-            <p className="text-base text-white/80 leading-normal max-w-xl">
+            <p className="text-base text-white/80 leading-normal max-w-[65ch]">
               Match percentages mean profile similarity, and the readiness guide is a rubric guide, not a funding probability.
             </p>
           </div>
         </div>
       </section>
+      </main>
 
       {/* Footer */}
       <PublicFooter />

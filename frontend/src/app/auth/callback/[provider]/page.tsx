@@ -2,10 +2,9 @@
 
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { notFound, useParams, useRouter, useSearchParams } from 'next/navigation';
-import { Logo, Spinner } from '@/components/ui';
+import { notFound, useParams, useSearchParams } from 'next/navigation';
+import { FormMessage, Logo, Spinner } from '@/components/ui';
 import { PublicFooter } from '@/components/layout/PublicFooter';
-import { AlertCircleIcon } from '@/components/ui/icons';
 import {
   completeOAuthSignIn,
   oauthErrorMessage,
@@ -21,7 +20,6 @@ function isOAuthProvider(value: string): value is OAuthProvider {
 }
 
 function OAuthCallbackContent({ provider }: { provider: OAuthProvider }) {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   const [initialParams] = useState(() => ({
@@ -57,7 +55,8 @@ function OAuthCallbackContent({ provider }: { provider: OAuthProvider }) {
     completionRef.current.then(
       (user) => {
         if (active) {
-          router.replace(`/${user.role}/dashboard`);
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+          window.location.assign(`/${user.role}/dashboard`);
         }
       },
       (err: unknown) => {
@@ -70,7 +69,7 @@ function OAuthCallbackContent({ provider }: { provider: OAuthProvider }) {
     return () => {
       active = false;
     };
-  }, [provider, initialParams.code, initialParams.state, isCancelled, missingCodeOrState, router]);
+  }, [provider, initialParams.code, initialParams.state, isCancelled, missingCodeOrState]);
 
   const displayedError = isCancelled
     ? 'Sign-in was cancelled.'
@@ -86,9 +85,8 @@ function OAuthCallbackContent({ provider }: { provider: OAuthProvider }) {
 
       {displayedError ? (
         <>
-          <div role="alert" className={styles.alert}>
-            <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
-            <span>{displayedError}</span>
+          <div className="my-4">
+            <FormMessage variant="error">{displayedError}</FormMessage>
           </div>
           <div className={styles.actions}>
             <Link href="/login" className={styles.primaryLink}>

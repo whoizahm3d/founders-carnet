@@ -4,14 +4,12 @@ import React, { Suspense, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { Button, Spinner } from '@/components/ui';
+import { Button, FormMessage, PasswordStrength, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError, formatValidationMessage } from '@/lib/api';
 import { resetPasswordApi } from '@/lib/auth';
 import {
-  AlertCircleIcon,
   ArrowLeftIcon,
-  CheckIcon,
   EyeIcon,
   EyeOffIcon,
 } from '@/components/ui/icons';
@@ -85,7 +83,7 @@ function ResetPasswordContent() {
       if (err instanceof ApiError) {
         if (err.status === 400) {
           setExpiredToken(true);
-          setError('This reset link is invalid or has expired. Request a new one.');
+          setError('That link has expired. Request a new one below.');
         } else if (err.status === 429) {
           setError('Too many requests. Please wait a moment and try again.');
         } else if (err.status === 422) {
@@ -131,17 +129,23 @@ function ResetPasswordContent() {
               Choose a new <span className={styles.titleAccent}>password</span>
             </h2>
             {!isTokenMissingOrShort && !success && (
-              <p className={styles.subtitle}>
-                Enter a new password of 8 to 128 characters for your account.
-              </p>
+              <>
+                <p className={styles.subtitle}>
+                  Use 8 to 128 characters. Mix uppercase, lowercase, numbers, or symbols for a stronger password.
+                </p>
+                <p className={styles.nextNote}>
+                  What happens next: after updating your password, sign in again with your new password.
+                </p>
+              </>
             )}
           </div>
 
           {isTokenMissingOrShort ? (
             <>
-              <div role="alert" className={styles.alert}>
-                <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
-                <span>This reset link is invalid or incomplete. Request a new one.</span>
+              <div className="mb-5">
+                <FormMessage variant="error">
+                  This reset link is invalid or incomplete. Request a new one below.
+                </FormMessage>
               </div>
               <div className={styles.actionRow}>
                 <Link href="/forgot-password" className={styles.actionLink}>
@@ -151,9 +155,10 @@ function ResetPasswordContent() {
             </>
           ) : success ? (
             <>
-              <div role="status" className={styles.status}>
-                <CheckIcon size={18} className="shrink-0 mt-0.5" />
-                <span>Your password has been changed. Sign in with your new password.</span>
+              <div className="mb-5">
+                <FormMessage variant="success">
+                  Your password has been changed. Sign in with your new password.
+                </FormMessage>
               </div>
               <div className={styles.actionRow}>
                 <Link href="/login" className={styles.actionLink}>
@@ -164,9 +169,8 @@ function ResetPasswordContent() {
           ) : (
             <>
               {error && (
-                <div role="alert" className={styles.alert}>
-                  <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
-                  <span>{error}</span>
+                <div className="mb-5">
+                  <FormMessage variant="error">{error}</FormMessage>
                 </div>
               )}
 
@@ -211,6 +215,7 @@ function ResetPasswordContent() {
                       {newPasswordError}
                     </p>
                   )}
+                  <PasswordStrength password={newPassword} />
                 </div>
 
                 <div className={styles.fieldGroup}>

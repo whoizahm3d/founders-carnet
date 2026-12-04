@@ -16,13 +16,13 @@ test.describe('FT-13 to FT-17: Authentication and Contract Tests', () => {
 
     await page.fill('#login-email', 'founder@carnet.pk');
     await page.fill('#login-password', 'WrongPassword123!');
-    await page.click('button[type="submit"]');
+    await page.press('#login-password', 'Enter');
 
     // Asserts page remains on /login and error alert is visible
     await expect(page).toHaveURL('/login');
     const alert = page.locator('section[aria-label="Sign in form"] [role="alert"]');
     await expect(alert).toBeVisible();
-    await expect(alert).toContainText('Invalid email or password.');
+    await expect(alert).toContainText('We could not sign you in. Check your email and password and try again.');
   });
 
   test('FT-14: register with Full name field sends full_name in request payload', async ({ page }) => {
@@ -71,7 +71,7 @@ test.describe('FT-13 to FT-17: Authentication and Contract Tests', () => {
     await page.fill('#register-email', 'newfounder@example.com');
     await page.fill('#register-password', 'Founder123');
     await page.click('#consent-checkbox');
-    await page.click('button[type="submit"]');
+    await page.press('#register-password', 'Enter');
 
     // Verify registration payload sent full_name
     await expect(page).toHaveURL('/founder/dashboard');
@@ -109,7 +109,7 @@ test.describe('FT-13 to FT-17: Authentication and Contract Tests', () => {
     await page.fill('#login-email', 'founder@carnet.pk');
     await page.fill('#login-password', 'Founder123');
     await page.check('#login-remember');
-    await page.click('button[type="submit"]');
+    await page.press('#login-password', 'Enter');
     await expect(page).toHaveURL('/founder/dashboard');
 
     const localToken = await page.evaluate(() => window.localStorage.getItem('carnet_token'));
@@ -127,7 +127,7 @@ test.describe('FT-13 to FT-17: Authentication and Contract Tests', () => {
     await page.fill('#login-email', 'founder@carnet.pk');
     await page.fill('#login-password', 'Founder123');
     // Do not check #login-remember
-    await page.click('button[type="submit"]');
+    await page.press('#login-password', 'Enter');
     await expect(page).toHaveURL('/founder/dashboard');
 
     const localTokenB = await page.evaluate(() => window.localStorage.getItem('carnet_token'));
@@ -165,7 +165,7 @@ test.describe('FT-13 to FT-17: Authentication and Contract Tests', () => {
     await page.goto('/login');
     await page.fill('#login-email', 'founder@carnet.pk');
     await page.fill('#login-password', 'Founder123');
-    await page.click('button[type="submit"]');
+    await page.press('#login-password', 'Enter');
     await expect(page).toHaveURL('/founder/dashboard');
 
     // Click logout button in navigation

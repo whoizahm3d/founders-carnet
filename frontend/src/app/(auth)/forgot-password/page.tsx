@@ -4,11 +4,11 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { Button, Input, Spinner } from '@/components/ui';
+import { Button, FormMessage, Input, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError, formatValidationMessage } from '@/lib/api';
 import { forgotPasswordApi } from '@/lib/auth';
-import { AlertCircleIcon, ArrowLeftIcon, CheckIcon } from '@/components/ui/icons';
+import { ArrowLeftIcon } from '@/components/ui/icons';
 import styles from './ForgotPassword.module.css';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -96,19 +96,20 @@ export default function ForgotPasswordPage() {
             <p className={styles.subtitle}>
               Enter the email you registered with and we will send a reset link if an account exists.
             </p>
+            <p className={styles.nextNote}>
+              What happens next: check your inbox and spam folder. The link works once and expires after a short time.
+            </p>
           </div>
 
           {statusMessage && (
-            <div role="status" className={styles.status}>
-              <CheckIcon size={18} className="shrink-0 mt-0.5" />
-              <span>{statusMessage}</span>
+            <div className="mb-5">
+              <FormMessage variant="success">{statusMessage}</FormMessage>
             </div>
           )}
 
           {error && (
-            <div role="alert" className={styles.alert}>
-              <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
-              <span>{error}</span>
+            <div className="mb-5">
+              <FormMessage variant="error">{error}</FormMessage>
             </div>
           )}
 

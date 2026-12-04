@@ -126,7 +126,7 @@ async function captureRoleDashboard(browser, baseUrl, account, password, viewpor
     await page.goto(`${baseUrl}/login`, { waitUntil: 'domcontentloaded', timeout: TIMEOUT_MS });
     await page.getByLabel('Email address').fill(account.email);
     await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByLabel('Password', { exact: true }).press('Enter');
 
     await page.waitForURL(new RegExp(`/${account.role}/dashboard`), { timeout: TIMEOUT_MS });
 

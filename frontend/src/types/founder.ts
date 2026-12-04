@@ -173,7 +173,7 @@ export interface PitchScores {
   clarity?: PitchScoreDetail;
   confidence?: PitchScoreDetail;
   content?: PitchScoreDetail;
-  [key: string]: PitchScoreDetail | undefined;
+  note?: string;
 }
 
 export type PitchSessionStatus = 'active' | 'incomplete' | 'completed';
@@ -187,5 +187,7 @@ export interface PitchSessionRead {
   rubric_version: string;
   created_at: string;
   completed_at: string | null;
+  turns_used?: number;
+  max_turns?: number;
   turns: PitchTurnRead[];
 }

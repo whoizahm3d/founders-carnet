@@ -11,11 +11,10 @@
  * - POST /api/v1/matching/{match_id}/decline
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Spinner, DossierStrip } from '@/components/ui';
-import { AlertCircleIcon } from '@/components/ui/icons';
+import { Button, Spinner, DossierStrip, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type { StartupRead, MatchRead } from '@/types/founder';
@@ -46,66 +45,61 @@ export default function FounderMatchesPage() {
   const [filterType, setFilterType] = useState<'All' | 'Mentors' | 'Investors'>('All');
   const [sectorFilter, setSectorFilter] = useState('All');
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadData = useCallback(async () => {
     const token = authStorage.getToken();
+    try {
+      const startups = await api.get<StartupRead[]>('/founders/me/startups', { token });
+      setError('');
+      const activeStartup = startups.length > 0 ? startups[0] : null;
 
-    async function loadData() {
-      try {
-        setIsLoading(true);
-        setError('');
+      setStartup(activeStartup);
 
-        const startups = await api.get<StartupRead[]>('/founders/me/startups', { token });
-        const activeStartup = startups.length > 0 ? startups[0] : null;
-
-        if (cancelled) return;
-        setStartup(activeStartup);
-
-        if (activeStartup) {
-          try {
-            const list = await api.get<MatchRead[]>(
-              `/matching/startups/${activeStartup.id}`,
-              { token }
-            );
-            if (!cancelled) {
-              setMatches(list || []);
-            }
-          } catch (matchErr) {
-            if (matchErr instanceof ApiError && matchErr.status === 404) {
-              if (!cancelled) setMatches([]);
-            } else {
-              throw matchErr;
-            }
-          }
-        }
-      } catch (err) {
-        if (!cancelled) {
-          if (err instanceof ApiError) {
-            if (err.status === 429) {
-              setError('Too many requests. Please wait a moment before trying again.');
-            } else if (err.status === 502) {
-              setError('Matching service is currently unavailable. Please try again later.');
-            } else if (err.status === 503) {
-              setError('Service is temporarily unavailable. Please try again shortly.');
-            } else {
-              setError(err.detail || 'Unable to load matches.');
-            }
+      if (activeStartup) {
+        try {
+          const list = await api.get<MatchRead[]>(
+            `/matching/startups/${activeStartup.id}`,
+            { token }
+          );
+          setMatches(list || []);
+        } catch (matchErr) {
+          if (matchErr instanceof ApiError && matchErr.status === 404) {
+            setMatches([]);
           } else {
-            setError(err instanceof Error ? err.message : 'Failed to load matches.');
+            throw matchErr;
           }
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
         }
       }
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.status === 429) {
+          setError('Too many requests. Please wait a moment before trying again.');
+        } else if (err.status === 502) {
+          setError('Matching service is currently unavailable. Please try again later.');
+        } else if (err.status === 503) {
+          setError('Service is temporarily unavailable. Please try again shortly.');
+        } else {
+          setError(err.detail || 'Unable to load matches.');
+        }
+      } else {
+        setError(err instanceof Error ? err.message : 'Failed to load matches.');
+      }
+    } finally {
+      setIsLoading(false);
     }
-
-    loadData();
-    return () => {
-      cancelled = true;
-    };
   }, []);
+
+  const handleRetry = useCallback(() => {
+    setError('');
+    setIsLoading(true);
+    void loadData().catch((err) => {
+      setError(err instanceof Error ? err.message : 'Failed to load matches.');
+      setIsLoading(false);
+    });
+  }, [loadData]);
+
+  useEffect(() => {
+    void Promise.resolve().then(loadData);
+  }, [loadData]);
 
   const handleRequestMatch = async (matchId: number) => {
     setError('');
@@ -244,22 +238,15 @@ export default function FounderMatchesPage() {
       />
 
       {error && (
-        <div
-          role="alert"
-          className="flex items-start gap-2.5 px-4 py-3 rounded-control bg-status-error-wash border border-status-error/20 text-sm text-status-error"
-        >
-          <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
-          <span>{error}</span>
-        </div>
+        <FormMessage variant="error" onRetry={handleRetry}>
+          {error}
+        </FormMessage>
       )}
 
       {successMessage && (
-        <div
-          role="status"
-          className="px-4 py-3 rounded-control bg-status-success-wash border border-status-success/20 text-sm text-status-success font-medium"
-        >
+        <FormMessage variant="success">
           {successMessage}
-        </div>
+        </FormMessage>
       )}
 
       {/* Filter Row */}
@@ -311,7 +298,10 @@ export default function FounderMatchesPage() {
           <div className={styles.emptyFeedCard}>
             <div className={styles.emptyTitle}>No matching profiles found.</div>
             <div className={styles.emptyDesc}>
-              Matches require profile similarity and readiness evaluation. Refine your profile details to discover new connections.
+              Matches require profile similarity and readiness evaluation. Refine your profile details to discover new connections.{' '}
+              <Link href="/founder/profile" className="underline font-semibold text-accent">
+                Update startup profile
+              </Link>
             </div>
           </div>
         ) : (

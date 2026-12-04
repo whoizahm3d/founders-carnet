@@ -1,0 +1,69 @@
+.message {
+  border-left: 2px solid var(--color-accent);
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  font-family: var(--font-hanken);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-normal);
+  margin: 0;
+  opacity: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  transition: opacity var(--transition-fade);
+}
+
+.error {
+  border-left-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.success {
+  border-left-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.info {
+  border-left-color: var(--color-accent);
+  color: var(--color-text-secondary);
+}
+
+.retryButton {
+  background: transparent;
+  border: none;
+  padding: var(--space-1) var(--space-2);
+  min-height: 44px;
+  font-family: var(--font-hanken);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-ink);
+  text-decoration: underline;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: color var(--transition-fast);
+}
+
+.retryButton:hover:not(:disabled) {
+  color: var(--color-accent);
+}
+
+.retryButton:active:not(:disabled) {
+  color: var(--color-accent-deep);
+}
+
+.retryButton:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.retryButton:disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .message,
+  .retryButton {
+    transition: none;
+  }
+}

@@ -251,9 +251,9 @@ export function ProductPreview() {
                 id="product-preview-heading"
                 className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight mb-3"
               >
-                A look inside{' '}
-                <span className="font-serif italic font-normal text-accent">
-                  the workspace.
+                A look inside the{' '}
+                <span className="font-bold text-accent">
+                  workspace.
                 </span>
               </h2>
               <p className="text-base sm:text-lg text-text-secondary leading-normal">

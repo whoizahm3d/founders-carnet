@@ -19,7 +19,7 @@
  * - "Contact revealed upon mutual accept"
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { api, ApiError } from '@/lib/api';
@@ -27,11 +27,11 @@ import { authStorage } from '@/lib/auth';
 import { Dialog } from '@/components/ui/Dialog';
 import { Badge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
+import { FormMessage } from '@/components/ui/FormMessage';
 import {
   ArrowRightIcon,
   LockIcon,
   ArrowUpRightIcon,
-  AlertCircleIcon,
 } from '@/components/ui/icons';
 import type {
   StartupRead,
@@ -201,131 +201,130 @@ export default function FounderDashboardPage() {
   const token = authStorage.getToken();
   const isLoading = authLoading || (Boolean(token) && !loaded && !generalError);
 
-  useEffect(() => {
-    if (authLoading) return;
-
+  const loadDashboard = useCallback(async () => {
     const currentToken = authStorage.getToken();
     if (!currentToken) {
       return;
     }
 
-    let cancelled = false;
+    try {
+      // 1. Fetch founder's startups
+      const startups = await api.get<StartupRead[]>('/founders/me/startups', {
+        token: currentToken,
+      });
 
-    async function loadDashboard() {
-      try {
-        setGeneralError(null);
-        setReadinessError(null);
-        setMatchesError(null);
-        setPitchError(null);
+      setGeneralError(null);
+      setReadinessError(null);
+      setMatchesError(null);
+      setPitchError(null);
 
-        // 1. Fetch founder's startups
-        const startups = await api.get<StartupRead[]>('/founders/me/startups', {
-          token: currentToken,
-        });
-
-        if (cancelled) return;
-
-        if (!startups || startups.length === 0) {
-          setStartup(null);
-          setViewMode('onboarding');
-          setLoaded(true);
-          return;
-        }
-
-        const activeStartup = startups[0];
-        setStartup(activeStartup);
-        setViewMode('active');
-
-        // Restore done action IDs from localStorage
-        const storedDone = getStoredDoneIds(activeStartup.id);
-        setDoneActionIds(storedDone);
-
-        // 2. Fetch section data concurrently with Promise.allSettled
-        const [readinessRes, matchesRes, pitchRes, verifRes] = await Promise.allSettled([
-          api.get<ReadinessRead[]>(`/startups/${activeStartup.id}/readiness?limit=1`, {
-            token: currentToken,
-          }),
-          api.get<MatchRead[]>(`/matching/startups/${activeStartup.id}`, {
-            token: currentToken,
-          }),
-          api.get<PitchSessionRead[]>(`/pitch/history?startup_id=${activeStartup.id}`, {
-            token: currentToken,
-          }),
-          api.get<StartupVerificationRead>(
-            `/founders/me/startups/${activeStartup.id}/verification-request`,
-            { token: currentToken }
-          ),
-        ]);
-
-        if (cancelled) return;
-
-        // Process readiness result
-        if (readinessRes.status === 'fulfilled') {
-          const list = readinessRes.value;
-          if (Array.isArray(list) && list.length > 0) {
-            setReadiness(list[0]);
-          } else {
-            setReadiness(null);
-          }
-        } else {
-          const err = readinessRes.reason;
-          if (err instanceof ApiError && err.status === 404) {
-            setReadiness(null);
-          } else {
-            setReadinessError(
-              formatErrorMessage(err, 'Unable to load readiness assessment.')
-            );
-          }
-        }
-
-        // Process matches result
-        if (matchesRes.status === 'fulfilled') {
-          const list = matchesRes.value;
-          setMatches(Array.isArray(list) ? list : []);
-        } else {
-          const err = matchesRes.reason;
-          if (err instanceof ApiError && err.status === 404) {
-            setMatches([]);
-          } else {
-            setMatchesError(formatErrorMessage(err, 'Unable to load matches.'));
-          }
-        }
-
-        // Process pitch history result
-        if (pitchRes.status === 'fulfilled') {
-          const list = pitchRes.value;
-          setPitchSessions(Array.isArray(list) ? list : []);
-        } else {
-          const err = pitchRes.reason;
-          if (err instanceof ApiError && err.status === 404) {
-            setPitchSessions([]);
-          } else {
-            setPitchError(formatErrorMessage(err, 'Unable to load pitch history.'));
-          }
-        }
-
-        // Process verification status (optional)
-        if (verifRes.status === 'fulfilled') {
-          setVerification(verifRes.value);
-        } else {
-          setVerification(null);
-        }
-
+      if (!startups || startups.length === 0) {
+        setStartup(null);
+        setViewMode('onboarding');
         setLoaded(true);
-      } catch (err) {
-        if (!cancelled) {
-          setGeneralError(formatErrorMessage(err, 'Failed to load dashboard data.'));
-          setLoaded(true);
+        return;
+      }
+
+      const activeStartup = startups[0];
+      setStartup(activeStartup);
+      setViewMode('active');
+
+      // Restore done action IDs from localStorage
+      const storedDone = getStoredDoneIds(activeStartup.id);
+      setDoneActionIds(storedDone);
+
+      // 2. Fetch section data concurrently with Promise.allSettled
+      const [readinessRes, matchesRes, pitchRes, verifRes] = await Promise.allSettled([
+        api.get<ReadinessRead[]>(`/startups/${activeStartup.id}/readiness?limit=1`, {
+          token: currentToken,
+        }),
+        api.get<MatchRead[]>(`/matching/startups/${activeStartup.id}`, {
+          token: currentToken,
+        }),
+        api.get<PitchSessionRead[]>(`/pitch/history?startup_id=${activeStartup.id}`, {
+          token: currentToken,
+        }),
+        api.get<StartupVerificationRead>(
+          `/founders/me/startups/${activeStartup.id}/verification-request`,
+          { token: currentToken }
+        ),
+      ]);
+
+      // Process readiness result
+      if (readinessRes.status === 'fulfilled') {
+        const list = readinessRes.value;
+        if (Array.isArray(list) && list.length > 0) {
+          setReadiness(list[0]);
+        } else {
+          setReadiness(null);
+        }
+      } else {
+        const err = readinessRes.reason;
+        if (err instanceof ApiError && err.status === 404) {
+          setReadiness(null);
+        } else {
+          setReadinessError(
+            formatErrorMessage(err, 'Unable to load readiness assessment.')
+          );
         }
       }
+
+      // Process matches result
+      if (matchesRes.status === 'fulfilled') {
+        const list = matchesRes.value;
+        setMatches(Array.isArray(list) ? list : []);
+      } else {
+        const err = matchesRes.reason;
+        if (err instanceof ApiError && err.status === 404) {
+          setMatches([]);
+        } else {
+          setMatchesError(formatErrorMessage(err, 'Unable to load matches.'));
+        }
+      }
+
+      // Process pitch history result
+      if (pitchRes.status === 'fulfilled') {
+        const list = pitchRes.value;
+        setPitchSessions(Array.isArray(list) ? list : []);
+      } else {
+        const err = pitchRes.reason;
+        if (err instanceof ApiError && err.status === 404) {
+          setPitchSessions([]);
+        } else {
+          setPitchError(formatErrorMessage(err, 'Unable to load pitch history.'));
+        }
+      }
+
+      // Process verification status (optional)
+      if (verifRes.status === 'fulfilled') {
+        setVerification(verifRes.value);
+      } else {
+        setVerification(null);
+      }
+
+      setLoaded(true);
+    } catch (err) {
+      setGeneralError(formatErrorMessage(err, 'Failed to load dashboard data.'));
+      setLoaded(true);
     }
+  }, []);
 
-    loadDashboard();
+  const handleRetry = useCallback(() => {
+    setGeneralError(null);
+    setReadinessError(null);
+    setMatchesError(null);
+    setPitchError(null);
+    setLoaded(false);
+    void loadDashboard().catch((err) => {
+      setGeneralError(formatErrorMessage(err, 'Failed to load dashboard data.'));
+      setLoaded(true);
+    });
+  }, [loadDashboard]);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading]);
+  useEffect(() => {
+    if (authLoading) return;
+    void Promise.resolve().then(loadDashboard);
+  }, [authLoading, loadDashboard]);
 
   // Map 7 core rubric dimensions (ordered 1 to 7)
   const mappedDimensions: DashboardRubricDimension[] = useMemo(() => {
@@ -563,12 +562,12 @@ export default function FounderDashboardPage() {
         <div
           role="group"
           aria-label="Dashboard view mode"
-          className="flex items-center gap-1.5 bg-white/80 backdrop-blur-md p-1.5 rounded-pill border border-hairline-subtle shadow-sm"
+          className="flex items-center gap-1.5 glass-pill p-1.5"
         >
           <button
             type="button"
             onClick={() => setViewMode('active')}
-            className={`min-h-[32px] px-3.5 py-1 rounded-pill font-mono text-xs uppercase tracking-[0.05em] font-semibold transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-accent ${
+            className={`min-h-[44px] px-3.5 py-1.5 rounded-pill font-mono text-xs uppercase tracking-[0.05em] font-semibold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               viewMode === 'active'
                 ? 'bg-ink text-white shadow-sm'
                 : 'text-text-secondary hover:text-ink'
@@ -579,7 +578,7 @@ export default function FounderDashboardPage() {
           <button
             type="button"
             onClick={() => setViewMode('onboarding')}
-            className={`min-h-[32px] px-3.5 py-1 rounded-pill font-mono text-xs uppercase tracking-[0.05em] font-semibold transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-accent ${
+            className={`min-h-[44px] px-3.5 py-1.5 rounded-pill font-mono text-xs uppercase tracking-[0.05em] font-semibold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               viewMode === 'onboarding'
                 ? 'bg-ink text-white shadow-sm'
                 : 'text-text-secondary hover:text-ink'
@@ -591,13 +590,9 @@ export default function FounderDashboardPage() {
       </div>
 
       {generalError && (
-        <div
-          role="alert"
-          className="flex items-start gap-2.5 px-4 py-3 rounded-xl bg-status-error-wash border border-status-error/20 text-sm text-status-error"
-        >
-          <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
-          <span>{generalError}</span>
-        </div>
+        <FormMessage variant="error" onRetry={handleRetry}>
+          {generalError}
+        </FormMessage>
       )}
 
       {/* 2. Hero Greeting Section */}
@@ -628,18 +623,10 @@ export default function FounderDashboardPage() {
             className="relative w-full rounded-card bg-ink text-canvas p-6 sm:p-8 lg:p-10 shadow-card overflow-hidden"
           >
             {readinessError ? (
-              <div
-                role="alert"
-                className="p-6 rounded-2xl bg-white/10 border border-white/20 text-canvas space-y-2"
-              >
-                <div className="flex items-center gap-2 text-[#F5C842] font-semibold text-sm">
-                  <AlertCircleIcon size={18} />
-                  <span>Unable to load readiness assessment</span>
-                </div>
-                <p className="text-xs text-canvas/80 leading-relaxed">
-                  {readinessError}
-                </p>
-              </div>
+              <FormMessage variant="error" onRetry={handleRetry}>
+                <span className="font-semibold block">Unable to load readiness assessment</span>
+                <span className="text-sm block mt-0.5">{readinessError}</span>
+              </FormMessage>
             ) : (
               <div className="relative z-10 flex flex-col justify-between space-y-8">
                 {/* Top Meta Row */}
@@ -869,12 +856,9 @@ export default function FounderDashboardPage() {
               </div>
 
               {pitchError ? (
-                <div
-                  role="alert"
-                  className="p-4 rounded-xl bg-status-error-wash border border-status-error/20 text-xs text-status-error"
-                >
+                <FormMessage variant="error" onRetry={handleRetry}>
                   {pitchError}
-                </div>
+                </FormMessage>
               ) : pitchSessions.length === 0 ? (
                 <div className="p-6 rounded-2xl bg-canvas border border-hairline-subtle text-center space-y-2">
                   <p className="font-sans text-sm text-text-secondary">
@@ -901,7 +885,7 @@ export default function FounderDashboardPage() {
                         Math.max(1, Object.keys(session.scores).length)
                       : 3.0;
                     const sessionDate = session.created_at
-                      ? new Date(session.created_at).toLocaleDateString('en-GB', {
+                      ? new Date(session.created_at).toLocaleDateString('en-PK', {
                           day: '2-digit',
                           month: 'short',
                           year: 'numeric',
@@ -972,18 +956,9 @@ export default function FounderDashboardPage() {
             </div>
 
             {matchesError ? (
-              <div
-                role="alert"
-                className="p-6 rounded-card bg-white/10 border border-white/20 text-white space-y-2"
-              >
-                <div className="flex items-center gap-2 text-[#F5C842] font-semibold text-sm">
-                  <AlertCircleIcon size={18} />
-                  <span>Unable to load matches</span>
-                </div>
-                <p className="text-xs text-white/80 leading-relaxed">
-                  {matchesError}
-                </p>
-              </div>
+              <FormMessage variant="error" onRetry={handleRetry}>
+                {matchesError}
+              </FormMessage>
             ) : matches.length === 0 ? (
               <div className="bg-white rounded-card p-8 sm:p-10 shadow-card border border-row-line text-center space-y-3">
                 <h3 className="font-sans text-lg font-semibold text-ink">

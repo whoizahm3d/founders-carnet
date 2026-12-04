@@ -170,6 +170,12 @@ test.describe('Founder readiness score page', () => {
 
     // Summary calculation: (4 + 3 + 3 + 4 + 3 + 4 + 3) / 7 = 3.4
     await expect(page.locator('text=3.4 / 5')).toBeVisible();
+
+    // Readiness guide card visible
+    await expect(page.getByRole('heading', { name: 'How to read your readiness guide' })).toBeVisible();
+    await expect(page.getByText('1 Foundational:')).toBeVisible();
+    await expect(page.getByText('5 Institutional:')).toBeVisible();
+    await expect(page.getByText('A rubric guide, not a funding probability.').first()).toBeVisible();
   });
 
   test('recalculate button triggers POST and updates score', async ({ page }) => {
@@ -324,5 +330,6 @@ test.describe('Founder readiness score page', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Service is temporarily unavailable' })).toContainText(
       'Service is temporarily unavailable. Please try again shortly.'
     );
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 });

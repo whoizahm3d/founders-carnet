@@ -133,7 +133,7 @@ export function TopNav({ user, onLogout }: TopNavProps) {
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open mobile navigation"
-              className="xl:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full hover:bg-fill text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+              className="xl:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center glass-chip hover:bg-fill text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <MenuIcon size={20} />
             </button>

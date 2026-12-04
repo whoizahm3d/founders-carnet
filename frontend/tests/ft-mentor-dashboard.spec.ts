@@ -31,7 +31,7 @@ test.describe('FT-01 & FT-09 & FT-04 & FT-06: Mentor Dashboard Specs', () => {
       // 2. Submit credentials for mentor account
       await page.fill('#login-email', 'mentor@carnet.pk');
       await page.fill('#login-password', 'Founder123');
-      await page.click('button[type="submit"]');
+      await page.press('#login-password', 'Enter');
 
       // 3. Confirm landing on mentor dashboard
       await expect(page).toHaveURL('/mentor/dashboard');

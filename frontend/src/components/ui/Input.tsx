@@ -20,7 +20,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="block font-sans text-sm font-semibold text-text tracking-wide"
+            className="block font-sans text-base font-semibold text-text tracking-wide"
           >
             {label}
           </label>
@@ -101,7 +101,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="block font-sans text-sm font-semibold text-text tracking-wide"
+            className="block font-sans text-base font-semibold text-text tracking-wide"
           >
             {label}
           </label>
@@ -167,7 +167,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="block font-sans text-sm font-semibold text-text tracking-wide"
+            className="block font-sans text-base font-semibold text-text tracking-wide"
           >
             {label}
           </label>

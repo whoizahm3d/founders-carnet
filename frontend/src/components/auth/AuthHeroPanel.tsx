@@ -173,7 +173,7 @@ export function AuthHeroPanel() {
 
         {/* Note text: rises 8px and cross fades over 300ms */}
         <p
-          className={`text-base sm:text-lg font-medium leading-relaxed text-white transition-all duration-300 ease-carnet ${
+          className={`text-lg font-medium leading-relaxed text-white transition-all duration-300 ease-carnet ${
             direction === 'in' ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
           }`}
         >
@@ -189,10 +189,10 @@ export function AuthHeroPanel() {
               key={row.index}
               className="py-3 border-b border-white/15 flex items-start gap-4 text-white"
             >
-              <span className="font-mono text-sm text-white/80 tracking-widest pt-0.5 select-none">
+              <span className="font-mono text-base text-white/80 tracking-widest pt-0.5 select-none">
                 {row.index}
               </span>
-              <p className="text-base text-white/95 font-normal leading-normal">
+              <p className="text-lg text-white/95 font-normal leading-normal">
                 {row.text}
               </p>
             </div>

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { UserRole } from '@/types/auth';
-import { Button, Select, ConsentBox, Spinner } from '@/components/ui';
+import { ConsentBox, FormMessage, PasswordStrength, Select, SlideSubmit, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError } from '@/lib/api';
 import {
@@ -17,7 +17,6 @@ import {
 import {
   EyeIcon,
   EyeOffIcon,
-  AlertCircleIcon,
   LinkedInIcon,
   GoogleIcon,
   GitHubIcon,
@@ -37,18 +36,6 @@ const ROLE_HINTS: Record<UserRole, string> = {
   investor: 'Angel, syndicate, or venture fund allocating capital',
   admin: '',
 };
-
-function getPasswordStrength(pass: string): { level: number; label: string } {
-  if (pass.length === 0) return { level: 0, label: '' };
-  if (pass.length < 8) return { level: 1, label: 'Too short' };
-  let score = 0;
-  if (pass.length >= 8) score++;
-  if (/[A-Z]/.test(pass) && /[a-z]/.test(pass)) score++;
-  if (/\d/.test(pass) || /[^A-Za-z0-9]/.test(pass)) score++;
-  if (score === 1) return { level: 1, label: 'Weak' };
-  if (score === 2) return { level: 2, label: 'Good' };
-  return { level: 3, label: 'Strong' };
-}
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -83,10 +70,6 @@ export default function RegisterPage() {
       setOauthLoading(null);
     }
   };
-
-  const strength = getPasswordStrength(password);
-  const strengthColor = ['', 'bg-status-error', 'bg-status-warning', 'bg-status-success'][strength.level];
-  const strengthTextColor = ['', 'text-status-error', 'text-status-warning', 'text-status-success'][strength.level];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -193,28 +176,30 @@ export default function RegisterPage() {
           {/* Heading */}
           <div className="mb-6">
             <h2 className="text-2xl font-semibold text-ink tracking-tight">
-              Create account
+              Create <span className="font-bold text-accent-deep">account</span>
             </h2>
             <p className="text-base text-text-secondary mt-1 leading-relaxed">
               Join Pakistan&apos;s startup network with verified introductions.
             </p>
+            <div className="mt-3 text-sm text-text-muted space-y-1 leading-relaxed">
+              <p className="font-semibold text-text-secondary">What happens next</p>
+              <p>Founder: build a startup profile and see your readiness guide.</p>
+              <p>Talent: share skills and apply to startup roles.</p>
+              <p>Mentor or Investor: verify your profile before matching. A verification link is emailed after you register.</p>
+            </div>
           </div>
 
-          {/* Error alert */}
+          {/* Error message */}
           {error && (
-            <div
-              role="alert"
-              className="mb-5 flex items-start gap-2.5 px-4 py-3 rounded-control bg-status-error-wash border border-status-error/20 transition-all duration-300"
-            >
-              <AlertCircleIcon size={18} className="text-status-error shrink-0 mt-0.5" />
-              <span className="text-sm text-status-error">{error}</span>
+            <div className="mb-5">
+              <FormMessage variant="error">{error}</FormMessage>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             {/* Full Name input */}
             <div className="space-y-1.5">
-              <label htmlFor="register-fullname" className="block font-sans text-sm font-semibold text-text tracking-wide">
+              <label htmlFor="register-fullname" className="block font-sans text-base font-semibold text-text tracking-wide">
                 Full name
               </label>
               <input
@@ -232,7 +217,7 @@ export default function RegisterPage() {
 
             {/* Email input */}
             <div className="space-y-1.5">
-              <label htmlFor="register-email" className="block font-sans text-sm font-semibold text-text tracking-wide">
+              <label htmlFor="register-email" className="block font-sans text-base font-semibold text-text tracking-wide">
                 Email address
               </label>
               <input
@@ -250,16 +235,9 @@ export default function RegisterPage() {
 
             {/* Password input with show/hide and strength meter */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label htmlFor="register-password" className="block font-sans text-sm font-semibold text-text tracking-wide">
-                  Password
-                </label>
-                {password.length > 0 && (
-                  <span className={`font-mono text-xs font-semibold uppercase tracking-wider ${strengthTextColor}`}>
-                    Strength: {strength.label}
-                  </span>
-                )}
-              </div>
+              <label htmlFor="register-password" className="block font-sans text-base font-semibold text-text tracking-wide">
+                Password
+              </label>
               <div className="relative">
                 <input
                   id="register-password"
@@ -270,31 +248,19 @@ export default function RegisterPage() {
                   autoComplete="new-password"
                   required
                   disabled={submitting}
-                  className="w-full h-12 px-4 pr-11 rounded-control border border-input-border bg-white text-ink placeholder:text-text-muted text-base focus:border-accent focus:ring-[3px] focus:ring-accent-wash outline-none transition-all duration-300 ease-carnet disabled:bg-fill disabled:cursor-not-allowed"
+                  className="w-full h-12 px-4 pr-12 rounded-control border border-input-border bg-white text-ink placeholder:text-text-muted text-base focus:border-accent focus:ring-[3px] focus:ring-accent-wash outline-none transition-all duration-300 ease-carnet disabled:bg-fill disabled:cursor-not-allowed"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-ink transition-colors focus:outline-none"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-text-muted hover:text-ink transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
                 </button>
               </div>
 
-              {/* Password strength segments with 300ms fill animation */}
-              {password.length > 0 && (
-                <div className="flex gap-1.5 pt-1">
-                  {[1, 2, 3].map((bar) => (
-                    <div
-                      key={bar}
-                      className={`h-1 flex-1 rounded-pill transition-all duration-300 ease-carnet ${
-                        bar <= strength.level ? strengthColor : 'bg-trough'
-                      }`}
-                    />
-                  ))}
-                </div>
-              )}
+              <PasswordStrength password={password} />
             </div>
 
             {/* Role Select: single word roles, description in hint */}
@@ -336,18 +302,14 @@ export default function RegisterPage() {
               . Profiles undergo verification before introduction requests are active. Contact details stay hidden until both sides accept.
             </ConsentBox>
 
-            {/* Submit Button */}
+            {/* Slide to submit */}
             <div className="pt-2">
-              <Button
-                type="submit"
-                variant="primary"
-                block
-                hasBadge
+              <SlideSubmit
+                label="Create account"
+                loadingLabel="Creating account"
                 loading={submitting}
                 disabled={!agreedToTerms}
-              >
-                {submitting ? 'Creating account' : 'Create account'}
-              </Button>
+              />
             </div>
 
             {!agreedToTerms && (
@@ -362,7 +324,7 @@ export default function RegisterPage() {
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-hairline" />
             </div>
-            <div className="relative bg-white px-3 font-mono text-xs uppercase tracking-wider font-semibold text-text-muted">
+            <div className="relative bg-white px-3 font-mono text-sm uppercase tracking-wider font-semibold text-text-muted">
               Or continue with
             </div>
           </div>
@@ -414,7 +376,7 @@ export default function RegisterPage() {
             </div>
 
             {(!role || !agreedToTerms) && (
-              <p className="text-center text-xs text-text-muted pt-1">
+              <p className="text-center text-sm text-text-muted pt-1">
                 Select a role and agree to the terms above to continue with a provider.
               </p>
             )}

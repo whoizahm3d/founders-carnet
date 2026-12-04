@@ -102,7 +102,7 @@ test.describe('FT-01 & FT-09 & FT-04 & FT-06: Admin Dashboard Specs', () => {
       // 2. Submit credentials for admin account
       await page.fill('#login-email', 'admin@carnet.pk');
       await page.fill('#login-password', 'Founder123');
-      await page.click('button[type="submit"]');
+      await page.press('#login-password', 'Enter');
 
       // 3. Confirm landing on admin dashboard
       await expect(page).toHaveURL('/admin/dashboard');

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Logo } from '@/components/ui/Logo';
@@ -15,6 +15,18 @@ export function PublicNav({ basePath }: PublicNavProps) {
   const pathname = usePathname();
   const [timeString, setTimeString] = useState<string>('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  const closeMobileMenu = useCallback(() => {
+    setMobileMenuOpen(false);
+    if (typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => {
+        menuTriggerRef.current?.focus();
+      });
+    }
+  }, []);
 
   // Client-rendered Karachi local time
   useEffect(() => {
@@ -32,6 +44,52 @@ export function PublicNav({ basePath }: PublicNavProps) {
     const timer = setInterval(updateTime, 1000);
     return () => clearInterval(timer);
   }, []);
+
+  // Trap focus, lock body scroll, and close on Escape when mobile menu is open
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusTimer = window.requestAnimationFrame(() => {
+      closeButtonRef.current?.focus();
+    });
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeMobileMenu();
+        return;
+      }
+
+      if (e.key === 'Tab' && overlayRef.current) {
+        const focusable = Array.from(
+          overlayRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(focusTimer);
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileMenuOpen, closeMobileMenu]);
 
   const isLanding = pathname === '/';
   const prefix = basePath !== undefined ? basePath : (isLanding ? '' : '/');
@@ -96,9 +154,12 @@ export function PublicNav({ basePath }: PublicNavProps) {
                 </Button>
               </Link>
               <button
+                ref={menuTriggerRef}
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-pill text-ink hover:bg-fill active:bg-trough transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                aria-expanded={mobileMenuOpen}
+                aria-controls="public-mobile-menu"
+                className="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center glass-chip text-ink hover:bg-fill active:bg-trough transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 aria-label="Open menu"
               >
                 <MenuIcon size={20} />
@@ -110,36 +171,44 @@ export function PublicNav({ basePath }: PublicNavProps) {
 
       {/* Mobile Menu Overlay */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 bg-ink text-white p-6 sm:p-8 flex flex-col justify-between">
+        <div
+          id="public-mobile-menu"
+          ref={overlayRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+          className="fixed inset-0 z-50 bg-ink text-white p-6 sm:p-8 flex flex-col justify-between overflow-y-auto"
+        >
           <div className="flex items-center justify-between">
             <Logo size={40} inverted showWordmark={true} href="/" />
             <button
+              ref={closeButtonRef}
               type="button"
-              onClick={() => setMobileMenuOpen(false)}
-              className="p-2 text-white/80 hover:text-white rounded-control transition-colors"
+              onClick={closeMobileMenu}
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-white/80 hover:text-white active:text-carnet-yellow rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               aria-label="Close menu"
             >
               <CloseIcon size={20} />
             </button>
           </div>
 
-          <div className="flex flex-col gap-6 my-auto py-8">
+          <nav aria-label="Mobile navigation" className="flex flex-col gap-3 my-auto py-8">
             {navLinks.map((link) => (
               <Link
                 key={link.label}
                 href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-2xl font-sans font-semibold text-white/90 hover:text-white"
+                onClick={closeMobileMenu}
+                className="min-h-[44px] inline-flex items-center text-2xl font-sans font-semibold text-white/90 hover:text-white active:text-carnet-yellow rounded-control px-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 {link.label}
               </Link>
             ))}
-          </div>
+          </nav>
 
           <div className="flex flex-col gap-3 pt-6 border-t border-ink-border">
             <Link
               href="/register"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={closeMobileMenu}
               className="w-full"
             >
               <Button

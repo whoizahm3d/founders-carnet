@@ -18,7 +18,7 @@
  * - Mutual consent contact privacy: contact details hidden until both sides accept
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/Button';
@@ -26,7 +26,8 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { ArrowRightIcon, LockIcon, AlertCircleIcon } from '@/components/ui/icons';
+import { FormMessage } from '@/components/ui/FormMessage';
+import { ArrowRightIcon, LockIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type {
@@ -126,125 +127,124 @@ export default function TalentDashboardPage() {
   // ---------------------------------------------------------------------------
   // Load data concurrently on mount
   // ---------------------------------------------------------------------------
+  const loadDashboardData = useCallback(async () => {
+    const currentToken = authStorage.getToken();
+    const activeUserId = user?.id || 'guest';
+    const storedDone = getStoredDoneIds(activeUserId);
+
+    // 2. Fetch all section endpoints with Promise.allSettled
+    const [
+      talentRes,
+      ecoRes,
+      matchesRes,
+      appsRes,
+      savedRes,
+      resumesRes,
+      jobsRes,
+    ] = await Promise.allSettled([
+      api.get<TalentProfileRead>('/talent/me/profile', { token: currentToken }),
+      api.get<EcosystemProfileRead>('/matching/me/profile', { token: currentToken }),
+      api.get<MatchRead[]>('/matching/me', { token: currentToken }),
+      api.get<TalentJobApplicationRead[]>('/jobs/applications/me', { token: currentToken }),
+      api.get<JobListingRead[]>('/jobs/saved', { token: currentToken }),
+      api.get<ResumeOptimizationRead[]>('/resumes/history?limit=5', { token: currentToken }),
+      api.get<JobListingRead[]>('/jobs?limit=5', { token: currentToken }),
+    ]);
+
+    setDoneActionIds(storedDone);
+
+    // Profile results (404 means not created yet)
+    let tp: TalentProfileRead | null = null;
+    let ep: EcosystemProfileRead | null = null;
+    let tpError = '';
+    let epError = '';
+
+    if (talentRes.status === 'fulfilled') {
+      tp = talentRes.value;
+      setTalentProfile(tp);
+    } else if (
+      !(talentRes.reason instanceof ApiError && talentRes.reason.status === 404)
+    ) {
+      tpError = formatApiError(talentRes.reason, 'Failed to load talent profile.');
+    }
+
+    if (ecoRes.status === 'fulfilled') {
+      ep = ecoRes.value;
+      setEcosystemProfile(ep);
+    } else if (
+      !(ecoRes.reason instanceof ApiError && ecoRes.reason.status === 404)
+    ) {
+      epError = formatApiError(ecoRes.reason, 'Failed to load matching profile.');
+    }
+
+    if (tpError || epError) {
+      setProfileError(tpError || epError);
+    }
+
+    // Default viewMode: onboarding if no profile exists, otherwise active
+    if (!tp && !ep) {
+      setViewMode('onboarding');
+    } else {
+      setViewMode('active');
+    }
+
+    // Matches result
+    if (matchesRes.status === 'fulfilled') {
+      setMatches(matchesRes.value || []);
+    } else {
+      setMatchesError(formatApiError(matchesRes.reason, 'Failed to load matches.'));
+    }
+
+    // Applications result
+    if (appsRes.status === 'fulfilled') {
+      setApplications(appsRes.value || []);
+    } else {
+      setAppsError(formatApiError(appsRes.reason, 'Failed to load applications.'));
+    }
+
+    // Saved jobs result
+    if (savedRes.status === 'fulfilled') {
+      setSavedJobs(savedRes.value || []);
+    } else {
+      setSavedError(formatApiError(savedRes.reason, 'Failed to load saved jobs.'));
+    }
+
+    // Resumes result
+    if (resumesRes.status === 'fulfilled') {
+      setResumes(resumesRes.value || []);
+    } else {
+      setResumesError(formatApiError(resumesRes.reason, 'Failed to load resume analysis.'));
+    }
+
+    // Recommended jobs result
+    if (jobsRes.status === 'fulfilled') {
+      setRecommendedJobs(jobsRes.value || []);
+    } else {
+      setJobsError(formatApiError(jobsRes.reason, 'Failed to load recommended roles.'));
+    }
+
+    setInitialLoaded(true);
+  }, [user?.id]);
+
+  const handleRetry = useCallback(() => {
+    setGeneralError('');
+    setProfileError('');
+    setMatchesError('');
+    setAppsError('');
+    setSavedError('');
+    setResumesError('');
+    setJobsError('');
+    void loadDashboardData().catch((err) => {
+      setGeneralError(err instanceof Error ? err.message : 'Dashboard initialization failed.');
+      setInitialLoaded(true);
+    });
+  }, [loadDashboardData]);
+
   useEffect(() => {
     if (authLoading) return;
 
-    let cancelled = false;
-    const currentToken = authStorage.getToken();
-
-    async function loadDashboardData() {
-      // 1. Restore done actions from localStorage
-      const activeUserId = user?.id || 'guest';
-      const storedDone = getStoredDoneIds(activeUserId);
-      if (!cancelled) {
-        setDoneActionIds(storedDone);
-      }
-
-      // 2. Fetch all section endpoints with Promise.allSettled
-      const [
-        talentRes,
-        ecoRes,
-        matchesRes,
-        appsRes,
-        savedRes,
-        resumesRes,
-        jobsRes,
-      ] = await Promise.allSettled([
-        api.get<TalentProfileRead>('/talent/me/profile', { token: currentToken }),
-        api.get<EcosystemProfileRead>('/matching/me/profile', { token: currentToken }),
-        api.get<MatchRead[]>('/matching/me', { token: currentToken }),
-        api.get<TalentJobApplicationRead[]>('/jobs/applications/me', { token: currentToken }),
-        api.get<JobListingRead[]>('/jobs/saved', { token: currentToken }),
-        api.get<ResumeOptimizationRead[]>('/resumes/history?limit=5', { token: currentToken }),
-        api.get<JobListingRead[]>('/jobs?limit=5', { token: currentToken }),
-      ]);
-
-      if (cancelled) return;
-
-      // Profile results (404 means not created yet)
-      let tp: TalentProfileRead | null = null;
-      let ep: EcosystemProfileRead | null = null;
-      let tpError = '';
-      let epError = '';
-
-      if (talentRes.status === 'fulfilled') {
-        tp = talentRes.value;
-        setTalentProfile(tp);
-      } else if (
-        !(talentRes.reason instanceof ApiError && talentRes.reason.status === 404)
-      ) {
-        tpError = formatApiError(talentRes.reason, 'Failed to load talent profile.');
-      }
-
-      if (ecoRes.status === 'fulfilled') {
-        ep = ecoRes.value;
-        setEcosystemProfile(ep);
-      } else if (
-        !(ecoRes.reason instanceof ApiError && ecoRes.reason.status === 404)
-      ) {
-        epError = formatApiError(ecoRes.reason, 'Failed to load matching profile.');
-      }
-
-      if (tpError || epError) {
-        setProfileError(tpError || epError);
-      }
-
-      // Default viewMode: onboarding if no profile exists, otherwise active
-      if (!tp && !ep) {
-        setViewMode('onboarding');
-      } else {
-        setViewMode('active');
-      }
-
-      // Matches result
-      if (matchesRes.status === 'fulfilled') {
-        setMatches(matchesRes.value || []);
-      } else {
-        setMatchesError(formatApiError(matchesRes.reason, 'Failed to load matches.'));
-      }
-
-      // Applications result
-      if (appsRes.status === 'fulfilled') {
-        setApplications(appsRes.value || []);
-      } else {
-        setAppsError(formatApiError(appsRes.reason, 'Failed to load applications.'));
-      }
-
-      // Saved jobs result
-      if (savedRes.status === 'fulfilled') {
-        setSavedJobs(savedRes.value || []);
-      } else {
-        setSavedError(formatApiError(savedRes.reason, 'Failed to load saved jobs.'));
-      }
-
-      // Resumes result
-      if (resumesRes.status === 'fulfilled') {
-        setResumes(resumesRes.value || []);
-      } else {
-        setResumesError(formatApiError(resumesRes.reason, 'Failed to load resume analysis.'));
-      }
-
-      // Recommended jobs result
-      if (jobsRes.status === 'fulfilled') {
-        setRecommendedJobs(jobsRes.value || []);
-      } else {
-        setJobsError(formatApiError(jobsRes.reason, 'Failed to load recommended roles.'));
-      }
-
-      setInitialLoaded(true);
-    }
-
-    loadDashboardData().catch((err) => {
-      if (!cancelled) {
-        setGeneralError(err instanceof Error ? err.message : 'Dashboard initialization failed.');
-        setInitialLoaded(true);
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, user?.id]);
+    void Promise.resolve().then(loadDashboardData);
+  }, [authLoading, loadDashboardData]);
 
   // ---------------------------------------------------------------------------
   // Profile Completeness Calculation
@@ -396,12 +396,12 @@ export default function TalentDashboardPage() {
         <div
           role="group"
           aria-label="Dashboard view mode"
-          className="flex items-center gap-1.5 bg-white/80 backdrop-blur-md p-1.5 rounded-pill border border-hairline-subtle shadow-sm"
+          className="flex items-center gap-1.5 glass-pill p-1.5"
         >
           <button
             type="button"
             onClick={() => setViewMode('active')}
-            className={`px-3.5 py-1.5 rounded-pill text-xs font-mono uppercase tracking-[0.05em] transition-all duration-200 min-h-[36px] ${
+            className={`px-3.5 py-1.5 rounded-pill text-xs font-mono uppercase tracking-[0.05em] transition-all duration-200 min-h-[44px] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               viewMode === 'active'
                 ? 'bg-ink text-white font-semibold shadow-sm'
                 : 'text-text-secondary hover:text-ink'
@@ -412,7 +412,7 @@ export default function TalentDashboardPage() {
           <button
             type="button"
             onClick={() => setViewMode('onboarding')}
-            className={`px-3.5 py-1.5 rounded-pill text-xs font-mono uppercase tracking-[0.05em] transition-all duration-200 min-h-[36px] ${
+            className={`px-3.5 py-1.5 rounded-pill text-xs font-mono uppercase tracking-[0.05em] transition-all duration-200 min-h-[44px] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               viewMode === 'onboarding'
                 ? 'bg-ink text-white font-semibold shadow-sm'
                 : 'text-text-secondary hover:text-ink'
@@ -424,23 +424,15 @@ export default function TalentDashboardPage() {
       </div>
 
       {generalError && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-        >
-          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>{generalError}</span>
-        </div>
+        <FormMessage variant="error" onRetry={handleRetry}>
+          {generalError}
+        </FormMessage>
       )}
 
       {profileError && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-        >
-          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>{profileError}</span>
-        </div>
+        <FormMessage variant="error" onRetry={handleRetry}>
+          {profileError}
+        </FormMessage>
       )}
 
       {/* 2. Hero & Profile Cluster */}
@@ -524,10 +516,9 @@ export default function TalentDashboardPage() {
             </div>
             <div className="flex flex-col gap-2 md:pl-8 md:border-l border-ink-border" data-testid="saved-summary-stat">
               {savedError ? (
-                <div role="alert" className="text-xs text-status-error font-medium flex items-start gap-1 py-1">
-                  <AlertCircleIcon className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden />
-                  <span>{savedError}</span>
-                </div>
+                <FormMessage variant="error" onRetry={handleRetry}>
+                  {savedError}
+                </FormMessage>
               ) : savedJobs === null ? (
                 <span className="font-mono text-4xl sm:text-5xl font-bold text-white/40 tracking-tight">…</span>
               ) : (
@@ -620,12 +611,10 @@ export default function TalentDashboardPage() {
               </div>
 
               {jobsError ? (
-                <div
-                  role="alert"
-                  className="py-6 flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error mt-4"
-                >
-                  <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                  <span>{jobsError}</span>
+                <div className="mt-4">
+                  <FormMessage variant="error" onRetry={handleRetry}>
+                    {jobsError}
+                  </FormMessage>
                 </div>
               ) : !recommendedJobs || recommendedJobs.length === 0 ? (
                 <div className="py-8">
@@ -702,12 +691,10 @@ export default function TalentDashboardPage() {
               </div>
 
               {matchesError ? (
-                <div
-                  role="alert"
-                  className="py-6 flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error mt-4"
-                >
-                  <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                  <span>{matchesError}</span>
+                <div className="mt-4">
+                  <FormMessage variant="error" onRetry={handleRetry}>
+                    {matchesError}
+                  </FormMessage>
                 </div>
               ) : !matches || matches.length === 0 ? (
                 <div className="py-8">
@@ -830,12 +817,10 @@ export default function TalentDashboardPage() {
               </div>
 
               {appsError ? (
-                <div
-                  role="alert"
-                  className="py-4 flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-3 py-2 text-xs text-status-error mt-3"
-                >
-                  <AlertCircleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span>{appsError}</span>
+                <div className="mt-3">
+                  <FormMessage variant="error" onRetry={handleRetry}>
+                    {appsError}
+                  </FormMessage>
                 </div>
               ) : !applications || applications.length === 0 ? (
                 <div className="py-6 text-center">
@@ -895,12 +880,10 @@ export default function TalentDashboardPage() {
               </div>
 
               {resumesError ? (
-                <div
-                  role="alert"
-                  className="py-4 flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-3 py-2 text-xs text-status-error mt-3"
-                >
-                  <AlertCircleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span>{resumesError}</span>
+                <div className="mt-3">
+                  <FormMessage variant="error" onRetry={handleRetry}>
+                    {resumesError}
+                  </FormMessage>
                 </div>
               ) : latestResume ? (
                 <div className="py-4 space-y-4">
@@ -912,7 +895,7 @@ export default function TalentDashboardPage() {
                       {latestResume.target_role}
                     </p>
                     <span className="text-xs text-text-muted">
-                      Optimized on {new Date(latestResume.created_at).toLocaleDateString()}
+                      Optimized on {new Date(latestResume.created_at).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' })}
                     </span>
                   </div>
 

@@ -4,11 +4,10 @@ import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { Button, Spinner } from '@/components/ui';
+import { Button, FormMessage, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError } from '@/lib/api';
 import { resendVerificationApi, verifyEmailApi } from '@/lib/auth';
-import { AlertCircleIcon, CheckIcon } from '@/components/ui/icons';
 import styles from './VerifyEmail.module.css';
 
 function mapVerifyError(err: unknown): string {
@@ -111,20 +110,19 @@ function VerifyEmailContent() {
 
           {isMissingToken ? (
             <>
-              <div role="alert" className={styles.alert}>
-                <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
-                <span>This verification link is invalid or incomplete.</span>
+              <div className="mb-5">
+                <FormMessage variant="error">
+                  This verification link is invalid or incomplete.
+                </FormMessage>
               </div>
               {resendState === 'sent' && (
-                <div role="status" className={styles.status}>
-                  <CheckIcon size={18} className="shrink-0 mt-0.5" />
-                  <span>{resendMessage}</span>
+                <div className="mb-5">
+                  <FormMessage variant="success">{resendMessage}</FormMessage>
                 </div>
               )}
               {resendState === 'error' && (
-                <div role="alert" className={styles.alert}>
-                  <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
-                  <span>{resendMessage}</span>
+                <div className="mb-5">
+                  <FormMessage variant="error">{resendMessage}</FormMessage>
                 </div>
               )}
               <div className={styles.actions}>
@@ -152,9 +150,10 @@ function VerifyEmailContent() {
             </div>
           ) : verifyState === 'success' ? (
             <>
-              <div role="status" className={styles.status}>
-                <CheckIcon size={18} className="shrink-0 mt-0.5" />
-                <span>Your email address has been verified.</span>
+              <div className="mb-5">
+                <FormMessage variant="success">
+                  Your email address has been verified.
+                </FormMessage>
               </div>
               <div className={styles.actions}>
                 <Link href={destinationHref} className={styles.actionLink}>
@@ -164,20 +163,17 @@ function VerifyEmailContent() {
             </>
           ) : (
             <>
-              <div role="alert" className={styles.alert}>
-                <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
-                <span>{errorMessage}</span>
+              <div className="mb-5">
+                <FormMessage variant="error">{errorMessage}</FormMessage>
               </div>
               {resendState === 'sent' && (
-                <div role="status" className={styles.status}>
-                  <CheckIcon size={18} className="shrink-0 mt-0.5" />
-                  <span>{resendMessage}</span>
+                <div className="mb-5">
+                  <FormMessage variant="success">{resendMessage}</FormMessage>
                 </div>
               )}
               {resendState === 'error' && (
-                <div role="alert" className={styles.alert}>
-                  <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
-                  <span>{resendMessage}</span>
+                <div className="mb-5">
+                  <FormMessage variant="error">{resendMessage}</FormMessage>
                 </div>
               )}
               <div className={styles.actions}>

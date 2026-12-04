@@ -26,7 +26,7 @@ test.describe('FT-01: Founder Authentication and Role Guard (FR-23)', () => {
     // 2. Submit credentials for the founder sample account
     await page.fill('#login-email', 'founder@carnet.pk');
     await page.fill('#login-password', 'Founder123');
-    await page.click('button[type="submit"]');
+    await page.press('#login-password', 'Enter');
 
     // 3. Confirm redirection to founder dashboard
     await expect(page).toHaveURL('/founder/dashboard');

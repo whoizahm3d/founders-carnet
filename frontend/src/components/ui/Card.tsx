@@ -1,7 +1,7 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 
-export type CardVariant = 'white' | 'ink' | 'glass';
+export type CardVariant = 'white' | 'ink' | 'glass' | 'guide';
 export type CardPadding = 'default' | 'featured' | 'compact' | 'flush';
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -33,6 +33,7 @@ export function Card({
     white: 'bg-card text-ink border border-row-line shadow-none',
     ink: 'bg-ink text-white border border-ink-border shadow-none',
     glass: 'glass-card text-ink',
+    guide: 'bg-fill text-ink border border-hairline shadow-none',
   };
 
   const paddingClasses: Record<CardPadding, string> = {

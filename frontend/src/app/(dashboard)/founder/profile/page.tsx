@@ -10,8 +10,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Input, Textarea, Select, Button, Spinner, DossierStrip } from '@/components/ui';
-import { AlertCircleIcon } from '@/components/ui/icons';
+import { Input, Textarea, Select, Button, Spinner, DossierStrip, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type {
@@ -437,22 +436,15 @@ export default function FounderProfilePage() {
       />
 
       {error && (
-        <div
-          role="alert"
-          className="flex items-start gap-2.5 px-4 py-3 rounded-control bg-status-error-wash border border-status-error/20 text-sm text-status-error"
-        >
-          <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
-          <span>{error}</span>
-        </div>
+        <FormMessage variant="error">
+          {error}
+        </FormMessage>
       )}
 
       {savedMessage && (
-        <div
-          role="status"
-          className="px-4 py-3 rounded-control bg-status-success-wash border border-status-success/20 text-sm text-status-success font-medium"
-        >
+        <FormMessage variant="success">
           {savedMessage}
-        </div>
+        </FormMessage>
       )}
 
       <div className={styles.twoColumnLayout}>
