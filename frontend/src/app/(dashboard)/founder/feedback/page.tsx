@@ -182,6 +182,7 @@ function PitchFeedbackContent() {
   const clarityScore = scores?.clarity?.score ?? null;
   const confidenceScore = scores?.confidence?.score ?? null;
   const contentScore = scores?.content?.score ?? null;
+  const sessionNote = typeof scores?.note === 'string' ? scores.note : null;
 
   const validScores = [clarityScore, confidenceScore, contentScore].filter(
     (s): s is number => typeof s === 'number'
@@ -249,12 +250,19 @@ function PitchFeedbackContent() {
                   <>
                     Session average <span className={styles.averageScore}>{averageScore} / 5</span>
                   </>
+                ) : sessionNote ? (
+                  <span>General session</span>
                 ) : (
                   <span>Scores pending</span>
                 )}
               </span>
             </div>
 
+            {sessionNote && validScores.length === 0 ? (
+              <p className="text-base text-text-secondary leading-relaxed">
+                {sessionNote}
+              </p>
+            ) : (
             <div className={styles.rubricList}>
               {/* Clarity */}
               <div className={styles.rubricItem}>
@@ -313,6 +321,7 @@ function PitchFeedbackContent() {
                 </p>
               </div>
             </div>
+            )}
           </div>
 
           {/* Session questions */}

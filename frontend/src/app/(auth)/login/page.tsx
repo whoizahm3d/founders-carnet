@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { Button, ConsentBox, Select, Spinner } from '@/components/ui';
+import { Button, ConsentBox, FormMessage, Select, SlideSubmit, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError } from '@/lib/api';
 import {
@@ -16,7 +16,6 @@ import {
 import {
   EyeIcon,
   EyeOffIcon,
-  AlertCircleIcon,
   LinkedInIcon,
   GoogleIcon,
   GitHubIcon,
@@ -89,7 +88,7 @@ export default function LoginPage() {
     setError('');
 
     if (!email || !password) {
-      setError('Please fill in both email and password.');
+      setError('Enter both your email address and password to continue.');
       return;
     }
 
@@ -100,16 +99,20 @@ export default function LoginPage() {
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         if (err.status === 401) {
-          setError('Invalid email or password.');
+          setError('We could not sign you in. Check your email and password and try again.');
         } else if (err.status === 429) {
-          setError('Too many attempts. Please wait a minute and try again.');
+          setError('Too many attempts. Wait a minute and try again.');
         } else if (err.status === 0) {
-          setError('Unable to reach server. Please check your internet connection.');
+          setError('We could not reach the server. Check your internet connection and try again.');
         } else {
-          setError(err.detail || 'An unexpected error occurred. Please try again.');
+          setError(err.detail || 'We could not sign you in. Try again shortly.');
         }
       } else {
-        setError(err instanceof Error ? err.message : 'Invalid email or password.');
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'We could not sign you in. Check your email and password and try again.'
+        );
       }
     } finally {
       setSubmitting(false);
@@ -158,28 +161,27 @@ export default function LoginPage() {
           {/* Heading */}
           <div className="mb-6">
             <h2 className="text-2xl font-semibold text-ink tracking-tight">
-              Welcome back
+              Welcome <span className="font-bold text-accent-deep">back</span>
             </h2>
             <p className="text-base text-text-secondary mt-1 leading-relaxed">
-              Enter your credentials to access your workspace.
+              Use the email you registered with to access your workspace.
+            </p>
+            <p className="text-sm text-text-muted mt-2 leading-relaxed">
+              What happens next: after you sign in, you go straight to your role dashboard.
             </p>
           </div>
 
-          {/* Error alert */}
+          {/* Error message */}
           {error && (
-            <div
-              role="alert"
-              className="mb-5 flex items-start gap-2.5 px-4 py-3 rounded-control bg-status-error-wash border border-status-error/20 transition-all duration-300"
-            >
-              <AlertCircleIcon size={18} className="text-status-error shrink-0 mt-0.5" />
-              <span className="text-sm text-status-error">{error}</span>
+            <div className="mb-5">
+              <FormMessage variant="error">{error}</FormMessage>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             {/* Email input */}
             <div className="space-y-1.5">
-              <label htmlFor="login-email" className="block font-sans text-sm font-semibold text-text tracking-wide">
+              <label htmlFor="login-email" className="block font-sans text-base font-semibold text-text tracking-wide">
                 Email address
               </label>
               <input
@@ -197,7 +199,7 @@ export default function LoginPage() {
 
             {/* Password input with show/hide and Forgot password link below field */}
             <div className="space-y-1.5">
-              <label htmlFor="login-password" className="block font-sans text-sm font-semibold text-text tracking-wide">
+              <label htmlFor="login-password" className="block font-sans text-base font-semibold text-text tracking-wide">
                 Password
               </label>
               <div className="relative">
@@ -210,12 +212,12 @@ export default function LoginPage() {
                   autoComplete="current-password"
                   required
                   disabled={submitting}
-                  className="w-full h-12 px-4 pr-11 rounded-control border border-input-border bg-white text-ink placeholder:text-text-muted text-base focus:border-accent focus:ring-[3px] focus:ring-accent-wash outline-none transition-all duration-300 ease-carnet disabled:bg-fill disabled:cursor-not-allowed"
+                  className="w-full h-12 px-4 pr-12 rounded-control border border-input-border bg-white text-ink placeholder:text-text-muted text-base focus:border-accent focus:ring-[3px] focus:ring-accent-wash outline-none transition-all duration-300 ease-carnet disabled:bg-fill disabled:cursor-not-allowed"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-ink transition-colors focus:outline-none"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-text-muted hover:text-ink transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
@@ -225,7 +227,7 @@ export default function LoginPage() {
               <div className="flex justify-end pt-1">
                 <Link
                   href="/forgot-password"
-                  className="font-mono text-xs text-text-secondary hover:text-accent active:text-accent-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 rounded-sm transition-colors whitespace-nowrap"
+                  className="font-mono text-sm text-text-secondary hover:text-accent active:text-accent-deep focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 rounded-sm transition-colors whitespace-nowrap"
                 >
                   Forgot password?
                 </Link>
@@ -234,7 +236,7 @@ export default function LoginPage() {
 
             {/* Remember Me Checkbox */}
             <div className="flex items-center justify-between pt-1">
-              <label className="flex items-center gap-2.5 cursor-pointer">
+              <label className="flex items-center gap-2.5 cursor-pointer min-h-[44px]">
                 <input
                   type="checkbox"
                   id="login-remember"
@@ -249,17 +251,13 @@ export default function LoginPage() {
               </label>
             </div>
 
-            {/* Primary Action Button: 48px high, full pill, circular arrow badge */}
+            {/* Slide to submit */}
             <div className="pt-2">
-              <Button
-                type="submit"
-                variant="primary"
-                block
-                hasBadge
+              <SlideSubmit
+                label="Sign in"
+                loadingLabel="Signing in"
                 loading={submitting}
-              >
-                {submitting ? 'Signing in' : 'Sign in'}
-              </Button>
+              />
             </div>
           </form>
 
@@ -268,7 +266,7 @@ export default function LoginPage() {
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-hairline" />
             </div>
-            <div className="relative bg-white px-3 font-mono text-xs uppercase tracking-wider font-semibold text-text-muted">
+            <div className="relative bg-white px-3 font-mono text-sm uppercase tracking-wider font-semibold text-text-muted">
               Or continue with
             </div>
           </div>

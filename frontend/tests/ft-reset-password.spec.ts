@@ -14,7 +14,7 @@ test.describe('Reset password flow', () => {
 
     await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
     await expect(page.locator('[role="alert"]').filter({ hasText: /\S/ }).first()).toContainText(
-      'This reset link is invalid or incomplete. Request a new one.'
+      'This reset link is invalid or incomplete. Request a new one below.'
     );
     await expect(page.getByRole('link', { name: 'Request a new reset link', exact: true })).toHaveAttribute(
       'href',
@@ -111,7 +111,7 @@ test.describe('Reset password flow', () => {
 
     await expect.poll(() => captured).toBe(true);
     await expect(page.locator('[role="alert"]').filter({ hasText: /\S/ }).first()).toContainText(
-      'This reset link is invalid or has expired. Request a new one.'
+      'That link has expired. Request a new one below.'
     );
     await expect(page.getByRole('link', { name: 'Request a new reset link', exact: true })).toHaveAttribute(
       'href',

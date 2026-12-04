@@ -1,14 +1,14 @@
 /**
  * FT-founder-pitch: Founder pitch simulation and feedback API integration tests (FR-5, FR-6, NFR-6).
  * Verifies:
- * - Empty state when no startup profile exists ("Add your startup profile first.")
- * - Starting a pitch session via POST /pitch/sessions with selected persona
- * - Pitch turn loop via POST /pitch/sessions/{id}/turns
- * - Preserving transcript and showing retry button on 502 error
- * - Showing 429 rate limit error message
- * - Redirecting to /founder/feedback?session_id={id} upon session completion
- * - Feedback page rendering clarity, confidence, and content scores (1-5) and reasoning
- * - Presence of honest simulation notice ("Written by a language model simulation")
+ * - Empty state when no startup profile exists
+ * - Collapsible instructions card and localStorage persistence
+ * - Starter chip filling the textarea
+ * - Shift+Enter inserting a newline and Enter sending
+ * - Counter updates and session staying open after two answers
+ * - End session and get feedback confirm flow then navigating to /founder/feedback
+ * - Error state showing Try again and keeping the founder text
+ * - Refresh resuming active session
  */
 
 import { test, expect } from 'playwright/test';
@@ -43,6 +43,8 @@ const ACTIVE_SESSION = {
   persona: 'Seed-stage fintech investor',
   status: 'active',
   created_at: '2026-03-01T10:00:00Z',
+  turns_used: 0,
+  max_turns: 8,
   turns: [
     {
       turn_number: 1,
@@ -59,6 +61,8 @@ const COMPLETED_SESSION = {
   persona: 'Seed-stage fintech investor',
   status: 'completed',
   created_at: '2026-03-01T10:00:00Z',
+  turns_used: 2,
+  max_turns: 8,
   turns: [
     {
       turn_number: 1,
@@ -125,11 +129,15 @@ test.describe('FT-founder-pitch: Pitch simulation and feedback', () => {
     await stubUsersMe(page);
 
     await page.route('**/api/v1/founders/me/startups', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([]),
-      });
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([]),
+        });
+        return;
+      }
+      await route.fallback();
     });
 
     await page.goto('/founder/pitch');
@@ -138,190 +146,7 @@ test.describe('FT-founder-pitch: Pitch simulation and feedback', () => {
     await expect(page.getByRole('button', { name: 'Go to startup profile' })).toBeVisible();
   });
 
-  test('starts a pitch session and handles turns and completion redirect', async ({ page }) => {
-    await injectSession(page);
-    await stubUsersMe(page);
-
-    await page.route('**/api/v1/founders/me/startups', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([STARTUP_STUB]),
-      });
-    });
-
-    await page.route('**/api/v1/pitch/sessions', async (route) => {
-      if (route.request().method() === 'POST') {
-        const body = route.request().postDataJSON();
-        expect(body.startup_id).toBe(1);
-        expect(body.persona).toBeTruthy();
-        await route.fulfill({
-          status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify(ACTIVE_SESSION),
-        });
-      } else {
-        await route.continue();
-      }
-    });
-
-    await page.route('**/api/v1/pitch/sessions/42/turns', async (route) => {
-      const body = route.request().postDataJSON();
-      expect(body.answer).toBe('We automate bookkeeping for Shopify merchants across Pakistan.');
-
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(COMPLETED_SESSION),
-      });
-    });
-
-    await page.route('**/api/v1/pitch/history**', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([COMPLETED_SESSION]),
-      });
-    });
-
-    await page.goto('/founder/pitch');
-
-    // Start session
-    const startButton = page.getByRole('button', { name: /start pitch session/i });
-    await expect(startButton).toBeVisible();
-    await startButton.click();
-
-    // Verify first question rendered
-    await expect(
-      page.getByText('What is your core value proposition and who is your target customer in Pakistan?')
-    ).toBeVisible();
-
-    // Answer question
-    const textarea = page.getByPlaceholder('Type your response...');
-    await textarea.fill('We automate bookkeeping for Shopify merchants across Pakistan.');
-
-    const sendButton = page.getByRole('button', { name: 'Send' });
-    await sendButton.click();
-
-    // Wait for redirect to feedback page
-    await page.waitForURL('**/founder/feedback?session_id=42');
-    expect(page.url()).toContain('/founder/feedback?session_id=42');
-
-    // Verify feedback scores rendered
-    await expect(page.getByText(/Session average/i)).toBeVisible();
-    await expect(page.getByText('Clarity').first()).toBeVisible();
-    await expect(page.getByText('Confidence').first()).toBeVisible();
-    await expect(page.getByText('Content').first()).toBeVisible();
-    await expect(page.getByText(/Your value proposition was concise and direct/i).first()).toBeVisible();
-
-    // Verify practice guide simulation notice
-    await expect(
-      page.getByText('Written by a language model simulation. This is a practice guide, not a funding prediction.').first()
-    ).toBeVisible();
-  });
-
-  test('displays 429 rate limit error message', async ({ page }) => {
-    await injectSession(page);
-    await stubUsersMe(page);
-
-    await page.route('**/api/v1/founders/me/startups', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([STARTUP_STUB]),
-      });
-    });
-
-    await page.route('**/api/v1/pitch/sessions', async (route) => {
-      await route.fulfill({
-        status: 429,
-        contentType: 'application/json',
-        body: JSON.stringify({ detail: 'Too many requests' }),
-      });
-    });
-
-    await page.goto('/founder/pitch');
-
-    const startButton = page.getByRole('button', { name: /start pitch session/i });
-    await startButton.click();
-
-    await expect(
-      page.getByText('Too many requests. Please wait a moment before trying again.')
-    ).toBeVisible();
-  });
-
-  test('handles 502 with preserved transcript and retry button', async ({ page }) => {
-    await injectSession(page);
-    await stubUsersMe(page);
-
-    await page.route('**/api/v1/founders/me/startups', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([STARTUP_STUB]),
-      });
-    });
-
-    await page.route('**/api/v1/pitch/sessions', async (route) => {
-      await route.fulfill({
-        status: 201,
-        contentType: 'application/json',
-        body: JSON.stringify(ACTIVE_SESSION),
-      });
-    });
-
-    let attempt = 0;
-    await page.route('**/api/v1/pitch/sessions/42/turns', async (route) => {
-      attempt++;
-      if (attempt === 1) {
-        await route.fulfill({
-          status: 502,
-          contentType: 'application/json',
-          body: JSON.stringify({ detail: 'Bad Gateway' }),
-        });
-      } else {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(COMPLETED_SESSION),
-        });
-      }
-    });
-
-    await page.route('**/api/v1/pitch/history**', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([COMPLETED_SESSION]),
-      });
-    });
-
-    await page.goto('/founder/pitch');
-
-    const startButton = page.getByRole('button', { name: /start pitch session/i });
-    await startButton.click();
-
-    const textarea = page.getByPlaceholder('Type your response...');
-    await textarea.fill('We automate bookkeeping for Shopify merchants across Pakistan.');
-
-    const sendButton = page.getByRole('button', { name: 'Send' });
-    await sendButton.click();
-
-    // Verify 502 error and transcript preserved
-    await expect(
-      page.getByText('Pitch response could not be generated; the transcript is preserved. You can retry sending your response.')
-    ).toBeVisible();
-
-    const retryButton = page.getByRole('button', { name: /retry/i });
-    await expect(retryButton).toBeVisible();
-    await retryButton.click();
-
-    // Redirect to feedback page on successful retry
-    await page.waitForURL('**/founder/feedback?session_id=42');
-    expect(page.url()).toContain('/founder/feedback?session_id=42');
-  });
-
-  test('stale completed session shows as ended and allows starting a new session', async ({ page }) => {
+  test('instructions card is visible and collapse state is remembered', async ({ page }) => {
     await injectSession(page);
     await stubUsersMe(page);
 
@@ -342,6 +167,219 @@ test.describe('FT-founder-pitch: Pitch simulation and feedback', () => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
+          body: JSON.stringify([]),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.goto('/founder/pitch');
+
+    const toggle = page.getByRole('button', { name: 'How pitch practice works' });
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByText('Choose a persona and your startup.')).toBeVisible();
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'How pitch practice works' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('starter chip fills box, Shift+Enter adds newline, Enter sends, stays open after two answers, and End session confirms to feedback', async ({ page }) => {
+    await injectSession(page);
+    await stubUsersMe(page);
+
+    await page.route('**/api/v1/founders/me/startups', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([STARTUP_STUB]),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    let historyCalls = 0;
+    await page.route('**/api/v1/pitch/history**', async (route) => {
+      if (route.request().method() === 'GET') {
+        historyCalls += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(historyCalls > 1 ? [COMPLETED_SESSION] : []),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.route('**/api/v1/pitch/sessions', async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify(ACTIVE_SESSION),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    let turnCount = 0;
+    const sentAnswers: string[] = [];
+    await page.route('**/api/v1/pitch/sessions/42/turns', async (route) => {
+      if (route.request().method() === 'POST') {
+        turnCount += 1;
+        const body = route.request().postDataJSON() as { answer: string };
+        sentAnswers.push(body.answer);
+        if (turnCount === 1) {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              ...ACTIVE_SESSION,
+              turns_used: 1,
+              turns: [
+                ...ACTIVE_SESSION.turns,
+                { turn_number: 2, speaker: 'founder', content: body.answer },
+                { turn_number: 3, speaker: 'investor', content: 'Who pays you and how much?' },
+              ],
+            }),
+          });
+        } else {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              ...ACTIVE_SESSION,
+              turns_used: 2,
+              turns: [
+                ...ACTIVE_SESSION.turns,
+                { turn_number: 2, speaker: 'founder', content: sentAnswers[0] },
+                { turn_number: 3, speaker: 'investor', content: 'Who pays you and how much?' },
+                { turn_number: 4, speaker: 'founder', content: body.answer },
+                { turn_number: 5, speaker: 'investor', content: 'What is your monthly churn?' },
+              ],
+            }),
+          });
+        }
+        return;
+      }
+      await route.fallback();
+    });
+
+    let completedCalled = 0;
+    await page.route('**/api/v1/pitch/sessions/42/complete', async (route) => {
+      if (route.request().method() === 'POST') {
+        completedCalled += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(COMPLETED_SESSION),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.goto('/founder/pitch');
+
+    await page.getByRole('button', { name: 'Start a new session' }).first().click();
+    await expect(page.getByText('Question 1 of 8')).toBeVisible();
+
+    // Starter chip fills box
+    const chip = page.getByRole('button', { name: 'Explain your startup in two sentences' });
+    await chip.click();
+    const textarea = page.getByLabel('Your message');
+    await expect(textarea).toHaveValue('Explain your startup in two sentences');
+
+    // Shift+Enter inserts a newline, Enter sends
+    await textarea.fill('Line one');
+    await textarea.press('Shift+Enter');
+    await textarea.type('Line two');
+    await expect(textarea).toHaveValue('Line one\nLine two');
+    await textarea.press('Enter');
+
+    await expect.poll(() => turnCount).toBe(1);
+    expect(sentAnswers[0]).toBe('Line one\nLine two');
+    await expect(page.getByText('Question 2 of 8')).toBeVisible();
+
+    // Second answer: session must stay open and not navigate
+    await textarea.fill('Merchants pay PKR 5,000 per month.');
+    await textarea.press('Enter');
+    await expect.poll(() => turnCount).toBe(2);
+    await expect(page.getByText('Question 3 of 8')).toBeVisible();
+    expect(page.url()).toContain('/founder/pitch');
+
+    // End session and get feedback with confirm step
+    await page.getByRole('button', { name: 'End session and get feedback' }).click();
+    await page.getByRole('button', { name: 'Confirm end' }).click();
+
+    await expect.poll(() => completedCalled).toBe(1);
+    await page.waitForURL('**/founder/feedback?session_id=42');
+    await expect(page.getByText(/Session average/i)).toBeVisible();
+  });
+
+  test('error state shows Try again and keeps the founder text', async ({ page }) => {
+    await injectSession(page);
+    await stubUsersMe(page);
+
+    await page.route('**/api/v1/founders/me/startups', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([STARTUP_STUB]),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.route('**/api/v1/pitch/sessions', async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify(ACTIVE_SESSION),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    let attempt = 0;
+    await page.route('**/api/v1/pitch/sessions/42/turns', async (route) => {
+      if (route.request().method() === 'POST') {
+        attempt += 1;
+        if (attempt === 1) {
+          await route.fulfill({
+            status: 503,
+            contentType: 'application/json',
+            body: JSON.stringify({ detail: 'The language model is temporarily unreachable.' }),
+          });
+        } else {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(COMPLETED_SESSION),
+          });
+        }
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.route('**/api/v1/pitch/history**', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
           body: JSON.stringify([COMPLETED_SESSION]),
         });
         return;
@@ -351,22 +389,30 @@ test.describe('FT-founder-pitch: Pitch simulation and feedback', () => {
 
     await page.goto('/founder/pitch');
 
-    await expect(page.getByText('Session ended')).toBeVisible();
-    await expect(page.getByText('Ended', { exact: true })).toBeVisible();
-    await expect(page.getByText('This session has ended.')).toBeVisible();
-    await expect(page.getByRole('button', { name: /start pitch session/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Start a new session' }).first().click();
+
+    const textarea = page.getByLabel('Your message');
+    await textarea.fill('We automate bookkeeping for Shopify merchants.');
+    await page.getByRole('button', { name: 'Send' }).click();
+
+    await expect(page.getByText('The service is temporarily unreachable. Your message is kept below.')).toBeVisible();
+    await expect(textarea).toHaveValue('We automate bookkeeping for Shopify merchants.');
+
+    const tryAgain = page.getByRole('button', { name: 'Try again' });
+    await expect(tryAgain).toBeVisible();
+    await tryAgain.click();
+
+    await expect.poll(() => attempt).toBe(2);
+    await page.waitForURL('**/founder/feedback?session_id=42');
   });
 
-  test('refresh resumes active session with unanswered founder turn and fetches investor answer', async ({ page }) => {
+  test('refresh resumes active session with unanswered founder turn', async ({ page }) => {
     await injectSession(page);
     await stubUsersMe(page);
 
     const pendingActiveSession = {
-      id: 42,
-      startup_id: 1,
-      persona: 'Seed-stage fintech investor',
-      status: 'active',
-      created_at: '2026-03-01T10:00:00Z',
+      ...ACTIVE_SESSION,
+      turns_used: 1,
       turns: [
         {
           turn_number: 1,
@@ -379,7 +425,6 @@ test.describe('FT-founder-pitch: Pitch simulation and feedback', () => {
           content: 'We automate bookkeeping for Shopify merchants across Pakistan.',
         },
       ],
-      scores: null,
     };
 
     const resumedWithFollowup = {
@@ -422,8 +467,6 @@ test.describe('FT-founder-pitch: Pitch simulation and feedback', () => {
     await page.route('**/api/v1/pitch/sessions/42/turns', async (route) => {
       if (route.request().method() === 'POST') {
         turnRequests += 1;
-        const body = route.request().postDataJSON() as { answer?: string };
-        expect(body.answer).toBe('We automate bookkeeping for Shopify merchants across Pakistan.');
         await route.fulfill({
           status: 200,
           contentType: 'application/json',

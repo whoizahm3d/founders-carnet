@@ -104,14 +104,18 @@ export function ReadinessRubricExplainer() {
   return (
     <section
       id="readiness-rubric"
+      aria-labelledby="readiness-rubric-heading"
       className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row"
     >
       <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto space-y-10">
-        <div className="max-w-3xl space-y-3">
+        <div className="max-w-[65ch] space-y-3">
           <p className="font-sans text-sm text-text-secondary">Readiness rubric</p>
-          <h2 className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight">
+          <h2
+            id="readiness-rubric-heading"
+            className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight"
+          >
             Seven dimensions on a 1 to 5{' '}
-            <span className="font-serif italic font-normal text-accent">
+            <span className="font-bold text-accent">
               rubric.
             </span>
           </h2>
@@ -171,14 +175,18 @@ export function SampleMatchSection() {
   return (
     <section
       id="sample-match"
+      aria-labelledby="sample-match-heading"
       className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row"
     >
       <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto space-y-8">
-        <div className="max-w-3xl space-y-3">
+        <div className="max-w-[65ch] space-y-3">
           <p className="font-sans text-sm text-text-secondary">Sample match</p>
-          <h2 className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight">
+          <h2
+            id="sample-match-heading"
+            className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight"
+          >
             How a match card{' '}
-            <span className="font-serif italic font-normal text-accent">
+            <span className="font-bold text-accent">
               reads.
             </span>
           </h2>
@@ -240,14 +248,18 @@ export function VerificationTimeline() {
   return (
     <section
       id="verification-timeline"
+      aria-labelledby="verification-timeline-heading"
       className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row"
     >
       <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto space-y-10">
-        <div className="max-w-3xl space-y-3">
+        <div className="max-w-[65ch] space-y-3">
           <p className="font-sans text-sm text-text-secondary">Verification flow</p>
-          <h2 className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight">
+          <h2
+            id="verification-timeline-heading"
+            className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight"
+          >
             Profile{' '}
-            <span className="font-serif italic font-normal text-accent">
+            <span className="font-bold text-accent">
               verification.
             </span>
           </h2>
@@ -280,11 +292,15 @@ export function WhatThisIsNotStrip() {
   return (
     <section
       id="what-this-is-not"
-      className="bg-canvas px-4 sm:px-6 md:px-16 pb-16 lg:pb-20"
+      aria-labelledby="what-this-is-not-heading"
+      className="bg-canvas px-4 sm:px-6 md:px-16 py-16 lg:py-20 border-t border-hairline-row"
     >
       <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto space-y-6">
-        <h2 className="text-2xl sm:text-3xl font-semibold text-ink tracking-tight">
-          What this is not
+        <h2
+          id="what-this-is-not-heading"
+          className="text-2xl sm:text-3xl font-semibold text-ink tracking-tight"
+        >
+          What this is <span className="font-bold text-accent">not</span>
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">

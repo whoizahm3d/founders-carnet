@@ -8,11 +8,10 @@
  * /api/v1/jobs/{id}/applications, and /api/v1/jobs/applications/me.
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Textarea, Dialog, Spinner, DossierStrip } from '@/components/ui';
-import { AlertCircleIcon } from '@/components/ui/icons';
+import { Button, Textarea, Dialog, Spinner, DossierStrip, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type {
@@ -77,55 +76,54 @@ export default function TalentJobBoardPage() {
   // ---------------------------------------------------------------------------
   // Load data on mount with Promise.allSettled
   // ---------------------------------------------------------------------------
+  const loadAllData = useCallback(async () => {
+    const token = authStorage.getToken();
+
+    const [jobsRes, savedRes, appsRes] = await Promise.allSettled([
+      api.get<JobListingRead[]>('/jobs?limit=50', { token }),
+      api.get<JobListingRead[]>('/jobs/saved', { token }),
+      api.get<TalentJobApplicationRead[]>('/jobs/applications/me', { token }),
+    ]);
+
+    if (jobsRes.status === 'fulfilled') {
+      setJobs(jobsRes.value);
+    } else {
+      setJobsError(formatApiError(jobsRes.reason, 'Failed to load job listings.'));
+    }
+
+    if (savedRes.status === 'fulfilled') {
+      setSavedJobs(savedRes.value);
+      setSavedIds(new Set(savedRes.value.map((j) => j.id)));
+    } else {
+      setSavedError(formatApiError(savedRes.reason, 'Failed to load saved jobs.'));
+    }
+
+    if (appsRes.status === 'fulfilled') {
+      setApplications(appsRes.value);
+      setAppliedJobIds(new Map(appsRes.value.map((a) => [a.job_id, a.status])));
+    } else {
+      setAppsError(formatApiError(appsRes.reason, 'Failed to load your applications.'));
+    }
+
+    setInitialLoaded(true);
+  }, []);
+
+  const handleRetry = useCallback(() => {
+    setGeneralError('');
+    setJobsError('');
+    setSavedError('');
+    setAppsError('');
+    void loadAllData().catch((err) => {
+      setGeneralError(err instanceof Error ? err.message : 'Failed to load jobs data.');
+      setInitialLoaded(true);
+    });
+  }, [loadAllData]);
+
   useEffect(() => {
     if (authLoading) return;
 
-    let cancelled = false;
-    const token = authStorage.getToken();
-
-    async function loadAllData() {
-      const [jobsRes, savedRes, appsRes] = await Promise.allSettled([
-        api.get<JobListingRead[]>('/jobs?limit=50', { token }),
-        api.get<JobListingRead[]>('/jobs/saved', { token }),
-        api.get<TalentJobApplicationRead[]>('/jobs/applications/me', { token }),
-      ]);
-
-      if (cancelled) return;
-
-      if (jobsRes.status === 'fulfilled') {
-        setJobs(jobsRes.value);
-      } else {
-        setJobsError(formatApiError(jobsRes.reason, 'Failed to load job listings.'));
-      }
-
-      if (savedRes.status === 'fulfilled') {
-        setSavedJobs(savedRes.value);
-        setSavedIds(new Set(savedRes.value.map((j) => j.id)));
-      } else {
-        setSavedError(formatApiError(savedRes.reason, 'Failed to load saved jobs.'));
-      }
-
-      if (appsRes.status === 'fulfilled') {
-        setApplications(appsRes.value);
-        setAppliedJobIds(new Map(appsRes.value.map((a) => [a.job_id, a.status])));
-      } else {
-        setAppsError(formatApiError(appsRes.reason, 'Failed to load your applications.'));
-      }
-
-      setInitialLoaded(true);
-    }
-
-    loadAllData().catch((err) => {
-      if (!cancelled) {
-        setGeneralError(err instanceof Error ? err.message : 'Failed to load jobs data.');
-        setInitialLoaded(true);
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading]);
+    void Promise.resolve().then(loadAllData);
+  }, [authLoading, loadAllData]);
 
   // ---------------------------------------------------------------------------
   // Client-side filtering & sorting
@@ -286,22 +284,15 @@ export default function TalentJobBoardPage() {
       />
 
       {generalError && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-        >
-          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>{generalError}</span>
-        </div>
+        <FormMessage variant="error" onRetry={handleRetry}>
+          {generalError}
+        </FormMessage>
       )}
 
       {successMessage && (
-        <div
-          role="status"
-          className="rounded-control bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800"
-        >
+        <FormMessage variant="success">
           {successMessage}
-        </div>
+        </FormMessage>
       )}
 
       <div className={styles.mainLayout}>
@@ -392,12 +383,10 @@ export default function TalentJobBoardPage() {
             </div>
 
             {jobsError && (
-              <div
-                role="alert"
-                className="mt-3 flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-              >
-                <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                <span>{jobsError}</span>
+              <div className="mt-3">
+                <FormMessage variant="error" onRetry={handleRetry}>
+                  {jobsError}
+                </FormMessage>
               </div>
             )}
 
@@ -491,12 +480,10 @@ export default function TalentJobBoardPage() {
             </h2>
 
             {savedError && (
-              <div
-                role="alert"
-                className="mb-3 flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-              >
-                <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                <span>{savedError}</span>
+              <div className="mb-3">
+                <FormMessage variant="error" onRetry={handleRetry}>
+                  {savedError}
+                </FormMessage>
               </div>
             )}
 
@@ -563,12 +550,10 @@ export default function TalentJobBoardPage() {
             </h2>
 
             {appsError && (
-              <div
-                role="alert"
-                className="mb-3 flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-              >
-                <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                <span>{appsError}</span>
+              <div className="mb-3">
+                <FormMessage variant="error" onRetry={handleRetry}>
+                  {appsError}
+                </FormMessage>
               </div>
             )}
 
@@ -626,13 +611,9 @@ export default function TalentJobBoardPage() {
       >
         <form onSubmit={handleApplySubmit} className="space-y-4 pt-2">
           {applyError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-            >
-              <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-              <span>{applyError}</span>
-            </div>
+            <FormMessage variant="error">
+              {applyError}
+            </FormMessage>
           )}
 
           <div>

@@ -8,8 +8,7 @@
  */
 
 import React, { useState } from 'react';
-import { Button, Dialog, Spinner } from '@/components/ui';
-import { AlertCircleIcon } from '@/components/ui/icons';
+import { Button, Dialog, Spinner, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type { MatchRead } from '@/types/founder';
@@ -324,32 +323,21 @@ export function MatchRequestFeed({
   return (
     <>
       {fetchError && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-        >
-          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>{fetchError}</span>
-        </div>
+        <FormMessage variant="error">
+          {fetchError}
+        </FormMessage>
       )}
 
       {actionError && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-        >
-          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>{actionError}</span>
-        </div>
+        <FormMessage variant="error">
+          {actionError}
+        </FormMessage>
       )}
 
       {(successMessage || localFeedback) && (
-        <div
-          role="status"
-          className="rounded-control bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800"
-        >
+        <FormMessage variant="success">
           {localFeedback || successMessage}
-        </div>
+        </FormMessage>
       )}
 
       <div className={styles.feedList}>
@@ -383,12 +371,9 @@ export function MatchRequestFeed({
       >
         <form onSubmit={handleReportSubmit} className="space-y-4 pt-2">
           {reportError && (
-            <div
-              role="alert"
-              className="p-3 rounded-control bg-status-error-wash border border-status-error/20 text-xs text-status-error"
-            >
+            <FormMessage variant="error">
               {reportError}
-            </div>
+            </FormMessage>
           )}
 
           <div>

@@ -15,4 +15,7 @@ export * from './Tabs';
 export * from './ProfileVerificationCard';
 export * from './MatchRequestFeed';
 export * from './DossierStrip';
+export * from './SlideSubmit';
+export * from './FormMessage';
+export * from './PasswordStrength';
 export * from './icons';

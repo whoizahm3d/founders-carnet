@@ -17,14 +17,15 @@
  * FR-6, FR-23, NFR-6
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { AlertCircleIcon, ArrowRightIcon, LockIcon, CheckIcon } from '@/components/ui/icons';
+import { FormMessage } from '@/components/ui/FormMessage';
+import { ArrowRightIcon, LockIcon, CheckIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type { EcosystemProfileRead } from '@/types/talent';
@@ -93,59 +94,58 @@ export default function InvestorDashboardPage() {
   // ---------------------------------------------------------------------------
   // Load data concurrently on mount
   // ---------------------------------------------------------------------------
+  const loadDashboardData = useCallback(async () => {
+    const currentToken = authStorage.getToken();
+    const activeUserId = user?.id || 'guest';
+    const storedDone = getStoredDoneIds(activeUserId);
+
+    const [profileRes, matchesRes] = await Promise.allSettled([
+      api.get<EcosystemProfileRead>('/matching/me/profile', { token: currentToken }),
+      api.get<MatchRead[]>('/matching/me', { token: currentToken }),
+    ]);
+
+    setDoneActionIds(storedDone);
+
+    // Profile — 404 means not created yet
+    let ep: EcosystemProfileRead | null = null;
+    if (profileRes.status === 'fulfilled') {
+      ep = profileRes.value;
+      setEcosystemProfile(ep);
+    } else if (!(profileRes.reason instanceof ApiError && profileRes.reason.status === 404)) {
+      setGeneralError(formatApiError(profileRes.reason, 'Failed to load profile.'));
+    }
+
+    // Onboarding if no profile
+    if (!ep) {
+      setViewMode('onboarding');
+    } else {
+      setViewMode('active');
+    }
+
+    // Matches
+    if (matchesRes.status === 'fulfilled') {
+      setMatches(matchesRes.value || []);
+    } else {
+      setMatchesError(formatApiError(matchesRes.reason, 'Failed to load matches.'));
+    }
+
+    setInitialLoaded(true);
+  }, [user?.id]);
+
+  const handleRetry = useCallback(() => {
+    setGeneralError('');
+    setMatchesError('');
+    void loadDashboardData().catch((err) => {
+      setGeneralError(err instanceof Error ? err.message : 'Dashboard initialization failed.');
+      setInitialLoaded(true);
+    });
+  }, [loadDashboardData]);
+
   useEffect(() => {
     if (authLoading) return;
 
-    let cancelled = false;
-    const currentToken = authStorage.getToken();
-
-    async function loadDashboardData() {
-      const activeUserId = user?.id || 'guest';
-      const storedDone = getStoredDoneIds(activeUserId);
-      if (!cancelled) setDoneActionIds(storedDone);
-
-      const [profileRes, matchesRes] = await Promise.allSettled([
-        api.get<EcosystemProfileRead>('/matching/me/profile', { token: currentToken }),
-        api.get<MatchRead[]>('/matching/me', { token: currentToken }),
-      ]);
-
-      if (cancelled) return;
-
-      // Profile — 404 means not created yet
-      let ep: EcosystemProfileRead | null = null;
-      if (profileRes.status === 'fulfilled') {
-        ep = profileRes.value;
-        setEcosystemProfile(ep);
-      } else if (!(profileRes.reason instanceof ApiError && profileRes.reason.status === 404)) {
-        setGeneralError(formatApiError(profileRes.reason, 'Failed to load profile.'));
-      }
-
-      // Onboarding if no profile
-      if (!ep) {
-        setViewMode('onboarding');
-      } else {
-        setViewMode('active');
-      }
-
-      // Matches
-      if (matchesRes.status === 'fulfilled') {
-        setMatches(matchesRes.value || []);
-      } else {
-        setMatchesError(formatApiError(matchesRes.reason, 'Failed to load matches.'));
-      }
-
-      setInitialLoaded(true);
-    }
-
-    loadDashboardData().catch((err) => {
-      if (!cancelled) {
-        setGeneralError(err instanceof Error ? err.message : 'Dashboard initialization failed.');
-        setInitialLoaded(true);
-      }
-    });
-
-    return () => { cancelled = true; };
-  }, [authLoading, user?.id]);
+    void Promise.resolve().then(loadDashboardData);
+  }, [authLoading, loadDashboardData]);
 
   // ---------------------------------------------------------------------------
   // Derived counts (from real match data)
@@ -198,7 +198,7 @@ export default function InvestorDashboardPage() {
   const ticketRangeLabel = useMemo(() => {
     const { ticket_min, ticket_max } = ecosystemProfile || {};
     if (ticket_min != null && ticket_max != null) {
-      return `${formatPkr(ticket_min)} – ${formatPkr(ticket_max)}`;
+      return `${formatPkr(ticket_min)} to ${formatPkr(ticket_max)}`;
     }
     if (ticket_min != null) return `From ${formatPkr(ticket_min)}`;
     if (ticket_max != null) return `Up to ${formatPkr(ticket_max)}`;
@@ -290,19 +290,19 @@ export default function InvestorDashboardPage() {
         <div
           role="group"
           aria-label="Dashboard view mode"
-          className="flex items-center gap-1.5 bg-white/80 backdrop-blur-md p-1.5 rounded-pill border border-hairline-subtle shadow-sm"
+          className="flex items-center gap-1.5 glass-pill p-1.5"
         >
           <button
             type="button"
             onClick={() => setViewMode('active')}
-            className={`px-3.5 py-1.5 rounded-pill text-xs font-mono uppercase tracking-[0.05em] transition-all duration-200 min-h-[36px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-accent ${viewMode === 'active' ? 'bg-ink text-white font-semibold shadow-sm' : 'text-text-secondary hover:text-ink'}`}
+            className={`px-3.5 py-1.5 rounded-pill text-xs font-mono uppercase tracking-[0.05em] transition-all duration-200 min-h-[44px] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${viewMode === 'active' ? 'bg-ink text-white font-semibold shadow-sm' : 'text-text-secondary hover:text-ink'}`}
           >
             Active dashboard
           </button>
           <button
             type="button"
             onClick={() => setViewMode('onboarding')}
-            className={`px-3.5 py-1.5 rounded-pill text-xs font-mono uppercase tracking-[0.05em] transition-all duration-200 min-h-[36px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-accent ${viewMode === 'onboarding' ? 'bg-ink text-white font-semibold shadow-sm' : 'text-text-secondary hover:text-ink'}`}
+            className={`px-3.5 py-1.5 rounded-pill text-xs font-mono uppercase tracking-[0.05em] transition-all duration-200 min-h-[44px] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${viewMode === 'onboarding' ? 'bg-ink text-white font-semibold shadow-sm' : 'text-text-secondary hover:text-ink'}`}
           >
             First-time onboarding
           </button>
@@ -328,13 +328,9 @@ export default function InvestorDashboardPage() {
       </section>
 
       {generalError && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-        >
-          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>{generalError}</span>
-        </div>
+        <FormMessage variant="error" onRetry={handleRetry}>
+          {generalError}
+        </FormMessage>
       )}
 
       {/* VIEW A: ACTIVE DASHBOARD */}
@@ -367,13 +363,9 @@ export default function InvestorDashboardPage() {
                 <div className="h-px w-full bg-ink-border" />
 
                 {matchesError ? (
-                  <div
-                    role="alert"
-                    className="flex items-start gap-2 rounded-control bg-status-error-wash/10 border border-status-error/20 px-4 py-3 text-sm text-status-error"
-                  >
-                    <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                    <span>{matchesError}</span>
-                  </div>
+                  <FormMessage variant="error" onRetry={handleRetry}>
+                    {matchesError}
+                  </FormMessage>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2">
                     <div className="space-y-1">
@@ -500,17 +492,18 @@ export default function InvestorDashboardPage() {
               </div>
 
               {matchesError ? (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-                >
-                  <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                  <span>{matchesError}</span>
-                </div>
+                <FormMessage variant="error" onRetry={handleRetry}>
+                  {matchesError}
+                </FormMessage>
               ) : latestMatches.length === 0 ? (
                 <EmptyState
                   title="No matches yet"
                   description="When Pakistani founders match your investment thesis, they will appear here."
+                  action={
+                    <Link href="/investor/profile">
+                      <Button variant="secondary" size="sm">Update investment thesis</Button>
+                    </Link>
+                  }
                 />
               ) : (
                 <div className="space-y-4">
@@ -623,13 +616,9 @@ export default function InvestorDashboardPage() {
                 </div>
 
                 {matchesError ? (
-                  <div
-                    role="alert"
-                    className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-                  >
-                    <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                    <span>{matchesError}</span>
-                  </div>
+                  <FormMessage variant="error" onRetry={handleRetry}>
+                    {matchesError}
+                  </FormMessage>
                 ) : pendingIntroCount === 0 ? (
                   <EmptyState
                     title="No pending requests"

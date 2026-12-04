@@ -794,15 +794,23 @@ def test_pitch_keeps_transcript_and_only_scores_when_finished():
     assert continuing.json()["status"] == "active"
     assert continuing.json()["scores"] is None
 
-    finished = client.post(
+    second_turn = client.post(
         f"/api/v1/pitch/sessions/{session_id}/turns",
         headers=founder,
         json={"answer": "We charge each shop a monthly subscription."},
     )
+    assert second_turn.status_code == 200, second_turn.text
+    assert second_turn.json()["status"] == "active"
+    assert second_turn.json()["scores"] is None
+
+    finished = client.post(
+        f"/api/v1/pitch/sessions/{session_id}/complete",
+        headers=founder,
+    )
     assert finished.status_code == 200, finished.text
     assert finished.json()["status"] == "completed"
     assert set(finished.json()["scores"]) == {"clarity", "confidence", "content"}
-    assert len(finished.json()["turns"]) == 4
+    assert len(finished.json()["turns"]) == 5
     rubric = fake_gateway.pitch_requests[-1]["system_instruction"]
     assert "fixed rubric" in rubric
     assert "Confidence means confidence conveyed by the writing" in rubric
@@ -829,7 +837,7 @@ def test_pitch_generation_failure_preserves_founder_answer_and_is_logged(caplog)
             json={"answer": "We have 12 pilot customers."},
         )
 
-    assert response.status_code == 502
+    assert response.status_code == 503
     assert any(
         "Pitch response generation failed" in record.message
         and "model=test-gemini-model" in record.message

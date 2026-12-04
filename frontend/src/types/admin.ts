@@ -64,3 +64,29 @@ export interface VerificationDecisionRead {
   threshold_version: string;
   created_at: string;
 }
+
+export interface AdminAppealQueueItem {
+  appeal_id: number;
+  verification_id: number;
+  user_id: number;
+  user_role: string;
+  reason: string;
+  added_evidence: string;
+  status: 'pending' | 'approved' | 'rejected';
+  decision_reason: string | null;
+  created_at: string;
+  reviewed_by: number | null;
+  reviewed_at: string | null;
+}
+
+export interface AdminAppealDecisionWrite {
+  decision: 'approved' | 'rejected';
+  notes: string;
+}
+
+export interface AdminStatsRead {
+  users_by_role: Record<string, number>;
+  pending_verification_queue: number;
+  pending_appeals: number;
+  decisions_last_7_days: number;
+}

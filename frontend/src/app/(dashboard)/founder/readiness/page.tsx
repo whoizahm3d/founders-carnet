@@ -12,8 +12,8 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Spinner, DossierStrip } from '@/components/ui';
-import { AlertCircleIcon } from '@/components/ui/icons';
+import { Button, Card, Spinner, DossierStrip } from '@/components/ui';
+import { CheckIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type {
@@ -208,17 +208,26 @@ export default function ReadinessScorePage() {
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 px-4 py-3 rounded-control bg-status-error-wash border border-status-error/20 text-sm text-status-error"
+          className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-control bg-card border border-row-line text-base text-status-error"
         >
-          <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
           <span>{error}</span>
+          {startup && (
+            <button
+              type="button"
+              onClick={handleRunAssessment}
+              disabled={isAssessing}
+              className="text-base font-semibold text-ink underline hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm min-h-[44px] px-2"
+            >
+              Try again
+            </button>
+          )}
         </div>
       )}
 
       {successMessage && (
         <div
           role="status"
-          className="px-4 py-3 rounded-control bg-status-success-wash border border-status-success/20 text-sm text-status-success font-medium"
+          className="px-4 py-2 text-sm text-text-secondary font-medium transition-opacity duration-300"
         >
           {successMessage}
         </div>
@@ -264,7 +273,7 @@ export default function ReadinessScorePage() {
                   <span className={styles.tierPill}>{tierLabel}</span>
                 </div>
                 <p className={styles.honestyNotice}>
-                  <span>✓</span> A rubric guide, not a funding probability.
+                  <CheckIcon size={16} /> A rubric guide, not a funding probability.
                 </p>
               </div>
 
@@ -344,6 +353,45 @@ export default function ReadinessScorePage() {
               </div>
             </div>
           </div>
+
+          {/* 2b. How to read your readiness guide */}
+          <Card variant="guide" padding="featured" className="space-y-4">
+            <h2 className="text-2xl font-bold text-ink tracking-tight">
+              How to read your readiness guide
+            </h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-base text-text-secondary leading-relaxed">
+              <div className="space-y-2">
+                <h3 className="text-base font-semibold text-ink">The 1 to 5 scale</h3>
+                <ul className="space-y-1 text-base">
+                  <li><span className="font-semibold text-ink">1 Foundational:</span> early concept with limited validation.</li>
+                  <li><span className="font-semibold text-ink">2 Emerging:</span> initial direction with early user feedback.</li>
+                  <li><span className="font-semibold text-ink">3 Developing:</span> working product with early traction and pricing clarity.</li>
+                  <li><span className="font-semibold text-ink">4 Scale:</span> repeatable customer acquisition and growing revenue.</li>
+                  <li><span className="font-semibold text-ink">5 Institutional:</span> strong metrics and team depth ready for diligence.</li>
+                </ul>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-base font-semibold text-ink">The 7 dimensions and composite average</h3>
+                  <p className="text-base">
+                    Your startup is evaluated across Problem clarity, Market definition, Differentiation, Business model, Traction, Team, and Scalability. The composite score is the unweighted average of all 7 dimensions.
+                  </p>
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-ink">How and when to improve</h3>
+                  <p className="text-base">
+                    Work on the lowest dimension using its suggested next action, update your startup profile, and recalculate after meaningful product, customer, revenue, or team updates.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <p className="text-sm text-text-muted pt-1">
+              A rubric guide, not a funding probability.
+            </p>
+          </Card>
 
           {/* 3. Main White Card: Seven Dimensions Ledger List */}
           <div className={styles.dimensionsCard}>

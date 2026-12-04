@@ -19,8 +19,8 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 | `/terms` | `src/app/(public)/terms/page.tsx` |
 | `/founder/dashboard` | `src/app/(dashboard)/founder/dashboard/page.tsx` |
 | `/founder/profile` | `src/app/(dashboard)/founder/profile/page.tsx` — restyled to Stitch `founder_profile_bilal_ahmed` reference; hero identity deck, 2-column layout, verification status checklist, enterprise summary card; retains all form field locators; includes `team_size` (1 to 200), `is_registered` ("Registered with SECP or NTN"), optional `offered_salary_min`/`offered_salary_max`, and `work_mode` (`onsite`/`hybrid`/`remote`) |
-| `/founder/readiness` | `src/app/(dashboard)/founder/readiness/page.tsx` — restyled to Stitch `readiness_score_founder_workspace` reference; hero ink monolith card with oversized score numeral and 1-5 ruler gauge, 7-vector ledger list, zero gap chips |
-| `/founder/pitch` | `src/app/(dashboard)/founder/pitch/page.tsx` — restyled to Stitch `pitch_practice` reference; dossier context strip, persona selector bar, 2-column chat layout with styled bubbles, rubric guidance and session status cards |
+| `/founder/readiness` | `src/app/(dashboard)/founder/readiness/page.tsx` — restyled to Stitch `readiness_score_founder_workspace` reference; hero ink monolith card with oversized score numeral and 1-5 ruler gauge, `Card` `guide` variant ("How to read your readiness guide"), 7-vector ledger list, projector-sized typography, inline Try again error handling |
+| `/founder/pitch` | `src/app/(dashboard)/founder/pitch/page.tsx` — collapsible instructions card, styled `Select` persona/startup controls (including Startup advisor), auto-growing textarea (Shift+Enter newline, Enter send), starter chips, persona chat bubbles with typing indicator, `Question X of Y` counter, confirm-to-complete flow, calm inline Try again errors |
 | `/founder/feedback` | `src/app/(dashboard)/founder/feedback/page.tsx` — restyled to Stitch `session_feedback_founder_workspace_1`/`_2` references; dossier context strip, simulation notice, rubric scores with progress bars, question list, transcript toggle, session history |
 | `/founder/matches` | `src/app/(dashboard)/founder/matches/page.tsx` — restyled to Stitch `matches_founder_workspace` reference; dossier context strip, filter bar with role pills and sector dropdown, match cards with similarity score pills and contact disclosure protection |
 | `/talent/dashboard` | `src/app/(dashboard)/talent/dashboard/page.tsx` — wired; unswallowed `profileError` alert with 429/502/503 readable messages |
@@ -50,7 +50,7 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 - **Textarea** `Input.tsx`: props: `label` `hint` `error`
 - **Select** `Input.tsx`: props: `label` `hint` `error` `placeholder` `options`
 - **Badge** `Badge.tsx`: variants: `default` `accent` `success` `warning` `error` `dark` `outlined`; props: `icon`
-- **Card** `Card.tsx`: variants: `white` `ink` `glass`; padding: `default` `featured` `compact` `flush`; props: `hoverable`
+- **Card** `Card.tsx`: variants: `white` `ink` `glass` `guide`; padding: `default` `featured` `compact` `flush`; props: `hoverable`
 - **StatCard** `StatCard.tsx`: variants: `ink` `white`; props: `label` `value` `subtext` `badge`
 - **MatchCard** `MatchCard.tsx`: props: `id` `name` `role` `matchScore` `tags` `explanation` `onConnect` `onDismiss` `actionLabel`
 - **ProgressBar** `ProgressBar.tsx`: props: `value` (0-100) `label` `className`
@@ -61,6 +61,9 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 - **Spinner** `Spinner.tsx`: variants: `default` `white`; sizes: `small` `medium` `large`
 - **ConsentBox** `ConsentBox.tsx`: props: `checked` `onChange` `label` `error` `disabled`
 - **DossierStrip** `DossierStrip.tsx`: props: `label` `context` `noticeLabel` `noticeText` `initials` `className`; shared context strip for workspace headers
+- **SlideSubmit** `SlideSubmit.tsx`: pointer-drag slide-to-submit pill for `/login` and `/register` with 44px arrow handle, 90% submit threshold, keyboard Enter/Space support, and plain-click hint
+- **FormMessage** `FormMessage.tsx`: variants `success` `error` `info`; 2px left-ruled plain text status/alert banner
+- **PasswordStrength** `PasswordStrength.tsx`: three-level (`Weak`, `Good`, `Strong`) segment and label indicator used on `/register`, `/reset-password`, and `AccountSettings`
 - **MatchRequestFeed** `MatchRequestFeed.tsx`: props: `variant` `matches` `fetchError` `actionError` `successMessage` `actionLoadingId` `onRequest` `onAccept` `onDecline` `onBlock`; shared requests feed with report/block modals and contact protection notices
 - **ProfileVerificationCard** `ProfileVerificationCard.tsx`: props: `title` `verification` `verificationError` `onVerificationChange` `className`; SECP and accreditation verification card with status badges and appeal flow
 - **Logo** `Logo.tsx`: props: `size` `inverted` `showWordmark` `href`
@@ -302,6 +305,24 @@ Desktop dashboard captures (1440px wide) used by `ProductPreview.tsx`:
 - Readable 429/502/503 messages shown per section. Matches error shows alert while profile completeness and ticket range remain visible.
 - Privacy disclosure: "Contact details stay hidden until both sides accept." Contact email only shown after `mutual_acceptance`.
 - **Tests:** `frontend/tests/ft-investor-dashboard-live.spec.ts` — 5 cases.
+
+---
+
+## Stage 3 Consistency Audit (2026-12-04)
+
+- **Shared `FormMessage` (`frontend/src/components/ui/FormMessage.tsx`):** Extended with optional `onRetry` ("Try again" 44px button) and used across all five role dashboards, list/match feeds (`MatchRequestFeed`, `founder/matches`, `investor/founders`, `talent/jobs`, `talent/matches`), and profile/resume forms (`founder/profile`, `talent/profile`, `talent/resume`, `mentor/profile`, `investor/profile`).
+- **Admin Dashboard (`frontend/src/app/(dashboard)/admin/dashboard/page.tsx`):** Added live `GET /admin/appeals` queue with `POST /admin/appeals/{id}/decision` (Approve/Reject with required reject reason and 409 handling) and live `GET /admin/stats` with isolated `Try again` error handling on 404/502.
+- **Settings & Verification:** All five `<role>/settings/page.tsx` routes render `AccountSettings` (`PasswordStrength` + `FormMessage`). `DashboardLayout.tsx` shows the verification banner only when `!user.emailVerified`.
+- **Tests:** Added `frontend/tests/ft-admin-appeals.spec.ts` and `frontend/tests/ft-roles-states.spec.ts`.
+
+---
+
+## Stage 4 Landing Page (2026-12-05)
+
+- **Metadata (`frontend/src/app/layout.tsx`):** Updated description to sentence case with no banned phrases.
+- **Navigation (`frontend/src/components/layout/PublicNav.tsx`):** Mobile menu now uses `role="dialog"` (`aria-modal="true"`), traps Tab focus, closes on Escape/link click, and restores focus to the trigger button.
+- **Landing Page (`frontend/src/app/page.tsx`, `LandingSections.tsx`, `ProductPreview.tsx`):** Added skip-to-content link and `<main id="main-content">`, `aria-labelledby` on all sections, `#who-it-is-for` 4-role block (no Admin), weight-700 accent last word on section H2s, `max-w-[65ch]` prose measure, and `FormMessage` for contact form 429/error/success states.
+- **Tests:** Added `frontend/tests/ft-landing-stage4.spec.ts`.
 
 ---
 

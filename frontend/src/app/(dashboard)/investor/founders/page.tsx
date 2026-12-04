@@ -12,11 +12,10 @@
  * to show only startup/founder counterparties (startup_name present OR candidate_role === 'founder').
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Spinner, DossierStrip } from '@/components/ui';
-import { AlertCircleIcon } from '@/components/ui/icons';
+import { Button, Spinner, DossierStrip, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type { MatchRead } from '@/types/founder';
@@ -73,32 +72,33 @@ export default function InvestorFoundersPage() {
 
   const isLoading = authLoading || (!loaded && !fetchError);
 
+  const loadFounders = useCallback(async () => {
+    const token = authStorage.getToken();
+    try {
+      const list = await api.get<MatchRead[]>('/matching/me', { token });
+      setFetchError('');
+      setMatches(list || []);
+    } catch (err) {
+      setFetchError(formatApiError(err, 'Failed to load founders.'));
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+
+  const handleRetry = useCallback(() => {
+    setFetchError('');
+    setLoaded(false);
+    void loadFounders().catch((err) => {
+      setFetchError(err instanceof Error ? err.message : 'Failed to load founders.');
+      setLoaded(true);
+    });
+  }, [loadFounders]);
+
   useEffect(() => {
     if (authLoading) return;
 
-    let cancelled = false;
-    const token = authStorage.getToken();
-
-    async function load() {
-      try {
-        const list = await api.get<MatchRead[]>('/matching/me', { token });
-        if (!cancelled) setMatches(list || []);
-      } catch (err) {
-        if (!cancelled) setFetchError(formatApiError(err, 'Failed to load founders.'));
-      } finally {
-        if (!cancelled) setLoaded(true);
-      }
-    }
-
-    load().catch((err) => {
-      if (!cancelled) {
-        setFetchError(err instanceof Error ? err.message : 'Failed to load founders.');
-        setLoaded(true);
-      }
-    });
-
-    return () => { cancelled = true; };
-  }, [authLoading]);
+    void Promise.resolve().then(loadFounders);
+  }, [authLoading, loadFounders]);
 
   const handleRequest = async (matchId: number) => {
     setActionError('');
@@ -180,32 +180,21 @@ export default function InvestorFoundersPage() {
       />
 
       {fetchError && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-        >
-          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>{fetchError}</span>
-        </div>
+        <FormMessage variant="error" onRetry={handleRetry}>
+          {fetchError}
+        </FormMessage>
       )}
 
       {actionError && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-        >
-          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>{actionError}</span>
-        </div>
+        <FormMessage variant="error">
+          {actionError}
+        </FormMessage>
       )}
 
       {successMessage && (
-        <div
-          role="status"
-          className="rounded-control bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800"
-        >
+        <FormMessage variant="success">
           {successMessage}
-        </div>
+        </FormMessage>
       )}
 
       {/* Filters */}

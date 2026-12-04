@@ -3,8 +3,8 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Badge, Button, DossierStrip, Spinner } from '@/components/ui';
-import { AlertCircleIcon, EyeIcon, EyeOffIcon } from '@/components/ui/icons';
+import { Badge, Button, DossierStrip, FormMessage, PasswordStrength, Spinner } from '@/components/ui';
+import { EyeIcon, EyeOffIcon } from '@/components/ui/icons';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/lib/api';
 import {
@@ -197,16 +197,11 @@ export function AccountSettings() {
           </div>
 
           {profileError && (
-            <div role="alert" className={styles.alertError}>
-              <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
-              <span>{profileError}</span>
-            </div>
+            <FormMessage variant="error">{profileError}</FormMessage>
           )}
 
           {profileSuccess && (
-            <div role="status" className={styles.alertSuccess}>
-              {profileSuccess}
-            </div>
+            <FormMessage variant="success">{profileSuccess}</FormMessage>
           )}
 
           <form onSubmit={handleProfileSubmit} noValidate className="space-y-4">
@@ -278,16 +273,11 @@ export function AccountSettings() {
             </div>
 
             {resendError && (
-              <div role="alert" className={styles.alertError}>
-                <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
-                <span>{resendError}</span>
-              </div>
+              <FormMessage variant="error">{resendError}</FormMessage>
             )}
 
             {resendSuccess && (
-              <div role="status" className={styles.alertSuccess}>
-                {resendSuccess}
-              </div>
+              <FormMessage variant="success">{resendSuccess}</FormMessage>
             )}
 
             <div className={styles.actionsRow}>
@@ -313,16 +303,11 @@ export function AccountSettings() {
           </div>
 
           {passwordError && (
-            <div role="alert" className={styles.alertError}>
-              <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
-              <span>{passwordError}</span>
-            </div>
+            <FormMessage variant="error">{passwordError}</FormMessage>
           )}
 
           {passwordSuccess && (
-            <div role="status" className={styles.alertSuccess}>
-              {passwordSuccess}
-            </div>
+            <FormMessage variant="success">{passwordSuccess}</FormMessage>
           )}
 
           <form onSubmit={handlePasswordSubmit} noValidate className="space-y-4">
@@ -376,6 +361,7 @@ export function AccountSettings() {
                   {showNew ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
                 </button>
               </div>
+              <PasswordStrength password={newPassword} />
             </div>
 
             <div className={styles.fieldGroup}>
@@ -429,10 +415,7 @@ export function AccountSettings() {
           </div>
 
           {deletionError && (
-            <div role="alert" className={styles.alertError}>
-              <AlertCircleIcon size={18} className="shrink-0 mt-0.5" />
-              <span>{deletionError}</span>
-            </div>
+            <FormMessage variant="error">{deletionError}</FormMessage>
           )}
 
           {!confirmDeletionOpen ? (

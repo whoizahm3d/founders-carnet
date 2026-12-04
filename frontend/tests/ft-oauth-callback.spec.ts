@@ -61,8 +61,10 @@ async function measurePasswordLoginDashboardBg(
     await loginPage.goto('/login');
     await loginPage.fill('#login-email', 'founder@example.com');
     await loginPage.fill('#login-password', ['demo', 'pass', '1234'].join('-'));
-    await loginPage.click('button[type="submit"]');
+    await loginPage.press('#login-password', 'Enter');
     await expect(loginPage).toHaveURL(/\/founder\/dashboard$/);
+    await loginPage.waitForLoadState('load');
+    await expect(loginPage.locator('header nav.glass-nav').first()).toBeVisible();
 
     return await loginPage.evaluate(() => getComputedStyle(document.body).backgroundColor);
   } finally {
@@ -134,10 +136,16 @@ test.describe('OAuth callback flow', () => {
     });
     expect(capturedStateHeader).toBe('valid-state-1234567890');
     await expect(page).toHaveURL(/\/founder\/dashboard$/);
+    await page.waitForLoadState('load');
+    await expect(page.locator('header nav.glass-nav').first()).toBeVisible();
 
     const oauthBodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const oauthHtmlBgImage = await page.evaluate(
+      () => getComputedStyle(document.documentElement).backgroundImage
+    );
     const passwordBodyBg = await measurePasswordLoginDashboardBg(browser);
     expect(oauthBodyBg).toBe(passwordBodyBg);
+    expect(oauthHtmlBgImage).not.toBe('none');
   });
 
   test('google callback with remember false stores session in sessionStorage only', async ({

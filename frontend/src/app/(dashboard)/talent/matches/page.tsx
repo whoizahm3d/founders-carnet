@@ -10,12 +10,11 @@
  * - POST /api/v1/matching/{match_id}/decline
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Spinner, DossierStrip } from '@/components/ui';
-import { AlertCircleIcon } from '@/components/ui/icons';
+import { Button, Spinner, DossierStrip, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type { MatchRead } from '@/types/founder';
@@ -82,38 +81,33 @@ export default function TalentMatchesPage() {
   // ---------------------------------------------------------------------------
   // Load matches on mount
   // ---------------------------------------------------------------------------
+  const loadMatches = useCallback(async () => {
+    const token = authStorage.getToken();
+    try {
+      const list = await api.get<MatchRead[]>('/matching/me', { token });
+      setFetchError('');
+      setMatches(list || []);
+    } catch (err) {
+      setFetchError(formatApiError(err, 'Failed to load matches.'));
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+
+  const handleRetry = useCallback(() => {
+    setFetchError('');
+    setLoaded(false);
+    void loadMatches().catch((err) => {
+      setFetchError(err instanceof Error ? err.message : 'Failed to load matches.');
+      setLoaded(true);
+    });
+  }, [loadMatches]);
+
   useEffect(() => {
     if (authLoading) return;
 
-    let cancelled = false;
-    const token = authStorage.getToken();
-
-    async function loadMatches() {
-      try {
-        const list = await api.get<MatchRead[]>('/matching/me', { token });
-        if (cancelled) return;
-        setMatches(list || []);
-      } catch (err) {
-        if (cancelled) return;
-        setFetchError(formatApiError(err, 'Failed to load matches.'));
-      } finally {
-        if (!cancelled) {
-          setLoaded(true);
-        }
-      }
-    }
-
-    loadMatches().catch((err) => {
-      if (!cancelled) {
-        setFetchError(err instanceof Error ? err.message : 'Failed to load matches.');
-        setLoaded(true);
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading]);
+    void Promise.resolve().then(loadMatches);
+  }, [authLoading, loadMatches]);
 
   // ---------------------------------------------------------------------------
   // Action handlers
@@ -244,32 +238,21 @@ export default function TalentMatchesPage() {
       />
 
       {fetchError && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-        >
-          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>{fetchError}</span>
-        </div>
+        <FormMessage variant="error" onRetry={handleRetry}>
+          {fetchError}
+        </FormMessage>
       )}
 
       {actionError && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-        >
-          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>{actionError}</span>
-        </div>
+        <FormMessage variant="error">
+          {actionError}
+        </FormMessage>
       )}
 
       {successMessage && (
-        <div
-          role="status"
-          className="rounded-control bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800"
-        >
+        <FormMessage variant="success">
           {successMessage}
-        </div>
+        </FormMessage>
       )}
 
       {/* Filter Row */}

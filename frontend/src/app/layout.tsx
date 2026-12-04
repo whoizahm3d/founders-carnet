@@ -25,7 +25,7 @@ const jetbrains = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: "The Founder's Carnet",
-  description: "AI platform for introductions across Pakistan's startup ecosystem",
+  description: "Introductions for founders, talent, mentors, and investors across Pakistan's startup ecosystem.",
 };
 
 export const viewport: Viewport = {

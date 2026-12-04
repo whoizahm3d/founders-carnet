@@ -22,11 +22,12 @@
  * FR-16, FR-21, FR-23, FR-26, NFR-6.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Dialog } from '@/components/ui/Dialog';
+import { FormMessage } from '@/components/ui/FormMessage';
 import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { api, ApiError } from '@/lib/api';
@@ -37,6 +38,9 @@ import type {
   AdminVerificationQueueItem,
   AdminVerificationDecisionWrite,
   VerificationDecisionRead,
+  AdminAppealQueueItem,
+  AdminAppealDecisionWrite,
+  AdminStatsRead,
 } from '@/types/admin';
 
 function formatDate(iso: string): string {
@@ -44,7 +48,7 @@ function formatDate(iso: string): string {
     const d = new Date(iso);
     return isNaN(d.getTime())
       ? iso
-      : d.toLocaleDateString('en-GB', {
+      : d.toLocaleDateString('en-PK', {
           day: 'numeric',
           month: 'short',
           year: 'numeric',
@@ -75,21 +79,86 @@ export default function AdminDashboardPage() {
   // Queues & decisions state
   const [startupQueue, setStartupQueue] = useState<StartupVerificationRead[] | null>(null);
   const [profileQueue, setProfileQueue] = useState<AdminVerificationQueueItem[] | null>(null);
+  const [appealsQueue, setAppealsQueue] = useState<AdminAppealQueueItem[] | null>(null);
   const [decisions, setDecisions] = useState<VerificationDecisionRead[] | null>(null);
+  const [stats, setStats] = useState<AdminStatsRead | null>(null);
 
   // Section error state (one failing section never blanks the others)
   const [startupError, setStartupError] = useState<string>('');
   const [profileError, setProfileError] = useState<string>('');
+  const [appealsError, setAppealsError] = useState<string>('');
   const [decisionsError, setDecisionsError] = useState<string>('');
+  const [statsError, setStatsError] = useState<string>('');
 
   // Per-item action state
   const [inFlightId, setInFlightId] = useState<string | null>(null);
   const [startupItemErrors, setStartupItemErrors] = useState<Record<number, string>>({});
   const [profileItemErrors, setProfileItemErrors] = useState<Record<number, string>>({});
+  const [appealItemErrors, setAppealItemErrors] = useState<Record<number, string>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
 
   // Inspection modal state
   const [inspectItem, setInspectItem] = useState<AdminVerificationQueueItem | null>(null);
+
+  const loadAppeals = useCallback(async () => {
+    const token = authStorage.getToken();
+    setAppealsError('');
+    try {
+      const data = await api.get<AdminAppealQueueItem[]>('/admin/appeals', { token });
+      setAppealsQueue(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setAppealsError(formatApiError(err, 'Failed to load appeals queue.'));
+      setAppealsQueue([]);
+    }
+  }, []);
+
+  const loadStats = useCallback(async () => {
+    const token = authStorage.getToken();
+    setStatsError('');
+    try {
+      const data = await api.get<AdminStatsRead>('/admin/stats', { token });
+      setStats(data ?? {});
+    } catch (err) {
+      setStatsError(formatApiError(err, 'Platform statistics could not be loaded.'));
+      setStats(null);
+    }
+  }, []);
+
+  const loadStartups = useCallback(async () => {
+    const token = authStorage.getToken();
+    setStartupError('');
+    try {
+      const data = await api.get<StartupVerificationRead[]>('/admin/startups/verification-queue', { token });
+      setStartupQueue(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setStartupError(formatApiError(err, 'Failed to load startup verification queue.'));
+      setStartupQueue([]);
+    }
+  }, []);
+
+  const loadProfiles = useCallback(async () => {
+    const token = authStorage.getToken();
+    setProfileError('');
+    try {
+      const data = await api.get<AdminVerificationQueueItem[]>('/admin/verification/review-queue', { token });
+      setProfileQueue(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setProfileError(formatApiError(err, 'Failed to load profile review queue.'));
+      setProfileQueue([]);
+    }
+  }, []);
+
+  const loadDecisions = useCallback(async () => {
+    const token = authStorage.getToken();
+    setDecisionsError('');
+    try {
+      const data = await api.get<VerificationDecisionRead[]>('/admin/verification/decisions', { token });
+      setDecisions(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setDecisionsError(formatApiError(err, 'Failed to load decisions log.'));
+      setDecisions([]);
+    }
+  }, []);
 
   useEffect(() => {
     if (authLoading) return;
@@ -100,8 +169,10 @@ export default function AdminDashboardPage() {
     Promise.allSettled([
       api.get<StartupVerificationRead[]>('/admin/startups/verification-queue', { token }),
       api.get<AdminVerificationQueueItem[]>('/admin/verification/review-queue', { token }),
+      api.get<AdminAppealQueueItem[]>('/admin/appeals', { token }),
       api.get<VerificationDecisionRead[]>('/admin/verification/decisions', { token }),
-    ]).then(([startupsRes, profileRes, decisionsRes]) => {
+      api.get<AdminStatsRead>('/admin/stats', { token }),
+    ]).then(([startupsRes, profileRes, appealsRes, decisionsRes, statsRes]) => {
       if (cancelled) return;
 
       if (startupsRes.status === 'fulfilled') {
@@ -120,12 +191,28 @@ export default function AdminDashboardPage() {
         setProfileQueue([]);
       }
 
+      if (appealsRes.status === 'fulfilled') {
+        setAppealsQueue(appealsRes.value || []);
+        setAppealsError('');
+      } else {
+        setAppealsError(formatApiError(appealsRes.reason, 'Failed to load appeals queue.'));
+        setAppealsQueue([]);
+      }
+
       if (decisionsRes.status === 'fulfilled') {
         setDecisions(decisionsRes.value || []);
         setDecisionsError('');
       } else {
         setDecisionsError(formatApiError(decisionsRes.reason, 'Failed to load decisions log.'));
         setDecisions([]);
+      }
+
+      if (statsRes.status === 'fulfilled') {
+        setStats(statsRes.value ?? null);
+        setStatsError('');
+      } else {
+        setStatsError(formatApiError(statsRes.reason, 'Platform statistics could not be loaded.'));
+        setStats(null);
       }
     });
 
@@ -137,6 +224,7 @@ export default function AdminDashboardPage() {
   // Derived counts strictly from real queue responses
   const startupCount = startupQueue?.length ?? 0;
   const profileCount = profileQueue?.length ?? 0;
+  const appealsCount = appealsQueue?.length ?? 0;
   const decisionsCount = decisions?.length ?? 0;
 
   const displayName = user?.fullName || 'Maryam Siddiqui';
@@ -263,6 +351,217 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleAppealDecision = async (appealId: number, decision: 'approved' | 'rejected') => {
+    const reasonText = (reasons[`appeal-${appealId}`] || '').trim();
+
+    if (decision === 'rejected' && !reasonText) {
+      setAppealItemErrors((prev) => ({
+        ...prev,
+        [appealId]: 'A decision reason is required to reject an appeal.',
+      }));
+      return;
+    }
+
+    setAppealItemErrors((prev) => {
+      const next = { ...prev };
+      delete next[appealId];
+      return next;
+    });
+    setInFlightId(`appeal-${appealId}`);
+
+    const payload: AdminAppealDecisionWrite = {
+      decision,
+      notes: reasonText || 'Approved by administrator',
+    };
+
+    try {
+      const token = authStorage.getToken();
+      await api.post(`/admin/appeals/${appealId}/decision`, payload, { token });
+
+      setAppealsQueue((prev) => (prev ? prev.filter((item) => item.appeal_id !== appealId) : null));
+      setDecisions((prev) => [
+        {
+          id: appealId,
+          verification_id: appealId,
+          reviewer_user_id: user?.id ?? null,
+          decision,
+          reason: reasonText || 'Approved by administrator',
+          score: 1.0,
+          band: 'high',
+          signals: {},
+          threshold_version: 'v1',
+          created_at: new Date().toISOString(),
+        },
+        ...(prev || []),
+      ]);
+    } catch (err) {
+      const msg = formatApiError(err, 'Failed to record appeal decision.');
+      setAppealItemErrors((prev) => ({ ...prev, [appealId]: msg }));
+    } finally {
+      setInFlightId(null);
+    }
+  };
+
+  const renderAppealsQueueSection = () => (
+    <section aria-labelledby="appeals-heading" className="flex flex-col space-y-6 w-full">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="flex items-center gap-3 flex-wrap">
+          <h2
+            id="appeals-heading"
+            className="text-2xl sm:text-3xl font-bold text-white tracking-tight font-sans"
+          >
+            Appeals{' '}
+            <span className="font-serif italic font-normal text-carnet-yellow">
+              queue
+            </span>
+          </h2>
+          <span className="px-2.5 py-1 rounded-pill bg-white/95 border border-hairline-subtle text-sm font-mono uppercase tracking-[0.05em] text-ink font-semibold">
+            {appealsCount} pending
+          </span>
+        </div>
+        <p className="text-sm font-mono uppercase tracking-[0.05em] text-white/90">
+          Contact details stay hidden until both sides accept.
+        </p>
+      </div>
+
+      {appealsError && (
+        <div className="rounded-card bg-card border border-hairline p-4">
+          <FormMessage variant="error" onRetry={() => void loadAppeals()}>
+            {appealsError}
+          </FormMessage>
+        </div>
+      )}
+
+      {appealsQueue === null && !appealsError ? (
+        <div className="p-8 rounded-card bg-card border border-hairline flex items-center justify-center">
+          <Spinner size="normal" label="Loading appeals queue..." />
+        </div>
+      ) : appealsQueue && appealsQueue.length === 0 && !appealsError ? (
+        <EmptyState
+          title="No pending appeals"
+          description="There are currently no verification appeals awaiting review."
+        />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {appealsQueue?.map((item) => {
+            const itemInFlight = inFlightId === `appeal-${item.appeal_id}`;
+            const itemError = appealItemErrors[item.appeal_id];
+            const reasonValue = reasons[`appeal-${item.appeal_id}`] || '';
+            const applicantLabel = `User #${item.user_id} (Case #${item.verification_id})`;
+
+            return (
+              <article
+                key={item.appeal_id}
+                data-testid={`appeal-card-${item.appeal_id}`}
+                className="rounded-card bg-card border border-hairline p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-sm hover:shadow-md transition-shadow duration-200 min-w-0"
+              >
+                <div className="space-y-4 min-w-0">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <h3 className="text-xl font-bold text-ink font-sans leading-snug break-words">
+                        {applicantLabel}
+                      </h3>
+                      <p className="text-sm text-text-secondary font-sans capitalize">
+                        {item.user_role} · Submitted: {formatDate(item.created_at)}
+                      </p>
+                    </div>
+                    <Badge variant="warning">{item.status}</Badge>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-fill border border-hairline-subtle space-y-1 min-w-0">
+                    <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
+                      Appeal reason
+                    </div>
+                    <p className="text-base font-sans text-text leading-relaxed break-words">
+                      {item.reason}
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-white border border-hairline-subtle space-y-1 min-w-0">
+                    <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
+                      Added evidence
+                    </div>
+                    <p className="text-base font-sans text-text leading-relaxed break-words">
+                      {item.added_evidence}
+                    </p>
+                  </div>
+
+                  {item.decision_reason && (
+                    <div className="p-3.5 rounded-xl bg-fill border border-hairline-subtle space-y-1 min-w-0">
+                      <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
+                        Prior decision reason
+                      </div>
+                      <p className="text-base font-sans text-text leading-relaxed break-words">
+                        {item.decision_reason}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {itemError && (
+                  <FormMessage variant="error">{itemError}</FormMessage>
+                )}
+
+                <div className="pt-4 border-t border-hairline-subtle space-y-4">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor={`reason-appeal-${item.appeal_id}`}
+                      className="block text-sm font-mono uppercase tracking-[0.05em] text-text-muted font-semibold"
+                    >
+                      Appeal decision reason (required to reject)
+                    </label>
+                    <textarea
+                      id={`reason-appeal-${item.appeal_id}`}
+                      aria-label="Appeal decision reason"
+                      rows={2}
+                      disabled={itemInFlight}
+                      value={reasonValue}
+                      onChange={(e) =>
+                        setReasons((prev) => ({
+                          ...prev,
+                          [`appeal-${item.appeal_id}`]: e.target.value,
+                        }))
+                      }
+                      placeholder="Enter reason for appeal decision..."
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-input-border text-base font-sans text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent bg-white transition disabled:opacity-50"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-3 pt-1">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={itemInFlight}
+                      onClick={() => handleAppealDecision(item.appeal_id, 'rejected')}
+                      className="border-error text-error hover:bg-error-wash active:bg-error-wash focus:ring-error"
+                    >
+                      {itemInFlight ? <Spinner size="sm" variant="ink" /> : 'Reject'}
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      hasBadge
+                      disabled={itemInFlight}
+                      onClick={() => handleAppealDecision(item.appeal_id, 'approved')}
+                    >
+                      {itemInFlight ? <Spinner size="sm" variant="white" /> : 'Approve'}
+                    </Button>
+                  </div>
+                  <div className="text-sm text-text-muted font-sans">
+                    Rejection is final. The user cannot appeal.
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+
   return (
     <div className="flex flex-col w-full max-w-[1200px] mx-auto space-y-8 pb-12 antialiased">
       {/* 1. Sub-Header Bar: View Mode Switcher */}
@@ -270,29 +569,29 @@ export default function AdminDashboardPage() {
         <div
           role="group"
           aria-label="Admin console view mode"
-          className="flex items-center gap-1.5 bg-white/80 backdrop-blur-md p-1.5 rounded-pill border border-hairline-subtle shadow-sm"
+          className="flex items-center gap-1.5 glass-pill p-1.5"
         >
           <button
             type="button"
             onClick={() => setViewMode('active')}
-            className={`px-3.5 py-1.5 rounded-pill text-xs font-mono uppercase tracking-[0.05em] transition-all duration-200 min-h-[36px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-accent ${
+            className={`px-3.5 py-1.5 rounded-pill text-xs font-mono uppercase tracking-[0.05em] transition-all duration-200 min-h-[44px] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               viewMode === 'active'
                 ? 'bg-ink text-white font-semibold shadow-sm'
                 : 'text-text-secondary hover:text-ink'
             }`}
           >
-            Active queue ({startupCount + profileCount})
+            Active queue ({startupCount + profileCount + appealsCount})
           </button>
           <button
             type="button"
             onClick={() => setViewMode('appeals')}
-            className={`px-3.5 py-1.5 rounded-pill text-xs font-mono uppercase tracking-[0.05em] transition-all duration-200 min-h-[36px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-accent ${
+            className={`px-3.5 py-1.5 rounded-pill text-xs font-mono uppercase tracking-[0.05em] transition-all duration-200 min-h-[44px] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               viewMode === 'appeals'
                 ? 'bg-ink text-white font-semibold shadow-sm'
                 : 'text-text-secondary hover:text-ink'
             }`}
           >
-            Appeals review
+            Appeals ({appealsCount})
           </button>
         </div>
       </div>
@@ -437,11 +736,10 @@ export default function AdminDashboardPage() {
             </div>
 
             {startupError && (
-              <div
-                role="alert"
-                className="p-4 rounded-xl bg-error-wash border border-error/30 text-sm font-sans text-error"
-              >
-                {startupError}
+              <div className="rounded-card bg-card border border-hairline p-4">
+                <FormMessage variant="error" onRetry={() => void loadStartups()}>
+                  {startupError}
+                </FormMessage>
               </div>
             )}
 
@@ -509,12 +807,7 @@ export default function AdminDashboardPage() {
 
                       {/* Item-level error */}
                       {itemError && (
-                        <div
-                          role="alert"
-                          className="p-3 rounded-xl bg-error-wash border border-error/30 text-xs font-sans text-error"
-                        >
-                          {itemError}
-                        </div>
+                        <FormMessage variant="error">{itemError}</FormMessage>
                       )}
 
                       {/* Decision Controls */}
@@ -602,11 +895,10 @@ export default function AdminDashboardPage() {
             </div>
 
             {profileError && (
-              <div
-                role="alert"
-                className="p-4 rounded-xl bg-error-wash border border-error/30 text-sm font-sans text-error"
-              >
-                {profileError}
+              <div className="rounded-card bg-card border border-hairline p-4">
+                <FormMessage variant="error" onRetry={() => void loadProfiles()}>
+                  {profileError}
+                </FormMessage>
               </div>
             )}
 
@@ -709,12 +1001,7 @@ export default function AdminDashboardPage() {
 
                       {/* Item-level error */}
                       {itemError && (
-                        <div
-                          role="alert"
-                          className="p-3 rounded-xl bg-error-wash border border-error/30 text-xs font-sans text-error"
-                        >
-                          {itemError}
-                        </div>
+                        <FormMessage variant="error">{itemError}</FormMessage>
                       )}
 
                       {/* Decision Controls */}
@@ -786,38 +1073,14 @@ export default function AdminDashboardPage() {
               </div>
             )}
           </section>
+
+          {/* Section 3: Appeals queue */}
+          {renderAppealsQueueSection()}
         </div>
       )}
 
-      {/* VIEW B: APPEALS ADJUDICATION (No backend route available) */}
-      {viewMode === 'appeals' && (
-        <section
-          aria-labelledby="appeals-heading"
-          className="flex flex-col space-y-6 w-full"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <h2
-                id="appeals-heading"
-                className="text-2xl sm:text-3xl font-bold text-white tracking-tight font-sans"
-              >
-                Appeals{' '}
-                <span className="font-serif italic font-normal text-carnet-yellow">
-                  adjudication
-                </span>
-              </h2>
-            </div>
-            <p className="text-xs font-mono uppercase tracking-[0.05em] text-white/90">
-              Contact details stay hidden until both sides accept.
-            </p>
-          </div>
-
-          <EmptyState
-            title="Not available yet"
-            description="The appeals review queue endpoint is not available yet."
-          />
-        </section>
-      )}
+      {/* VIEW B: APPEALS ADJUDICATION */}
+      {viewMode === 'appeals' && renderAppealsQueueSection()}
 
       {/* 4. Recent Decisions Section */}
       <section
@@ -842,12 +1105,9 @@ export default function AdminDashboardPage() {
         </div>
 
         {decisionsError && (
-          <div
-            role="alert"
-            className="p-4 rounded-xl bg-error-wash border border-error/30 text-sm font-sans text-error"
-          >
+          <FormMessage variant="error" onRetry={() => void loadDecisions()}>
             {decisionsError}
-          </div>
+          </FormMessage>
         )}
 
         {decisions === null && !decisionsError ? (
@@ -894,7 +1154,7 @@ export default function AdminDashboardPage() {
         )}
       </section>
 
-      {/* 5. Platform Statistics (No backend route available) */}
+      {/* 5. Platform Statistics */}
       <section
         aria-labelledby="stats-heading"
         className="rounded-card bg-card border border-hairline p-6 sm:p-8 space-y-6 shadow-sm"
@@ -906,14 +1166,57 @@ export default function AdminDashboardPage() {
           >
             Platform statistics
           </h2>
-          <p className="text-sm text-text-secondary font-sans mt-0.5">
+          <p className="text-base text-text-secondary font-sans mt-0.5">
             System-wide platform and user statistics.
           </p>
         </div>
-        <EmptyState
-          title="Not available yet"
-          description="Platform statistics endpoint is not available yet."
-        />
+
+        {statsError ? (
+          <FormMessage variant="error" onRetry={() => void loadStats()}>
+            {statsError}
+          </FormMessage>
+        ) : stats === null ? (
+          <div className="py-6 flex items-center justify-center">
+            <Spinner size="normal" label="Loading platform statistics..." />
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 rounded-xl bg-fill border border-hairline-subtle space-y-1 min-w-0">
+              <div className="text-2xl font-bold font-mono text-ink">
+                {Object.values(stats.users_by_role || {})
+                  .reduce((sum, count) => sum + count, 0)
+                  .toLocaleString('en-PK')}
+              </div>
+              <div className="text-sm font-sans text-text-secondary">
+                Total users
+              </div>
+            </div>
+            <div className="p-4 rounded-xl bg-fill border border-hairline-subtle space-y-1 min-w-0">
+              <div className="text-2xl font-bold font-mono text-ink">
+                {stats.pending_verification_queue.toLocaleString('en-PK')}
+              </div>
+              <div className="text-sm font-sans text-text-secondary">
+                Pending verification queue
+              </div>
+            </div>
+            <div className="p-4 rounded-xl bg-fill border border-hairline-subtle space-y-1 min-w-0">
+              <div className="text-2xl font-bold font-mono text-ink">
+                {stats.pending_appeals.toLocaleString('en-PK')}
+              </div>
+              <div className="text-sm font-sans text-text-secondary">
+                Pending appeals
+              </div>
+            </div>
+            <div className="p-4 rounded-xl bg-fill border border-hairline-subtle space-y-1 min-w-0">
+              <div className="text-2xl font-bold font-mono text-ink">
+                {stats.decisions_last_7_days.toLocaleString('en-PK')}
+              </div>
+              <div className="text-sm font-sans text-text-secondary">
+                Decisions last 7 days
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Inspect Item Dialog */}

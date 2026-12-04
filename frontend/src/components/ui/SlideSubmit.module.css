@@ -1,0 +1,130 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.trackButton {
+  position: relative;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--space-12);
+  border: none;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-ink);
+  color: var(--color-white);
+  font-family: var(--font-hanken);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  user-select: none;
+  touch-action: pan-y;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+  transition: background-color var(--transition-fade), transform var(--transition-fast);
+}
+
+.trackButton:hover:not(:disabled) {
+  background-color: var(--color-ink-raised);
+}
+
+.trackButton:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.trackButton:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.trackButton:disabled {
+  background-color: var(--color-disabled);
+  color: var(--color-input-border);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.label {
+  position: relative;
+  z-index: 1;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.handle {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-white);
+  color: var(--color-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  opacity: 0;
+  pointer-events: auto;
+  cursor: grab;
+  transform: translate3d(var(--slide-offset, 0px), -50%, 0);
+  transition: transform 300ms var(--ease-carnet), opacity var(--transition-fast);
+}
+
+.handleDragging {
+  cursor: grabbing;
+  opacity: 1;
+  transition: opacity var(--transition-fast);
+}
+
+.handleLoading {
+  left: auto;
+  inset-inline-end: 2px;
+  transform: translate3d(0, -50%, 0);
+  opacity: 1;
+}
+
+.trackButton:hover:not(:disabled) .handle,
+.trackButton:focus-visible:not(:disabled) .handle,
+.trackButton:focus-within:not(:disabled) .handle {
+  opacity: 1;
+}
+
+.trackButton:disabled:not([aria-busy='true']) .handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (hover: none) {
+  .handle {
+    opacity: 1;
+  }
+}
+
+.hint {
+  font-family: var(--font-hanken);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  text-align: center;
+  margin: 0;
+  min-height: 22px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trackButton,
+  .handle,
+  .handleDragging {
+    transition: none;
+  }
+
+  .trackButton:active:not(:disabled) {
+    transform: none;
+  }
+}

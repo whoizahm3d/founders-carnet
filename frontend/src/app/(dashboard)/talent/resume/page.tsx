@@ -11,8 +11,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Input, Button, Spinner, ConsentBox, DossierStrip } from '@/components/ui';
-import { AlertCircleIcon } from '@/components/ui/icons';
+import { Input, Button, Spinner, ConsentBox, DossierStrip, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type { ResumeOptimizationRead, ResumeSuggestion } from '@/types/talent';
@@ -265,13 +264,9 @@ export default function TalentResumePage() {
       />
 
       {fetchError && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-        >
-          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>{fetchError}</span>
-        </div>
+        <FormMessage variant="error">
+          {fetchError}
+        </FormMessage>
       )}
 
       <div className={styles.twoColumnLayout}>
@@ -283,34 +278,25 @@ export default function TalentResumePage() {
               <h2 className="text-lg font-bold text-ink">Upload resume for line-level review</h2>
 
               {successMessage && (
-                <div
-                  role="status"
-                  className="rounded-control bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800"
-                >
+                <FormMessage variant="success">
                   {successMessage}
-                </div>
+                </FormMessage>
               )}
 
               {error && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-control bg-status-error-wash border border-status-error/20 px-4 py-3 text-sm text-status-error"
-                >
-                  <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                  <div>
-                    <span>{error}</span>
-                    {is403 && (
-                      <span className="block mt-1">
-                        <Link
-                          href="/talent/profile"
-                          className="underline font-semibold hover:opacity-80"
-                        >
-                          Go to Talent Profile
-                        </Link>
-                      </span>
-                    )}
-                  </div>
-                </div>
+                <FormMessage variant="error">
+                  <span>{error}</span>
+                  {is403 && (
+                    <span className="block mt-1">
+                      <Link
+                        href="/talent/profile"
+                        className="underline font-semibold hover:opacity-80"
+                      >
+                        Go to Talent Profile
+                      </Link>
+                    </span>
+                  )}
+                </FormMessage>
               )}
 
               {/* PDF File Picker */}
@@ -406,25 +392,14 @@ export default function TalentResumePage() {
 
               {/* Generation failed state */}
               {activeOptimization.status === 'generation_failed' && (
-                <div className="p-4 rounded-control bg-status-error-wash border border-status-error/20 flex flex-col gap-3">
-                  <div className="flex items-start gap-2 text-status-error text-sm">
-                    <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                    <span>
-                      Resume suggestions could not be generated; the uploaded resume is preserved in history.
-                    </span>
-                  </div>
-                  <div>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={handleRetry}
-                      disabled={submitting}
-                      className="min-h-[44px]"
-                    >
-                      {submitting ? 'Retrying…' : 'Retry optimization'}
-                    </Button>
-                  </div>
-                </div>
+                <FormMessage
+                  variant="error"
+                  onRetry={handleRetry}
+                  retryLabel={submitting ? 'Retrying…' : 'Retry optimization'}
+                  retryDisabled={submitting}
+                >
+                  Resume suggestions could not be generated; the uploaded resume is preserved in history.
+                </FormMessage>
               )}
 
               {/* Complete state with suggestions */}

@@ -27,10 +27,8 @@
 }
 
 .titleAccent {
-  font-family: var(--font-instrument), serif;
-  font-style: italic;
-  font-weight: var(--font-weight-regular);
-  color: var(--color-accent);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-accent-deep);
 }
 
 .loadingBox {

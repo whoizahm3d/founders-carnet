@@ -261,7 +261,7 @@ test.describe('FT-01 & FT-09 & FT-04 & FT-06: Talent Dashboard Specs', () => {
 
       await page.fill('#login-email', 'talent@carnet.pk');
       await page.fill('#login-password', 'Founder123');
-      await page.click('button[type="submit"]');
+      await page.press('#login-password', 'Enter');
 
       await expect(page).toHaveURL('/talent/dashboard');
       await expect(page.locator('text=Operational summary').first()).toBeVisible();
