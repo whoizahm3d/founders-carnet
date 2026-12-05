@@ -2,6 +2,20 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-05: Remaining frontend/backend polish, profile completion, name validation, OAuth chooser, and 6-digit email verification
+
+- **Feature and IDs:** Profile completion, readiness chronological ordering, display wording, person name validation, visible logout, Google account chooser, 6-digit email verification, and Playwright spec updates; FR-1, FR-2, FR-17, FR-22, FR-23, NFR-4, NFR-5, NFR-6.
+- **Built:**
+  - **Playwright spec alignment and lint fix:** Updated `ft-founder-profile.spec.ts`, `ft-talent-profile.spec.ts`, `ft-mentor-profile.spec.ts`, `ft-investor-profile.spec.ts`, `ft-03-register-roles.spec.ts`, `ft-landing-stage4.spec.ts`, `ft-talent-dashboard.spec.ts`, `ft-09-founder-dashboard-viewport.spec.ts`, and `ft-talent-resume.spec.ts` to match the current UI and required sector selection; fixed the `fetchError` hook dependency warning in `talent/profile/page.tsx`.
+  - **Profile completion:** Added `frontend/src/lib/profileCompletion.ts` (`computeProfileCompletion`) and `frontend/src/components/ui/ProfileCompletionCard.tsx` using `ProgressBar`, `Button`, `FormMessage`, and `Spinner`, wired into all five role dashboards (`founder`, `talent`, `mentor`, `investor`, `admin`) with the required caption and next-step link.
+  - **Empty initial state audit:** Removed fallback `"Pakistan"` location and spacing artifacts in `mentor/dashboard/page.tsx`, `investor/dashboard/page.tsx`, and `talent/dashboard/page.tsx`.
+  - **Readiness score chronological order:** Added `frontend/src/lib/readiness.ts` (`sortReadinessChronologically`) and rendered chronological readiness history on `/founder/readiness` and `/founder/dashboard`, plus `frontend/tests/ft-readiness-order.spec.ts`.
+  - **Wording, name validation, visible logout, OAuth chooser:** Updated leftover `"Talent"`/`"Founder"` display labels to `"Job seeker"`/`"Startup founder"` (`talent/resume/page.tsx`, `AccountSettings.tsx`, `MatchRequestFeed.tsx`, `founder/matches/page.tsx`); added `frontend/src/lib/validation.ts` (`validatePersonName`) and backend `validate_person_name` in `backend/app/schemas.py` and `backend/app/account_schemas.py` with `backend/tests/test_name_validation.py`; added visible `"Sign out"` label below the icon in `TopNav.tsx` and `MenuOverlay.tsx`; added `prompt=select_account` for Google in `frontend/src/lib/oauth.ts`, cleared `carnet_oauth_pending` on logout in `frontend/src/lib/auth.ts`, and updated `ft-oauth-start.spec.ts`.
+  - **6-digit email verification:** Added Alembic migration `0026_email_verification_codes.py`, `EmailVerificationCode` in `backend/app/models.py`, schema update in `docs/database-schema.sql`, HMAC-hashed 6-digit code generation/verification/resend endpoints with 10-minute expiry, 5-attempt lockout, 60-second cooldown, and `slowapi` limits in `backend/app/routes/email_verification.py`, SMTP placeholders in `backend/.env.example`, and `backend/tests/test_email_verification_code.py`. Updated `/register` redirect, `/verify-email`, and `DashboardLayout` banner with 6-digit code input (`inputMode="numeric"`, `autoComplete="one-time-code"`), 60-second resend cooldown, and `frontend/tests/ft-verify-email-code.spec.ts`.
+- **Tested:** Written, not run (code-only task; no lint, tsc, build, pytest, or Playwright commands executed).
+- **Cut or partial:** None.
+- **Differs from the report:** No.
+
 ## 2026-12-05: Stage 4 landing page structure, accessibility, and contact polish
 
 - **Feature and IDs:** Public landing page (`/`); FR-22, NFR-4, NFR-6, NFR-23.
