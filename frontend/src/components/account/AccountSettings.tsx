@@ -3,10 +3,11 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Badge, Button, DossierStrip, FormMessage, PasswordStrength, Spinner } from '@/components/ui';
+import { Badge, Button, DossierStrip, FormMessage, Input, PasswordStrength, Spinner } from '@/components/ui';
 import { EyeIcon, EyeOffIcon } from '@/components/ui/icons';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/lib/api';
+import { validatePersonName } from '@/lib/validation';
 import {
   changePasswordApi,
   requestAccountDeletionApi,
@@ -17,6 +18,8 @@ import styles from './AccountSettings.module.css';
 
 function formatRoleLabel(role: string): string {
   if (!role) return 'User';
+  if (role === 'founder') return 'Startup founder';
+  if (role === 'talent') return 'Job seeker';
   return role.charAt(0).toUpperCase() + role.slice(1);
 }
 
@@ -25,6 +28,7 @@ export function AccountSettings() {
   const { user, isLoading } = useAuth();
 
   const [draftName, setDraftName] = useState<string | null>(null);
+  const [fullNameError, setFullNameError] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState('');
   const [profileSuccess, setProfileSuccess] = useState('');
@@ -63,10 +67,13 @@ export function AccountSettings() {
     setProfileSuccess('');
 
     const trimmed = fullName.trim();
-    if (!trimmed || trimmed.length > 255) {
-      setProfileError('Please enter your full name (1 to 255 characters).');
+    const nameError = validatePersonName(trimmed);
+    if (nameError) {
+      setFullNameError(nameError);
+      setProfileError(nameError);
       return;
     }
+    setFullNameError('');
 
     try {
       setProfileSaving(true);
@@ -205,21 +212,20 @@ export function AccountSettings() {
           )}
 
           <form onSubmit={handleProfileSubmit} noValidate className="space-y-4">
-            <div className={styles.fieldGroup}>
-              <label htmlFor="settings-full-name" className={styles.label}>
-                Full name
-              </label>
-              <input
-                id="settings-full-name"
-                type="text"
-                maxLength={255}
-                value={fullName}
-                onChange={(e) => setDraftName(e.target.value)}
-                disabled={profileSaving}
-                placeholder="Enter your full name"
-                className={styles.input}
-              />
-            </div>
+            <Input
+              id="settings-full-name"
+              label="Full name"
+              type="text"
+              maxLength={100}
+              value={fullName}
+              onChange={(e) => {
+                setDraftName(e.target.value);
+                if (fullNameError) setFullNameError('');
+              }}
+              error={fullNameError || undefined}
+              disabled={profileSaving}
+              placeholder="Enter your full name"
+            />
 
             <div className={styles.fieldGroup}>
               <label htmlFor="settings-email" className={styles.label}>

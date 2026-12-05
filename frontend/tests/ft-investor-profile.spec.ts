@@ -156,6 +156,7 @@ test.describe('Investor profile page', () => {
     await page.goto('/investor/profile');
 
     // Fill form
+    await page.selectOption('#sector', 'fintech');
     await page.locator('#location').fill('Lahore');
     await page.locator('#summary').fill('Investor thesis text.');
     await page.locator('#skills').fill('Fintech, Payments');
@@ -226,6 +227,7 @@ test.describe('Investor profile page', () => {
 
     await page.goto('/investor/profile');
 
+    await page.selectOption('#sector', 'fintech');
     await page.locator('#location').fill('Karachi');
     await page.locator('#summary').fill('Investor thesis text.');
     // Invalid: max < min
@@ -274,6 +276,7 @@ test.describe('Investor profile page', () => {
 
     await page.goto('/investor/profile');
 
+    await page.selectOption('#sector', 'fintech');
     await page.locator('#location').fill('Karachi');
     await page.locator('#summary').fill('x');
     await page.locator('[role="checkbox"]').filter({ hasText: 'Idea' }).click();
@@ -306,6 +309,7 @@ test.describe('Investor profile page', () => {
 
     await page.goto('/investor/profile');
 
+    await page.selectOption('#sector', 'fintech');
     await page.locator('#location').fill('Karachi');
     await page.locator('#summary').fill('Investor thesis text.');
     await page.locator('[role="checkbox"]').filter({ hasText: 'Idea' }).click();

@@ -28,8 +28,8 @@ test.describe('Landing page Stage 4', () => {
 
     // Who it is for: 4 role cards, no Admin card
     const whoSection = page.locator('#who-it-is-for');
-    await expect(whoSection.getByRole('heading', { name: 'Founder', exact: true })).toBeVisible();
-    await expect(whoSection.getByRole('heading', { name: 'Talent', exact: true })).toBeVisible();
+    await expect(whoSection.getByRole('heading', { name: 'Startup founder', exact: true })).toBeVisible();
+    await expect(whoSection.getByRole('heading', { name: 'Job seeker', exact: true })).toBeVisible();
     await expect(whoSection.getByRole('heading', { name: 'Mentor', exact: true })).toBeVisible();
     await expect(whoSection.getByRole('heading', { name: 'Investor', exact: true })).toBeVisible();
     await expect(whoSection.getByRole('heading', { name: 'Admin' })).toHaveCount(0);

@@ -21,7 +21,14 @@ import type { StartupRead, MatchRead } from '@/types/founder';
 import styles from './MatchFeed.module.css';
 
 function getCandidateDisplayName(candidateRole: string, sector: string, location: string): string {
-  const roleName = candidateRole ? candidateRole.charAt(0).toUpperCase() + candidateRole.slice(1) : 'Candidate';
+  const roleName =
+    candidateRole === 'founder'
+      ? 'Startup founder'
+      : candidateRole === 'talent'
+        ? 'Job seeker'
+        : candidateRole
+          ? candidateRole.charAt(0).toUpperCase() + candidateRole.slice(1)
+          : 'Candidate';
   const parts = [roleName];
   if (sector) parts.push(sector);
   if (location) parts.push(location);

@@ -5,10 +5,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { UserRole } from '@/types/auth';
-import { ConsentBox, FormMessage, PasswordStrength, Select, SlideSubmit, Spinner } from '@/components/ui';
+import { ConsentBox, FormMessage, Input, PasswordStrength, Select, SlideSubmit, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError } from '@/lib/api';
 import { saveRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
+import { validatePersonName } from '@/lib/validation';
 import {
   startOAuthSignIn,
   oauthErrorMessage,
@@ -63,11 +64,12 @@ export default function RegisterPage() {
 
   useEffect(() => {
     if (!isLoading && user) {
-      router.replace(`/${user.role}/dashboard`);
+      router.replace(user.emailVerified ? `/${user.role}/dashboard` : '/verify-email');
     }
   }, [user, isLoading, router]);
 
   const [fullName, setFullName] = useState('');
+  const [fullNameError, setFullNameError] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -98,10 +100,13 @@ export default function RegisterPage() {
     e.preventDefault();
     setError('');
 
-    if (!fullName.trim()) {
-      setError('Please enter your full name.');
+    const nameError = validatePersonName(fullName);
+    if (nameError) {
+      setFullNameError(nameError);
+      setError(nameError);
       return;
     }
+    setFullNameError('');
 
     if (!email || !password) {
       setError('Please fill in both email and password.');
@@ -140,7 +145,7 @@ export default function RegisterPage() {
           skills,
         });
       }
-      router.push(`/${newUser.role}/dashboard`);
+      router.push('/verify-email');
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         if (err.status === 409) {
@@ -229,22 +234,22 @@ export default function RegisterPage() {
 
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             {/* Full Name input */}
-            <div className="space-y-1.5">
-              <label htmlFor="register-fullname" className="block font-sans text-base font-semibold text-text tracking-wide">
-                Full name
-              </label>
-              <input
-                id="register-fullname"
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="e.g. Bilal Ahmed"
-                autoComplete="name" maxLength={255}
-                required
-                disabled={submitting}
-                className="w-full h-12 px-4 rounded-control border border-input-border bg-white text-ink placeholder:text-text-muted text-base focus:border-accent focus:ring-[3px] focus:ring-accent-wash outline-none transition-all duration-300 ease-carnet disabled:bg-fill disabled:cursor-not-allowed"
-              />
-            </div>
+            <Input
+              id="register-fullname"
+              label="Full name"
+              type="text"
+              value={fullName}
+              onChange={(e) => {
+                setFullName(e.target.value);
+                if (fullNameError) setFullNameError('');
+              }}
+              error={fullNameError || undefined}
+              placeholder="e.g. Bilal Ahmed"
+              autoComplete="name"
+              maxLength={100}
+              required
+              disabled={submitting}
+            />
 
             {/* Email input */}
             <div className="space-y-1.5">

@@ -71,6 +71,7 @@ test.describe('OAuth sign-in initiation', () => {
 
     expect(googleUrl).toContain('accounts.google.com/o/oauth2/v2/auth');
     expect(googleUrl).toContain('state=stubbed-google-state-xyz');
+    expect(googleUrl).toContain('prompt=select_account');
 
     const storedPending = await page.evaluate(() =>
       window.sessionStorage.getItem('carnet_oauth_pending')

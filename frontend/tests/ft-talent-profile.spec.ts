@@ -193,6 +193,7 @@ test.describe('Talent profile page', () => {
     await page.goto('/talent/profile');
 
     // Fill required fields
+    await page.selectOption('#sector', 'fintech');
     await page.fill('#location', 'Karachi');
     await page.fill('#summary', 'Senior backend engineer with Golang expertise.');
     await page.locator('button[role="checkbox"]').filter({ hasText: 'MVP' }).click();
@@ -315,6 +316,7 @@ test.describe('Talent profile page', () => {
 
     await page.goto('/talent/profile');
 
+    await page.selectOption('#sector', 'fintech');
     await page.fill('#location', 'Lahore');
     await page.fill('#summary', 'Backend engineer.');
     await page.fill('#linkedin-url', 'https://notlinkedin.com/in/user');
@@ -359,6 +361,7 @@ test.describe('Talent profile page', () => {
 
     await page.goto('/talent/profile');
 
+    await page.selectOption('#sector', 'fintech');
     await page.fill('#location', 'Karachi');
     await page.fill('#summary', 'Backend engineer.');
     await page.fill('#github-url', 'http://notgithub.com/user');
@@ -397,6 +400,7 @@ test.describe('Talent profile page', () => {
 
     await page.goto('/talent/profile');
 
+    await page.selectOption('#sector', 'fintech');
     await page.fill('#location', 'Lahore');
     await page.fill('#summary', 'Backend engineer.');
     await page.locator('button[role="checkbox"]').filter({ hasText: 'MVP' }).click();

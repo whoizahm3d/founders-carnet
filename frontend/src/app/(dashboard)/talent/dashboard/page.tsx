@@ -27,9 +27,11 @@ import { Badge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FormMessage } from '@/components/ui/FormMessage';
-import { ArrowRightIcon, LockIcon } from '@/components/ui/icons';
+import { ProfileCompletionCard } from '@/components/ui/ProfileCompletionCard';
+import { LockIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
+import { computeProfileCompletion } from '@/lib/profileCompletion';
 import type {
   TalentProfileRead,
   EcosystemProfileRead,
@@ -249,16 +251,16 @@ export default function TalentDashboardPage() {
   // ---------------------------------------------------------------------------
   // Profile Completeness Calculation
   // ---------------------------------------------------------------------------
-  const completeness = useMemo(() => {
-    if (!talentProfile && !ecosystemProfile) return 0;
-    let score = 20; // base consent and account
-    if (talentProfile?.headline) score += 15;
-    if (ecosystemProfile?.skills && ecosystemProfile.skills.length > 0) score += 20;
-    if (talentProfile?.experience && talentProfile.experience.length > 0) score += 15;
-    if (talentProfile?.education && talentProfile.education.length > 0) score += 15;
-    if (talentProfile?.github_url || talentProfile?.linkedin_url) score += 15;
-    return Math.min(100, score);
-  }, [talentProfile, ecosystemProfile]);
+  const completion = useMemo(
+    () =>
+      computeProfileCompletion({
+        role: 'talent',
+        talentProfile,
+        ecosystemProfile,
+      }),
+    [talentProfile, ecosystemProfile]
+  );
+  const completeness = completion.percent;
 
   // ---------------------------------------------------------------------------
   // Client-side Next Actions
@@ -454,28 +456,14 @@ export default function TalentDashboardPage() {
           </p>
         </div>
 
-        {/* Profile Completeness Bar & Action */}
-        <div className="flex flex-wrap items-center gap-3 pt-2 text-sm text-white/85">
-          <div className="flex items-center gap-2">
-            <span className="font-medium text-white">Profile completeness:</span>
-            <span className="font-mono font-bold text-carnet-yellow">{completeness}%</span>
-          </div>
-          <span className="text-white/40 hidden sm:inline" aria-hidden="true">·</span>
-          <span className="text-white/75 text-xs sm:text-sm">
-            {completeness === 100
-              ? 'Profile fully completed and verified.'
-              : talentProfile?.github_url
-                ? 'GitHub profile connected. Add more background to reach 100%.'
-                : 'Add GitHub repository link to reach 100%.'}
-          </span>
-          <Link
-            href="/talent/profile"
-            className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.05em] font-bold text-carnet-yellow hover:underline underline-offset-4 ml-auto sm:ml-2 min-h-[44px] sm:min-h-[36px] px-2 py-1"
-          >
-            <span>Edit profile</span>
-            <ArrowRightIcon className="w-3.5 h-3.5" />
-          </Link>
-        </div>
+        {/* Profile Completeness Card */}
+        <ProfileCompletionCard
+          percent={completion.percent}
+          missing={completion.missing}
+          profileHref="/talent/profile"
+          error={profileError || generalError}
+          onRetry={handleRetry}
+        />
       </section>
 
       {/* 3. Operational Summary: Ink Monolith Card */}
@@ -491,7 +479,7 @@ export default function TalentDashboardPage() {
             <div className="inline-flex items-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-status-success" />
               <span className="font-mono text-xs uppercase tracking-[0.05em] text-white/60">
-                {locationCity} active profile
+                {locationCity ? `${locationCity} active profile` : 'Active profile'}
               </span>
             </div>
           </div>

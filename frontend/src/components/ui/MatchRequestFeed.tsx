@@ -36,9 +36,14 @@ function getCounterpartyDisplayName(match: MatchRead): string {
     if (match.location) parts.push(match.location);
     return parts.join(', ');
   }
-  const roleName = match.candidate_role
-    ? match.candidate_role.charAt(0).toUpperCase() + match.candidate_role.slice(1)
-    : 'Ecosystem Partner';
+  const roleName =
+    match.candidate_role === 'founder'
+      ? 'Startup founder'
+      : match.candidate_role === 'talent'
+        ? 'Job seeker'
+        : match.candidate_role
+          ? match.candidate_role.charAt(0).toUpperCase() + match.candidate_role.slice(1)
+          : 'Ecosystem Partner';
   const parts: string[] = [roleName];
   if (match.sector) parts.push(match.sector);
   if (match.location) parts.push(match.location);
@@ -53,6 +58,8 @@ function getCounterpartyInitials(match: MatchRead): string {
 
 function getCounterpartyRoleTag(match: MatchRead): string {
   if (match.startup_name) return 'Startup';
+  if (match.candidate_role === 'founder') return 'Startup founder';
+  if (match.candidate_role === 'talent') return 'Job seeker';
   if (match.candidate_role) {
     return match.candidate_role.charAt(0).toUpperCase() + match.candidate_role.slice(1);
   }

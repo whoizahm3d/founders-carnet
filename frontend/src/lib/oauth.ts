@@ -104,6 +104,10 @@ export async function startOAuthSignIn(
     scope: config.scope,
   });
 
+  if (provider === 'google') {
+    params.set('prompt', 'select_account');
+  }
+
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.href = `${config.authUrl}?${params.toString()}`;
 }

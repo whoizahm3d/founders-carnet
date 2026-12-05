@@ -91,8 +91,10 @@ export const authStorage = {
       window.localStorage.removeItem(TOKEN_KEY);
       window.localStorage.removeItem(USER_KEY);
       window.localStorage.removeItem(REMEMBER_KEY);
+      window.localStorage.removeItem('carnet_oauth_pending');
       window.sessionStorage.removeItem(TOKEN_KEY);
       window.sessionStorage.removeItem(USER_KEY);
+      window.sessionStorage.removeItem('carnet_oauth_pending');
     } catch {
       /* storage unavailable */
     }
@@ -205,6 +207,50 @@ export async function verifyEmailApi(token: string): Promise<void> {
       window.dispatchEvent(new CustomEvent('carnet:auth-updated'));
     }
   }
+}
+
+export async function verifyEmailCodeApi(code: string): Promise<void> {
+  const token = authStorage.getToken();
+  await api.post<void>(
+    '/auth/verify-email/code',
+    { code: code.trim() },
+    { token, skipAuthRedirect: true }
+  );
+  const currentUser = authStorage.getUser();
+  if (currentUser && token) {
+    authStorage.setSession(
+      token,
+      { ...currentUser, emailVerified: true },
+      authStorage.isRemembered()
+    );
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('carnet:auth-updated'));
+    }
+  }
+}
+
+export async function resendVerificationCodeApi(): Promise<string> {
+  const token = authStorage.getToken();
+  const res = await api.post<{ message: string } | null>(
+    '/auth/verify-email/code/resend',
+    undefined,
+    { token, skipAuthRedirect: true }
+  );
+  if (res === null) {
+    const currentUser = authStorage.getUser();
+    if (currentUser && token) {
+      authStorage.setSession(
+        token,
+        { ...currentUser, emailVerified: true },
+        authStorage.isRemembered()
+      );
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('carnet:auth-updated'));
+      }
+    }
+    return '';
+  }
+  return res.message || 'Verification email sent.';
 }
 
 export async function resendVerificationApi(): Promise<string> {

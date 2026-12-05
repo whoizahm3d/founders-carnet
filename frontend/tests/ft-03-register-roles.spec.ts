@@ -4,7 +4,7 @@ test.describe('FT-03: Register Role Options (FR-22)', () => {
   test('registration form does not offer Admin as an option', async ({ page }) => {
     await page.goto('/register');
 
-    const roleSelect = page.locator('select');
+    const roleSelect = page.getByLabel('Select your role');
     await expect(roleSelect).toBeVisible();
 
     // 1. Inspect all option values and text labels

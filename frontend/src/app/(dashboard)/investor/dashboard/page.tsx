@@ -25,9 +25,11 @@ import { Badge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FormMessage } from '@/components/ui/FormMessage';
+import { ProfileCompletionCard } from '@/components/ui/ProfileCompletionCard';
 import { ArrowRightIcon, LockIcon, CheckIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
+import { computeProfileCompletion } from '@/lib/profileCompletion';
 import type { EcosystemProfileRead } from '@/types/talent';
 import type { MatchRead } from '@/types/founder';
 
@@ -180,17 +182,15 @@ export default function InvestorDashboardPage() {
   // ---------------------------------------------------------------------------
   // Profile completeness
   // ---------------------------------------------------------------------------
-  const completeness = useMemo(() => {
-    if (!ecosystemProfile) return 0;
-    let score = 20; // base: account + consent
-    if (ecosystemProfile.sector) score += 15;
-    if (ecosystemProfile.skills && ecosystemProfile.skills.length > 0) score += 15;
-    if (ecosystemProfile.stages && ecosystemProfile.stages.length > 0) score += 15;
-    if (ecosystemProfile.summary) score += 15;
-    if (ecosystemProfile.location) score += 10;
-    if (ecosystemProfile.ticket_min != null || ecosystemProfile.ticket_max != null) score += 10;
-    return Math.min(100, score);
-  }, [ecosystemProfile]);
+  const completion = useMemo(
+    () =>
+      computeProfileCompletion({
+        role: 'investor',
+        ecosystemProfile,
+      }),
+    [ecosystemProfile]
+  );
+  const completeness = completion.percent;
 
   // ---------------------------------------------------------------------------
   // PKR ticket range display
@@ -279,7 +279,7 @@ export default function InvestorDashboardPage() {
 
   const firstName = (user?.fullName || 'Investor').split(' ')[0];
   const sectorLabel = ecosystemProfile?.sector || '';
-  const locationLabel = ecosystemProfile?.location || 'Pakistan';
+  const locationLabel = ecosystemProfile?.location || '';
   const stageLabels = ecosystemProfile?.stages || [];
 
   return (
@@ -321,8 +321,9 @@ export default function InvestorDashboardPage() {
           </h1>
           <p className="font-sans text-base sm:text-lg text-white/90 leading-relaxed">
             {sectorLabel && <strong className="font-semibold text-white">{sectorLabel}</strong>}
-            {sectorLabel && ' · '}
-            {locationLabel} · Review introduction requests from startup founders and explore startups aligned with your investment thesis.
+            {sectorLabel && locationLabel && ' · '}
+            {locationLabel && `${locationLabel} · `}
+            Review introduction requests from startup founders and explore startups aligned with your investment thesis.
           </p>
         </div>
       </section>
@@ -332,6 +333,14 @@ export default function InvestorDashboardPage() {
           {generalError}
         </FormMessage>
       )}
+
+      <ProfileCompletionCard
+        percent={completion.percent}
+        missing={completion.missing}
+        profileHref="/investor/profile"
+        error={generalError}
+        onRetry={handleRetry}
+      />
 
       {/* VIEW A: ACTIVE DASHBOARD */}
       {viewMode === 'active' && (

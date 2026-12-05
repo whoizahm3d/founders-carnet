@@ -16,6 +16,7 @@ import { Button, Card, Spinner, DossierStrip } from '@/components/ui';
 import { CheckIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
+import { computeReadinessAverage, sortReadinessChronologically } from '@/lib/readiness';
 import type {
   StartupRead,
   ReadinessRead,
@@ -40,6 +41,7 @@ function formatDimensionTitle(dimension: DimensionKey): string {
 
 export default function ReadinessScorePage() {
   const [startup, setStartup] = useState<StartupRead | null>(null);
+  const [readinessHistory, setReadinessHistory] = useState<ReadinessRead[]>([]);
   const [readiness, setReadiness] = useState<ReadinessRead | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isAssessing, setIsAssessing] = useState(false);
@@ -64,11 +66,13 @@ export default function ReadinessScorePage() {
         if (activeStartup) {
           try {
             const history = await api.get<ReadinessRead[]>(
-              `/startups/${activeStartup.id}/readiness?limit=1`,
+              `/startups/${activeStartup.id}/readiness?limit=10`,
               { token }
             );
             if (!cancelled && history && history.length > 0) {
-              setReadiness(history[0]);
+              const sorted = sortReadinessChronologically(history);
+              setReadinessHistory(sorted);
+              setReadiness(sorted[sorted.length - 1]);
             }
           } catch (historyErr) {
             if (historyErr instanceof ApiError && historyErr.status === 404) {
@@ -121,6 +125,9 @@ export default function ReadinessScorePage() {
         { token }
       );
       setReadiness(updated);
+      setReadinessHistory((prev) =>
+        sortReadinessChronologically([...prev.filter((item) => item.id !== updated.id), updated])
+      );
       setSuccessMessage('Readiness score updated successfully.');
     } catch (err) {
       if (err instanceof ApiError) {
@@ -353,6 +360,40 @@ export default function ReadinessScorePage() {
               </div>
             </div>
           </div>
+
+          {readinessHistory.length > 1 && (
+            <Card variant="white" padding="default" className="border border-hairline">
+              <div className="space-y-3" data-testid="readiness-history-line">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base font-semibold text-ink">Readiness score history</h2>
+                  <span className="font-mono text-xs uppercase tracking-[0.05em] text-text-muted">
+                    Oldest to newest
+                  </span>
+                </div>
+                <ol className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {readinessHistory.map((entry) => {
+                    const avg = computeReadinessAverage(entry).toFixed(1);
+                    const dateLabel = new Date(entry.created_at).toLocaleDateString('en-PK', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    });
+                    return (
+                      <li
+                        key={entry.id}
+                        data-testid="readiness-history-point"
+                        data-created-at={entry.created_at}
+                        className="rounded-control border border-hairline bg-fill px-3.5 py-2.5 flex items-center justify-between gap-2"
+                      >
+                        <span className="font-mono text-xs text-text-secondary">{dateLabel}</span>
+                        <span className="font-mono text-sm font-bold text-ink">{avg} / 5</span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            </Card>
+          )}
 
           {/* 2b. How to read your readiness guide */}
           <Card variant="guide" padding="featured" className="space-y-4">

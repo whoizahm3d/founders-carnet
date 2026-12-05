@@ -130,11 +130,13 @@ export function MenuOverlay({
         {user && (
           <button
             type="button"
+            title="Sign out"
+            aria-label="Sign out"
             onClick={() => {
               onClose();
               onLogout();
             }}
-            className="min-h-[44px] inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.05em] text-white/70 hover:text-white px-4 py-2 rounded-pill hover:bg-ink-raised transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="min-w-[44px] min-h-[44px] inline-flex flex-col items-center justify-center gap-1 font-mono text-xs uppercase tracking-[0.05em] text-white/70 hover:text-white px-4 py-2 rounded-control hover:bg-ink-raised transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <LogOutIcon size={14} />
             <span>Sign out</span>

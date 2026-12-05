@@ -25,9 +25,11 @@ import { Badge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FormMessage } from '@/components/ui/FormMessage';
+import { ProfileCompletionCard } from '@/components/ui/ProfileCompletionCard';
 import { ArrowRightIcon, LockIcon, CheckIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
+import { computeProfileCompletion } from '@/lib/profileCompletion';
 import type { EcosystemProfileRead } from '@/types/talent';
 import type { MatchRead } from '@/types/founder';
 
@@ -167,16 +169,15 @@ export default function MentorDashboardPage() {
   // ---------------------------------------------------------------------------
   // Profile completeness (derived from ecosystem profile fields)
   // ---------------------------------------------------------------------------
-  const completeness = useMemo(() => {
-    if (!ecosystemProfile) return 0;
-    let score = 20; // base: account + consent
-    if (ecosystemProfile.sector) score += 20;
-    if (ecosystemProfile.skills && ecosystemProfile.skills.length > 0) score += 20;
-    if (ecosystemProfile.stages && ecosystemProfile.stages.length > 0) score += 15;
-    if (ecosystemProfile.summary) score += 15;
-    if (ecosystemProfile.location) score += 10;
-    return Math.min(100, score);
-  }, [ecosystemProfile]);
+  const completion = useMemo(
+    () =>
+      computeProfileCompletion({
+        role: 'mentor',
+        ecosystemProfile,
+      }),
+    [ecosystemProfile]
+  );
+  const completeness = completion.percent;
 
   // ---------------------------------------------------------------------------
   // Client-side Next Actions
@@ -261,7 +262,7 @@ export default function MentorDashboardPage() {
   const firstName = (user?.fullName || 'Mentor').split(' ')[0];
   const expertiseTags = ecosystemProfile?.skills?.slice(0, 5) || [];
   const sectorLabel = ecosystemProfile?.sector || '';
-  const locationLabel = ecosystemProfile?.location || 'Pakistan';
+  const locationLabel = ecosystemProfile?.location || '';
 
   return (
     <div className="flex flex-col w-full max-w-[1200px] mx-auto space-y-8 pb-12 antialiased">
@@ -321,8 +322,9 @@ export default function MentorDashboardPage() {
           </h1>
           <p className="font-sans text-base sm:text-lg text-white/90 leading-relaxed">
             {sectorLabel && <strong className="font-semibold text-white">{sectorLabel}</strong>}
-            {sectorLabel && ' · '}
-            {locationLabel} · Review inbound requests from startup founders and manage your advisory relationships across Pakistan.
+            {sectorLabel && locationLabel && ' · '}
+            {locationLabel && `${locationLabel} · `}
+            Review inbound requests from startup founders and manage your advisory relationships across Pakistan.
           </p>
         </div>
       </section>
@@ -332,6 +334,14 @@ export default function MentorDashboardPage() {
           {generalError}
         </FormMessage>
       )}
+
+      <ProfileCompletionCard
+        percent={completion.percent}
+        missing={completion.missing}
+        profileHref="/mentor/profile"
+        error={generalError}
+        onRetry={handleRetry}
+      />
 
       {/* VIEW A: ACTIVE DASHBOARD */}
       {viewMode === 'active' && (
