@@ -21,7 +21,7 @@
     "max": "2026-12-03T21:42:05.851525+00:00"
   },
   "artifacts_sha256": {
-    "reranker_pairs_labeled.jsonl": "2a651481d272fa06f65a2e90b652c70c42fdac3eab74597b441437846fd5dfb7",
+    "reranker_pairs_labeled.jsonl": "21d4746c64ff4376b0e367bab2e505669cdf3ff98b23a4bf5a44ca1a925cbd7d",
     "dataset_summary.json": "4b725a388b99830e676be56db371b53352774f8da1a744ae786ef0bf95bcfb97",
     "label_agreement.json": "211da33bf7909aa2d7d3b2eaacf767330b757b7533a146cc3892a69f071c9e4b"
   },
@@ -32,5 +32,5 @@
     "second_labeled": 1560,
     "pilot_pairs": 106
   },
-  "honesty_statement": "Synthetic startup-candidate pairs labeled by a language model using rubric v1 and checked against a second language model on a stratified test-split pilot; not evidence of real user choices."
+  "honesty_statement": "Synthetic startup-candidate pairs labeled by a language model using rubric v2 and checked against a second language model on a pilot and a larger sample; not evidence of real user choices."
 }
