@@ -192,7 +192,7 @@ export default function MentorDashboardPage() {
         index: '01',
         title: 'Complete your mentor profile',
         description:
-          'Set your advisory focus areas, preferred startup stages, and availability to start receiving matched founder requests.',
+          'Set your advisory focus areas, preferred startup stages, and availability to start receiving requests from startup founders.',
         actionLabel: 'Edit profile',
         href: '/mentor/profile',
         completed: doneActionIds.has('act-profile') || (hasProfile && completeness >= 80),
@@ -202,7 +202,7 @@ export default function MentorDashboardPage() {
         index: '02',
         title: 'Set your availability',
         description:
-          'Mark yourself as open to new mentees so the platform routes relevant founders to your profile.',
+          'Mark yourself as open to new mentees so the platform routes relevant startup founders to your profile.',
         actionLabel: 'Update availability',
         href: '/mentor/profile',
         completed:
@@ -213,7 +213,7 @@ export default function MentorDashboardPage() {
         id: 'act-requests',
         index: '03',
         title: 'Review inbound requests',
-        description: `You have ${pendingIncomingCount} pending founder introduction ${pendingIncomingCount === 1 ? 'request' : 'requests'}. Accept or decline from the requests page.`,
+        description: `You have ${pendingIncomingCount} pending startup founder introduction ${pendingIncomingCount === 1 ? 'request' : 'requests'}. Accept or decline from the requests page.`,
         actionLabel: 'View requests',
         href: '/mentor/requests',
         completed: doneActionIds.has('act-requests') || (!hasRequests && hasConnections),
@@ -223,7 +223,7 @@ export default function MentorDashboardPage() {
         index: '04',
         title: 'Make your first connection',
         description:
-          'Accept a founder request to unlock contact details and begin an advisory relationship.',
+          'Accept a startup founder request to share contact details after both sides accept.',
         actionLabel: 'View matches',
         href: '/mentor/requests',
         completed: doneActionIds.has('act-connect') || hasConnections,
@@ -322,7 +322,7 @@ export default function MentorDashboardPage() {
           <p className="font-sans text-base sm:text-lg text-white/90 leading-relaxed">
             {sectorLabel && <strong className="font-semibold text-white">{sectorLabel}</strong>}
             {sectorLabel && ' · '}
-            {locationLabel} · Review inbound founder requests and manage your advisory relationships across Pakistan.
+            {locationLabel} · Review inbound requests from startup founders and manage your advisory relationships across Pakistan.
           </p>
         </div>
       </section>
@@ -477,7 +477,7 @@ export default function MentorDashboardPage() {
               ) : latestRequests.length === 0 ? (
                 <EmptyState
                   title="No matches yet"
-                  description="When Pakistani founders match your advisory profile, they will appear here."
+                  description="When Pakistani startup founders match your advisory profile, they will appear here."
                   action={
                     <Link href="/mentor/profile">
                       <Button variant="secondary" size="sm">Update advisory profile</Button>
@@ -488,7 +488,7 @@ export default function MentorDashboardPage() {
                 <div className="space-y-4">
                   {latestRequests.map((m, idx) => {
                     const isMutual = m.mutual_acceptance;
-                    const displayName = m.startup_name || m.candidate_role || 'Founder';
+                    const displayName = m.startup_name || (m.candidate_role === 'founder' ? 'Startup founder' : m.candidate_role);
                     const pct = Math.min(100, Math.max(0, Math.round(m.score > 1 ? m.score : m.score * 100)));
                     return (
                       <article
@@ -591,7 +591,7 @@ export default function MentorDashboardPage() {
                 ) : pendingIncomingCount === 0 ? (
                   <EmptyState
                     title="No pending requests"
-                    description="When founders send you introduction requests, they appear here."
+                    description="When startup founders send you introduction requests, they appear here."
                   />
                 ) : (
                   <Link
@@ -633,7 +633,7 @@ export default function MentorDashboardPage() {
                   <p className="text-xs text-text-secondary">
                     {completeness < 80
                       ? 'Add your sector, skills, and summary to increase visibility.'
-                      : 'Your profile is well-configured to attract relevant founders.'}
+                      : 'Your profile is well-configured to attract relevant startup founders.'}
                   </p>
                 </div>
 
@@ -723,7 +723,7 @@ export default function MentorDashboardPage() {
             </h2>
             <p className="text-xs text-text-secondary">
               Configure your mentor profile, advisory focus, and availability to start receiving
-              relevant founder introduction requests.
+              relevant startup founder introduction requests.
             </p>
           </div>
 
@@ -742,7 +742,7 @@ export default function MentorDashboardPage() {
                 id: 'ob-availability',
                 title: 'Mark yourself as open to mentees',
                 description:
-                  'Set your availability to open so the matching system routes relevant founders to you.',
+                  'Set your availability to open so the matching system routes relevant startup founders to you.',
                 actionLabel: 'Set availability',
                 href: '/mentor/profile',
                 done:
@@ -752,7 +752,7 @@ export default function MentorDashboardPage() {
                 id: 'ob-requests',
                 title: 'Review introduction requests',
                 description:
-                  'Once your profile is live, inbound founder requests appear on your requests page.',
+                  'Once your profile is live, inbound startup founder requests appear on your requests page.',
                 actionLabel: 'View requests',
                 href: '/mentor/requests',
                 done: connectedCount > 0,

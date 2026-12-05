@@ -103,8 +103,8 @@ export function MatchRequestFeed({
 
   const emptyDesc =
     variant === 'mentor'
-      ? 'Complete your mentor profile to start receiving introductions from founders.'
-      : 'Complete your investor profile to start receiving introductions from founders.';
+      ? 'Complete your mentor profile to start receiving introductions from startup founders.'
+      : 'Complete your investor profile to start receiving introductions from startup founders.';
   const profileHref = variant === 'mentor' ? '/mentor/profile' : '/investor/profile';
 
   const handleReportSubmit = async (e: React.FormEvent) => {

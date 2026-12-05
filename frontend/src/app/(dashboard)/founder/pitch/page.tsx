@@ -46,7 +46,7 @@ const ADVISOR_STARTER_CHIPS = [
   'What is SECP registration and when do I need it?',
   'How should I structure a 5 minute pitch?',
   'What do investors in Lahore look at first?',
-  'What does this platform do for founders?',
+  'What does this platform do for startup founders?',
 ];
 
 const INSTRUCTIONS_STORAGE_KEY = 'fc_pitch_instructions_open';
@@ -506,7 +506,7 @@ export default function PitchPracticePage() {
     <div className={styles.container}>
       {/* 1. Dossier Context Strip */}
       <DossierStrip
-        label={startup.location ? `Founder Workspace, ${startup.location} Hub` : 'Founder Workspace'}
+        label={startup.location ? `Startup founder workspace, ${startup.location} Hub` : 'Startup founder workspace'}
         context={`${startup.name.toUpperCase()} · PITCH SIMULATION`}
         noticeLabel="Simulation standard"
         noticeText="Written by a language model simulation. This is a practice guide, not a funding prediction."

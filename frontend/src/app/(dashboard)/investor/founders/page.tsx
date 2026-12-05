@@ -40,7 +40,7 @@ function getCounterpartyDisplayName(match: MatchRead): string {
     if (match.location) parts.push(match.location);
     return parts.join(', ');
   }
-  const parts: string[] = ['Founder'];
+  const parts: string[] = ['Startup founder'];
   if (match.sector) parts.push(match.sector);
   if (match.location) parts.push(match.location);
   return parts.join(', ');
@@ -79,7 +79,7 @@ export default function InvestorFoundersPage() {
       setFetchError('');
       setMatches(list || []);
     } catch (err) {
-      setFetchError(formatApiError(err, 'Failed to load founders.'));
+      setFetchError(formatApiError(err, 'Failed to load startup founders.'));
     } finally {
       setLoaded(true);
     }
@@ -89,7 +89,7 @@ export default function InvestorFoundersPage() {
     setFetchError('');
     setLoaded(false);
     void loadFounders().catch((err) => {
-      setFetchError(err instanceof Error ? err.message : 'Failed to load founders.');
+      setFetchError(err instanceof Error ? err.message : 'Failed to load startup founders.');
       setLoaded(true);
     });
   }, [loadFounders]);
@@ -175,7 +175,7 @@ export default function InvestorFoundersPage() {
     <div className={styles.container}>
       <DossierStrip label="Investor Workspace" />
       <PageHeader
-        title="Founders"
+        title="Startup founders"
         subtitle="Discover verified Pakistani startup founders meeting your investment thesis."
       />
 
@@ -236,9 +236,9 @@ export default function InvestorFoundersPage() {
       <div className={styles.feedList}>
         {founderMatches.length === 0 && !fetchError ? (
           <div className={styles.emptyFeedCard} data-testid="empty-matches-state">
-            <div className={styles.emptyTitle}>No founder matches yet.</div>
+            <div className={styles.emptyTitle}>No startup founder matches yet.</div>
             <div className={styles.emptyDesc}>
-              Complete your investor profile to start receiving founder introductions.{' '}
+              Complete your investor profile to start receiving startup founder introductions.{' '}
               <a href="/investor/profile" className="underline font-semibold text-accent">
                 Go to Profile
               </a>
@@ -246,7 +246,7 @@ export default function InvestorFoundersPage() {
           </div>
         ) : filteredMatches.length === 0 && !fetchError ? (
           <div className={styles.emptyFeedCard}>
-            <div className={styles.emptyTitle}>No founders match your current filters.</div>
+            <div className={styles.emptyTitle}>No startup founders match your current filters.</div>
             <div className={styles.emptyDesc}>Try clearing your sector or stage filter above.</div>
           </div>
         ) : (

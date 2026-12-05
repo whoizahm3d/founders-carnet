@@ -14,6 +14,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Input, Textarea, Select, Button, Spinner, ConsentBox, DossierStrip, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
+import { clearRegistrationProfileDraft, readRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
 import type {
   TalentProfileRead,
   TalentProfileWrite,
@@ -32,6 +33,7 @@ import styles from './TalentProfile.module.css';
 // ---------------------------------------------------------------------------
 
 const SECTOR_OPTIONS = [
+  { value: '', label: 'Select a sector' },
   { value: 'fintech', label: 'Fintech' },
   { value: 'edtech', label: 'Edtech' },
   { value: 'healthtech', label: 'Healthtech' },
@@ -333,7 +335,7 @@ export default function TalentProfilePage() {
   const [ecosystemProfile, setEcosystemProfile] = useState<EcosystemProfileRead | null>(null);
 
   // Form fields — matching profile
-  const [sector, setSector] = useState('fintech');
+  const [sector, setSector] = useState('');
   const [stages, setStages] = useState<string[]>([]);
   const [skillsText, setSkillsText] = useState('');
   const [availability, setAvailability] = useState<TalentAvailability>('open');
@@ -419,7 +421,7 @@ export default function TalentProfilePage() {
       if (ecosystemResult.status === 'fulfilled') {
         const ep = ecosystemResult.value;
         setEcosystemProfile(ep);
-        setSector(ep.sector || 'fintech');
+        setSector(ep.sector || '');
         setStages(ep.stages ?? []);
         setSkillsText((ep.skills ?? []).join(', '));
         setAvailability(ep.availability ?? 'open');
@@ -439,6 +441,13 @@ export default function TalentProfilePage() {
                 : 'Failed to load matching profile.'
           );
         }
+      } else {
+        const draft = user ? readRegistrationProfileDraft(user.id, user.role) : null;
+        if (draft) {
+          setSector(draft.sector);
+          setStages(draft.stages);
+          setSkillsText(draft.skills.join(', '));
+        }
       }
 
       setLoaded(true);
@@ -452,7 +461,7 @@ export default function TalentProfilePage() {
     });
 
     return () => { cancelled = true; };
-  }, [authLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [authLoading, user]);
 
   // -------------------------------------------------------------------------
   // List editors
@@ -484,6 +493,10 @@ export default function TalentProfilePage() {
 
     if (!consentAccepted) {
       setSaveError('Please accept the data processing consent before saving.');
+      return;
+    }
+    if (!sector) {
+      setSaveError('Please select a sector.');
       return;
     }
     if (stages.length === 0) {
@@ -560,6 +573,7 @@ export default function TalentProfilePage() {
       const savedTalent = await api.put<TalentProfileRead>('/talent/me/profile', talentPayload, { token });
       setTalentProfile(savedTalent);
 
+      if (user) clearRegistrationProfileDraft(user.id, user.role);
       setSavedMessage('Profile saved successfully.');
     } catch (err) {
       if (err instanceof ApiError) {
@@ -612,12 +626,12 @@ export default function TalentProfilePage() {
   return (
     <div className={styles.container}>
       <DossierStrip
-        label="Talent Workspace"
+        label="Job seeker workspace"
         context={location ? `${location} hub` : undefined}
         initials={userInitials}
       />
       <PageHeader
-        title="Talent profile"
+        title="Job seeker profile"
         subtitle="Manage your skills, availability, and startup preferences for ecosystem introductions."
         action={
           talentProfile ? (
@@ -1035,7 +1049,7 @@ export default function TalentProfilePage() {
               <span className={talentProfile ? styles.checkIconSuccess : styles.checkIconDash}>
                 {talentProfile ? '✓' : '-'}
               </span>
-              <span>Talent profile active</span>
+              <span>Job seeker profile active</span>
             </div>
             <div className={styles.checklistItem}>
               <span className={ecosystemProfile ? styles.checkIconSuccess : styles.checkIconDash}>

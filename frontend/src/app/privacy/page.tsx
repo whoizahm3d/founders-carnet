@@ -69,7 +69,7 @@ export default function PrivacyPage() {
                   What this platform does
                 </h2>
                 <p className="text-base text-text-secondary leading-relaxed font-sans">
-                  The Founder&apos;s Carnet is an introductions platform for Pakistan&apos;s startup community. It connects founders, talent, mentors and investors. It does not broker investment, hold money, take equity, or give legal or tax advice.
+                  The Founder&apos;s Carnet is an introductions platform for Pakistan&apos;s startup community. It connects startup founders, job seekers, mentors and investors. It does not broker investment, hold money, take equity, or give legal or tax advice.
                 </p>
               </section>
 

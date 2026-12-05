@@ -76,7 +76,7 @@ const VERIFICATION_STEPS = [
   {
     step: '01',
     title: 'Create account',
-    detail: 'Sign up with your email and choose founder, talent, mentor, or investor.',
+    detail: 'Sign up with your email and choose startup founder, job seeker, mentor, or investor.',
   },
   {
     step: '02',
@@ -120,7 +120,7 @@ export function ReadinessRubricExplainer() {
             </span>
           </h2>
           <p className="text-base sm:text-lg text-text-secondary leading-normal">
-            Founders receive structured feedback across seven fixed dimensions to identify gaps before meeting mentors or investors.
+            Startup founders receive structured feedback across seven fixed dimensions to identify gaps before meeting mentors or investors.
           </p>
           <p className="font-mono text-sm uppercase tracking-wider text-accent-deep font-semibold">
             A rubric guide, not a funding probability.
@@ -200,7 +200,7 @@ export function SampleMatchSection() {
             <MatchCard
               id="sample-match-card"
               name="Zayd Tariq · Karachi Logistics"
-              role="Sample founder profile · Matched with Sana Rauf (Investor, Pre-seed)"
+              role="Sample startup founder profile · Matched with Sana Rauf (Investor, Pre-seed)"
               matchScore={84}
               scoreLabel="profile similarity"
               badgeLabel="Sample"

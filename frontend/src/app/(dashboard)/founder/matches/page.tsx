@@ -226,7 +226,7 @@ export default function FounderMatchesPage() {
     <div className={styles.container}>
       {/* 1. Dossier Context Strip */}
       <DossierStrip
-        label={startup.location ? `Founder Workspace · ${startup.location} Hub` : 'Founder Workspace'}
+        label={startup.location ? `Startup founder workspace · ${startup.location} Hub` : 'Startup founder workspace'}
         context={`${startup.name.toUpperCase()} · MUTUAL INTRODUCTIONS`}
         noticeLabel="Mutual Acceptance"
         noticeText="Contact details stay hidden until both sides accept"
