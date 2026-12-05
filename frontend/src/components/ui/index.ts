@@ -18,4 +18,5 @@ export * from './DossierStrip';
 export * from './SlideSubmit';
 export * from './FormMessage';
 export * from './PasswordStrength';
+export * from './ProfileCompletionCard';
 export * from './icons';

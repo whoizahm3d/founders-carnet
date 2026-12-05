@@ -175,6 +175,29 @@ class EmailVerificationToken(Base):
     )
 
 
+class EmailVerificationCode(Base):
+    """Hashed, 6-digit single-use email verification codes (FR-22, NFR-4)."""
+
+    __tablename__ = "email_verification_codes"
+    __table_args__ = (
+        Index("ix_email_verification_codes_user_id", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    attempts: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0"), nullable=False
+    )
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=func.now(), nullable=False
+    )
+
+
 class OAuthLoginState(Base):
     """Provider-bound, single-use OAuth state values (NFR-4, NFR-8)."""
 

@@ -389,10 +389,13 @@ test.describe('Founder profile page', () => {
     // Fill in required fields
     await page.fill('#startup-name', 'New Startup');
     await page.fill('#one-line', 'A brand new idea');
+    await page.selectOption('#sector-select', 'fintech');
+    await page.selectOption('#stage-select', 'mvp');
     await page.fill('#location-input', 'Lahore');
     await page.fill('#business-model-desc', 'Freemium SaaS');
     await page.fill('#traction-desc', '5 beta users');
     await page.fill('#customer-count-input', '5');
+    await page.fill('#team-size-input', '4');
 
     await page.click('button[type="submit"]');
 

@@ -1,11 +1,41 @@
+import unicodedata
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 UserRole = Literal["founder", "talent", "mentor", "investor"]
 WorkMode = Literal["onsite", "hybrid", "remote"]
+
+PERSON_NAME_ERROR = "Enter a name using letters only."
+
+
+def validate_person_name(value: str) -> str:
+    """Validate a person name: Unicode letters, spaces, hyphen, apostrophe, dot; 2 to 100 chars."""
+    normalized = value.strip()
+    if len(normalized) < 2 or len(normalized) > 100:
+        raise ValueError(PERSON_NAME_ERROR)
+
+    has_letter = False
+    for ch in normalized:
+        if unicodedata.category(ch).startswith("L"):
+            has_letter = True
+        elif ch.isspace() or ch in {"-", "'", "."}:
+            continue
+        else:
+            raise ValueError(PERSON_NAME_ERROR)
+
+    if not has_letter:
+        raise ValueError(PERSON_NAME_ERROR)
+    return normalized
 
 
 class UserRegisterRequest(BaseModel):
@@ -15,6 +45,11 @@ class UserRegisterRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     full_name: str = Field(min_length=1, max_length=255)
     consent_accepted: bool
+
+    @field_validator("full_name")
+    @classmethod
+    def check_full_name(cls, value: str) -> str:
+        return validate_person_name(value)
 
 
 class LinkedInSignInRequest(BaseModel):

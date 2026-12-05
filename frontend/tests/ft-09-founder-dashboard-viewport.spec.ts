@@ -405,7 +405,7 @@ test.describe('FT-09 (Dashboard): Mobile and Desktop Viewport Overflow (Usabilit
     await expect(page.getByText('Fintech · (MVP) · Karachi')).toBeVisible();
 
     // Check readiness section
-    await expect(page.getByText('Readiness rubric · Updated today')).toBeVisible();
+    await expect(page.getByText('Readiness rubric')).toBeVisible();
     await expect(page.getByText('A rubric guide, not a funding probability.').first()).toBeVisible();
 
     // Check next actions section

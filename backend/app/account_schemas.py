@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.schemas import UserRead
+from app.schemas import UserRead, validate_person_name
 
 
 class UserProfileUpdate(BaseModel):
@@ -13,10 +13,7 @@ class UserProfileUpdate(BaseModel):
     @field_validator("full_name")
     @classmethod
     def trim_full_name(cls, value: str) -> str:
-        normalized = value.strip()
-        if not normalized:
-            raise ValueError("Full name cannot be blank")
-        return normalized
+        return validate_person_name(value)
 
 
 class PasswordChangeWrite(BaseModel):

@@ -403,7 +403,7 @@ test.describe('FT-01 & FT-09 & FT-04 & FT-06: Talent Dashboard Specs', () => {
     await page.goto('/talent/dashboard');
 
     // Onboarding checklist heading
-    await expect(page.locator('text=Talent onboarding').first()).toBeVisible();
+    await expect(page.locator('text=Job seeker onboarding').first()).toBeVisible();
 
     // CTA link to complete profile
     const ctaLink = page.locator('main a[href="/talent/profile"]').first();

@@ -151,6 +151,7 @@ test.describe('Mentor profile page', () => {
     await page.goto('/mentor/profile');
 
     // Fill form
+    await page.selectOption('#sector', 'fintech');
     await page.locator('#location').fill('Lahore');
     await page.locator('#summary').fill('Mentor summary text.');
     await page.locator('#skills').fill('Finance, Payments');
@@ -227,6 +228,7 @@ test.describe('Mentor profile page', () => {
 
     await page.goto('/mentor/profile');
 
+    await page.selectOption('#sector', 'fintech');
     await page.locator('#location').fill('Lahore');
     await page.locator('#summary').fill('Mentor summary text.');
     // Check a stage so client-side validation passes, then immediately uncheck to trigger backend 422
@@ -261,6 +263,7 @@ test.describe('Mentor profile page', () => {
 
     await page.goto('/mentor/profile');
 
+    await page.selectOption('#sector', 'fintech');
     await page.locator('#location').fill('Lahore');
     await page.locator('#summary').fill('Mentor summary text.');
     await page.locator('[role="checkbox"]').filter({ hasText: 'Idea' }).click();

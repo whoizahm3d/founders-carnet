@@ -24,11 +24,13 @@ import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
-import { readRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
+import { computeProfileCompletion } from '@/lib/profileCompletion';
+import { computeReadinessAverage, sortReadinessChronologically } from '@/lib/readiness';
 import { Dialog } from '@/components/ui/Dialog';
 import { Badge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
 import { FormMessage } from '@/components/ui/FormMessage';
+import { ProfileCompletionCard } from '@/components/ui/ProfileCompletionCard';
 import {
   ArrowRightIcon,
   LockIcon,
@@ -159,6 +161,7 @@ export default function FounderDashboardPage() {
 
   // Core backend data states
   const [startup, setStartup] = useState<StartupRead | null>(null);
+  const [readinessHistory, setReadinessHistory] = useState<ReadinessRead[]>([]);
   const [readiness, setReadiness] = useState<ReadinessRead | null>(null);
   const [matches, setMatches] = useState<MatchRead[]>([]);
   const [pitchSessions, setPitchSessions] = useState<PitchSessionRead[]>([]);
@@ -222,7 +225,7 @@ export default function FounderDashboardPage() {
 
       // 2. Fetch section data concurrently with Promise.allSettled
       const [readinessRes, matchesRes, pitchRes, verifRes] = await Promise.allSettled([
-        api.get<ReadinessRead[]>(`/startups/${activeStartup.id}/readiness?limit=1`, {
+        api.get<ReadinessRead[]>(`/startups/${activeStartup.id}/readiness?limit=10`, {
           token: currentToken,
         }),
         api.get<MatchRead[]>(`/matching/startups/${activeStartup.id}`, {
@@ -241,13 +244,17 @@ export default function FounderDashboardPage() {
       if (readinessRes.status === 'fulfilled') {
         const list = readinessRes.value;
         if (Array.isArray(list) && list.length > 0) {
-          setReadiness(list[0]);
+          const sorted = sortReadinessChronologically(list);
+          setReadinessHistory(sorted);
+          setReadiness(sorted[sorted.length - 1]);
         } else {
+          setReadinessHistory([]);
           setReadiness(null);
         }
       } else {
         const err = readinessRes.reason;
         if (err instanceof ApiError && err.status === 404) {
+          setReadinessHistory([]);
           setReadiness(null);
         } else {
           setReadinessError(
@@ -502,28 +509,10 @@ export default function FounderDashboardPage() {
         .filter(Boolean)
         .join(' · ')
     : '';
-  const profileFields = [
-    startup?.name,
-    startup?.description,
-    startup?.sector,
-    startup?.stage,
-    startup?.location,
-    startup?.business_model,
-    startup?.traction_summary,
-    startup?.skills.length ? 'skills' : '',
-  ];
-  const registrationDraft = user ? readRegistrationProfileDraft(user.id, user.role) : null;
-  const draftFields = [
-    registrationDraft?.sector,
-    registrationDraft?.stages.length ? 'stage' : '',
-    registrationDraft?.skills.length ? 'skills' : '',
-  ];
-  const completionFields = startup ? profileFields : draftFields;
-  const profileCompletion = generalError
-    ? null
-    : Math.round(
-        (completionFields.filter((value) => typeof value === 'string' && value.trim().length > 0).length / completionFields.length) * 100
-      );
+  const completion = computeProfileCompletion({
+    role: 'founder',
+    startup,
+  });
 
   // Onboarding static definitions
   const onboardingSteps = [
@@ -629,40 +618,13 @@ export default function FounderDashboardPage() {
         </div>
       </section>
 
-      <section
-        aria-labelledby="profile-completion-heading"
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-card border border-white/20 bg-ink/80 p-5 text-white"
-      >
-        <div className="space-y-1">
-          <div className="flex items-baseline gap-2">
-            <h2 id="profile-completion-heading" className="font-sans text-lg font-semibold">Profile completion</h2>
-            <span className="font-mono text-sm font-bold text-[#F5C842]">
-              {profileCompletion === null ? '—' : `${profileCompletion}%`}
-            </span>
-          </div>
-          {profileCompletion === null ? (
-            <p className="text-sm text-white/80">Profile completion is unavailable until startup data can be loaded.</p>
-          ) : (
-            <div
-              role="progressbar"
-              aria-label="Startup profile completion"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={profileCompletion}
-              className="h-2 w-full max-w-sm overflow-hidden rounded-pill bg-white/20"
-            >
-              <div className="h-full rounded-pill bg-[#F5C842] transition-[width]" style={{ width: `${profileCompletion}%` }} />
-            </div>
-          )}
-          <p className="text-sm text-white/80">More profile details help us find more accurate matches.</p>
-        </div>
-        <Link
-          href="/founder/profile"
-          className="inline-flex min-h-[44px] items-center justify-center rounded-pill bg-white px-5 py-2.5 text-sm font-semibold text-ink hover:bg-canvas focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          {profileCompletion === null ? 'Open profile' : profileCompletion < 100 ? 'Complete profile' : 'Update profile'}
-        </Link>
-      </section>
+      <ProfileCompletionCard
+        percent={completion.percent}
+        missing={completion.missing}
+        profileHref="/founder/profile"
+        error={generalError ?? undefined}
+        onRetry={handleRetry}
+      />
 
       {/* VIEW A: ACTIVE DASHBOARD */}
       {viewMode === 'active' && (
@@ -793,6 +755,40 @@ export default function FounderDashboardPage() {
                     <ArrowRightIcon size={16} />
                   </button>
                 </div>
+
+                {readinessHistory.length > 1 && (
+                  <div
+                    className="pt-4 mt-2 border-t border-white/10 space-y-2"
+                    data-testid="readiness-history-line"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs uppercase tracking-[0.05em] text-canvas/70">
+                        Readiness score history
+                      </span>
+                      <span className="font-mono text-xs text-canvas/50">Oldest to newest</span>
+                    </div>
+                    <ol className="flex flex-wrap gap-2">
+                      {readinessHistory.map((entry) => {
+                        const avg = computeReadinessAverage(entry).toFixed(1);
+                        const dateLabel = new Date(entry.created_at).toLocaleDateString('en-PK', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        });
+                        return (
+                          <li
+                            key={entry.id}
+                            data-testid="readiness-history-point"
+                            data-created-at={entry.created_at}
+                            className="rounded-pill bg-white/10 border border-white/10 px-3 py-1 font-mono text-xs text-white"
+                          >
+                            {dateLabel}: {avg} / 5
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="relative z-10 flex flex-col items-start gap-3 py-4">

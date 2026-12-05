@@ -292,7 +292,7 @@ export default function TalentResumePage() {
                         href="/talent/profile"
                         className="underline font-semibold hover:opacity-80"
                       >
-                        Go to Talent Profile
+                        Go to job seeker profile
                       </Link>
                     </span>
                   )}

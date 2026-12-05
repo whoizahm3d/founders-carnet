@@ -126,9 +126,11 @@ export function TopNav({ user, onLogout }: TopNavProps) {
                   type="button"
                   onClick={onLogout}
                   title="Sign out"
-                  className="hidden sm:inline-flex min-w-[44px] min-h-[44px] items-center justify-center rounded-full hover:bg-fill text-text-secondary hover:text-ink transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  aria-label="Sign out"
+                  className="hidden sm:inline-flex flex-col min-w-[44px] min-h-[44px] px-1 py-1 items-center justify-center gap-0.5 rounded-control hover:bg-fill text-text-secondary hover:text-ink transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <LogOutIcon size={16} />
+                  <span className="font-mono text-xs leading-none whitespace-nowrap">Sign out</span>
                 </button>
               </div>
             ) : null}

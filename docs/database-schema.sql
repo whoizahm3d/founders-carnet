@@ -383,6 +383,36 @@ ALTER SEQUENCE public.email_verification_tokens_id_seq OWNED BY public.email_ver
 
 
 --
+-- Name: email_verification_codes; Type: TABLE; Schema: public; Owner: founders_carnet
+--
+
+CREATE TABLE public.email_verification_codes (
+    id integer NOT NULL,
+    user_id integer NOT NULL,
+    code_hash character varying(64) NOT NULL,
+    expires_at timestamp without time zone NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    consumed_at timestamp without time zone,
+    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.email_verification_codes OWNER TO founders_carnet;
+
+CREATE SEQUENCE public.email_verification_codes_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+ALTER SEQUENCE public.email_verification_codes_id_seq OWNER TO founders_carnet;
+ALTER SEQUENCE public.email_verification_codes_id_seq OWNED BY public.email_verification_codes.id;
+CREATE INDEX ix_email_verification_codes_user_id ON public.email_verification_codes USING btree (user_id);
+
+
+--
 -- Name: founder_profiles; Type: TABLE; Schema: public; Owner: founders_carnet
 --
 

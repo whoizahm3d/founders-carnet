@@ -9,5 +9,11 @@ class EmailVerificationWrite(BaseModel):
     token: str = Field(min_length=20, max_length=256)
 
 
+class EmailVerificationCodeWrite(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    code: str = Field(pattern=r"^\d{6}$")
+
+
 class EmailVerificationMessage(BaseModel):
     message: str

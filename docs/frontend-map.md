@@ -64,6 +64,7 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 - **SlideSubmit** `SlideSubmit.tsx`: pointer-drag slide-to-submit pill for `/login` and `/register` with 44px arrow handle, 90% submit threshold, keyboard Enter/Space support, and plain-click hint
 - **FormMessage** `FormMessage.tsx`: variants `success` `error` `info`; 2px left-ruled plain text status/alert banner
 - **PasswordStrength** `PasswordStrength.tsx`: three-level (`Weak`, `Good`, `Strong`) segment and label indicator used on `/register`, `/reset-password`, and `AccountSettings`
+- **ProfileCompletionCard** `ProfileCompletionCard.tsx`: shared role dashboard card using `ProgressBar` and `Button` with loading, empty, and error states, linked to each role's profile/settings page
 - **MatchRequestFeed** `MatchRequestFeed.tsx`: props: `variant` `matches` `fetchError` `actionError` `successMessage` `actionLoadingId` `onRequest` `onAccept` `onDecline` `onBlock`; shared requests feed with report/block modals and contact protection notices
 - **ProfileVerificationCard** `ProfileVerificationCard.tsx`: props: `title` `verification` `verificationError` `onVerificationChange` `className`; SECP and accreditation verification card with status badges and appeal flow
 - **Logo** `Logo.tsx`: props: `size` `inverted` `showWordmark` `href`
@@ -98,6 +99,9 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 
 - **`src/lib/api.ts`**: type-safe `apiFetch` wrapper injecting Bearer token, handling FastAPI error details (400, 401, 403, 409, 422, 429), and dispatching session expiry events on 401
 - **`src/lib/auth.ts`**: `loginApi` (POST `/auth/login` + GET `/users/me`), `registerApi` (POST `/auth/register/{role}` + `loginApi`), `logoutApi` (POST `/auth/logout`), `authStorage` (supporting `localStorage` when Remember me is checked and `sessionStorage` when unchecked). Mock mode, mock banners, and artificial delays completely removed; role is resolved strictly from `/users/me`
+- **`src/lib/profileCompletion.ts`**: `computeProfileCompletion` returning `{ percent, missing }` per role without `any`
+- **`src/lib/readiness.ts`**: `sortReadinessChronologically` and `computeReadinessAverage` for chronological readiness history rendering
+- **`src/lib/validation.ts`**: `validatePersonName` rejecting digits and enforcing Unicode letters, spaces, hyphen, apostrophe, and dot (2 to 100 chars)
 - **`src/lib/navigation.ts`**: `ROLE_NAVIGATION: Record<UserRole, {label, items}>` keyed by `founder` `talent` `mentor` `investor` `admin`; `NavItem: {label, href, icon?}`
 - **`src/context/AuthContext.tsx`**: `AuthProvider`, `AuthContext`, `useAuth`. Performs session verification against `/users/me` on initial load (clears session on explicit 401, retains session across transient network errors), and synchronizes route guards during verification
 - **`/founder/dashboard`**: Wired directly to FastAPI backend (`/founders/me/startups`, `/startups/{id}/readiness`, `/matching/startups/{id}`, `/pitch/history`, `/verification-request`). Section failure isolation, client-side dynamic next actions with `localStorage` completion persistence (`fc_done_actions_{id}`), real composite readiness score, and honesty captions. `src/fixtures/founder-dashboard.ts` deleted.

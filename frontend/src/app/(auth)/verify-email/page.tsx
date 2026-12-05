@@ -4,22 +4,31 @@ import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { Button, FormMessage, Spinner } from '@/components/ui';
+import { Button, FormMessage, Input, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError } from '@/lib/api';
-import { resendVerificationApi, verifyEmailApi } from '@/lib/auth';
+import {
+  resendVerificationCodeApi,
+  verifyEmailApi,
+  verifyEmailCodeApi,
+} from '@/lib/auth';
 import styles from './VerifyEmail.module.css';
+
+const RESEND_COOLDOWN_SECONDS = 60;
 
 function mapVerifyError(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 429) {
+      if (err.detail && !/^rate limit exceeded$/i.test(err.detail.trim())) {
+        return err.detail;
+      }
       return 'Too many requests. Please wait a moment and try again.';
     }
     if (err.status === 503) {
       return 'Email verification is not available right now. Please try again later.';
     }
-    if (err.status === 400) {
-      return err.detail || 'This verification link is invalid or has expired.';
+    if (err.status === 400 || err.status === 422) {
+      return err.detail || 'Verification code or link is invalid or has expired.';
     }
     if (err.status === 0) {
       return 'Could not reach the server. Check your connection and try again.';
@@ -36,10 +45,18 @@ function VerifyEmailContent() {
   const [initialToken] = useState<string>(() => searchParams.get('token') ?? '');
   const [verifyState, setVerifyState] = useState<'pending' | 'success' | 'error'>('pending');
   const [errorMessage, setErrorMessage] = useState('');
+
+  const [code, setCode] = useState('');
+  const [codeSubmitting, setCodeSubmitting] = useState(false);
+  const [codeSuccess, setCodeSuccess] = useState('');
+  const [codeError, setCodeError] = useState('');
+
   const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [resendMessage, setResendMessage] = useState('');
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const verificationRef = useRef<Promise<void> | null>(null);
 
+  const hasTokenParam = Boolean(initialToken);
   const isMissingToken = !initialToken || initialToken.trim().length < 20;
 
   useEffect(() => {
@@ -75,16 +92,52 @@ function VerifyEmailContent() {
     };
   }, [initialToken, isMissingToken]);
 
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSeconds]);
+
+  const handleCodeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCodeError('');
+    setCodeSuccess('');
+
+    const cleaned = code.replace(/\D/g, '').slice(0, 6);
+    if (cleaned.length !== 6) {
+      setCodeError('Enter the 6-digit verification code from your email.');
+      return;
+    }
+
+    try {
+      setCodeSubmitting(true);
+      await verifyEmailCodeApi(cleaned);
+      setCodeSuccess('Your email address has been verified.');
+      setVerifyState('success');
+    } catch (err: unknown) {
+      setCodeError(mapVerifyError(err));
+    } finally {
+      setCodeSubmitting(false);
+    }
+  };
+
   const handleResend = async () => {
+    if (cooldownSeconds > 0) return;
     setResendState('sending');
     setResendMessage('');
     try {
-      await resendVerificationApi();
+      await resendVerificationCodeApi();
       setResendState('sent');
-      setResendMessage('Sent. Check your inbox.');
+      setResendMessage('Sent. Check your inbox for the 6-digit code.');
+      setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
     } catch (err: unknown) {
       setResendState('error');
       setResendMessage(mapVerifyError(err));
+      if (err instanceof ApiError && err.status === 429) {
+        setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
+      }
     }
   };
 
@@ -108,47 +161,11 @@ function VerifyEmailContent() {
             </h1>
           </div>
 
-          {isMissingToken ? (
-            <>
-              <div className="mb-5">
-                <FormMessage variant="error">
-                  This verification link is invalid or incomplete.
-                </FormMessage>
-              </div>
-              {resendState === 'sent' && (
-                <div className="mb-5">
-                  <FormMessage variant="success">{resendMessage}</FormMessage>
-                </div>
-              )}
-              {resendState === 'error' && (
-                <div className="mb-5">
-                  <FormMessage variant="error">{resendMessage}</FormMessage>
-                </div>
-              )}
-              <div className={styles.actions}>
-                {user ? (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    block
-                    loading={resendState === 'sending'}
-                    disabled={resendState === 'sending' || resendState === 'sent'}
-                    onClick={handleResend}
-                  >
-                    {resendState === 'sending' ? 'Sending...' : 'Resend verification email'}
-                  </Button>
-                ) : (
-                  <Link href="/login" className={styles.actionLink}>
-                    Back to sign in
-                  </Link>
-                )}
-              </div>
-            </>
-          ) : verifyState === 'pending' ? (
+          {!isMissingToken && verifyState === 'pending' ? (
             <div className={styles.loadingBox}>
               <Spinner size="normal" label="Verifying your email..." />
             </div>
-          ) : verifyState === 'success' ? (
+          ) : verifyState === 'success' || codeSuccess ? (
             <>
               <div className="mb-5">
                 <FormMessage variant="success">
@@ -161,38 +178,102 @@ function VerifyEmailContent() {
                 </Link>
               </div>
             </>
-          ) : (
+          ) : user ? (
             <>
-              <div className="mb-5">
-                <FormMessage variant="error">{errorMessage}</FormMessage>
-              </div>
-              {resendState === 'sent' && (
+              {!hasTokenParam && !codeError && !codeSuccess && (
                 <div className="mb-5">
-                  <FormMessage variant="success">{resendMessage}</FormMessage>
+                  <FormMessage variant="info">
+                    Enter the 6-digit verification code sent to {user.email}.
+                  </FormMessage>
                 </div>
               )}
-              {resendState === 'error' && (
+
+              {hasTokenParam && errorMessage && (
+                <div className="mb-5">
+                  <FormMessage variant="error">{errorMessage}</FormMessage>
+                </div>
+              )}
+
+              {codeError && (
+                <div className="mb-5">
+                  <FormMessage variant="error">{codeError}</FormMessage>
+                </div>
+              )}
+
+              {resendState === 'sent' && resendMessage && (
+                <div className="mb-5">
+                  <FormMessage variant="info">{resendMessage}</FormMessage>
+                </div>
+              )}
+
+              {resendState === 'error' && resendMessage && (
                 <div className="mb-5">
                   <FormMessage variant="error">{resendMessage}</FormMessage>
                 </div>
               )}
-              <div className={styles.actions}>
-                {user ? (
+
+              <form onSubmit={handleCodeSubmit} className="space-y-4" noValidate>
+                <Input
+                  id="verify-code-input"
+                  label="6-digit verification code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={code}
+                  onChange={(e) => {
+                    setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    if (codeError) setCodeError('');
+                  }}
+                  placeholder="123456"
+                  disabled={codeSubmitting}
+                />
+
+                <div className="space-y-3">
                   <Button
-                    type="button"
+                    type="submit"
                     variant="primary"
                     block
+                    loading={codeSubmitting}
+                    disabled={codeSubmitting}
+                  >
+                    {codeSubmitting ? 'Verifying...' : 'Verify email'}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    block
                     loading={resendState === 'sending'}
-                    disabled={resendState === 'sending' || resendState === 'sent'}
+                    disabled={resendState === 'sending' || cooldownSeconds > 0}
                     onClick={handleResend}
                   >
-                    {resendState === 'sending' ? 'Sending...' : 'Resend verification email'}
+                    {resendState === 'sending'
+                      ? 'Sending...'
+                      : cooldownSeconds > 0
+                        ? `Resend code (${cooldownSeconds}s)`
+                        : 'Resend code'}
                   </Button>
-                ) : (
-                  <Link href="/login" className={styles.actionLink}>
-                    Back to sign in
-                  </Link>
-                )}
+                </div>
+              </form>
+
+              <div className="mt-5 text-center">
+                <Link href={destinationHref} className={styles.actionLink}>
+                  Continue to dashboard
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="mb-5">
+                <FormMessage variant="error">
+                  {hasTokenParam ? errorMessage : 'This verification link is invalid or incomplete.'}
+                </FormMessage>
+              </div>
+              <div className={styles.actions}>
+                <Link href="/login" className={styles.actionLink}>
+                  Back to sign in
+                </Link>
               </div>
             </>
           )}

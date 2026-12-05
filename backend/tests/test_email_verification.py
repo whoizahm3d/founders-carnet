@@ -168,6 +168,7 @@ def test_verify_email_reused_token_returns_400(monkeypatch):
 
 def test_resend_verification_for_unverified_invalidates_old_and_returns_202(monkeypatch):
     import app.routes.email_verification as ev_routes
+    monkeypatch.setattr(ev_routes, "RESEND_COOLDOWN_SECONDS", 0)
 
     sent = []
     monkeypatch.setattr(

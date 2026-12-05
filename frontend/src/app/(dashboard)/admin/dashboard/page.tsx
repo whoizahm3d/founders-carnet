@@ -30,8 +30,10 @@ import { Dialog } from '@/components/ui/Dialog';
 import { FormMessage } from '@/components/ui/FormMessage';
 import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ProfileCompletionCard } from '@/components/ui/ProfileCompletionCard';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
+import { computeProfileCompletion } from '@/lib/profileCompletion';
 import type {
   StartupVerificationRead,
   StartupVerificationDecisionWrite,
@@ -229,6 +231,7 @@ export default function AdminDashboardPage() {
 
   const displayName = user?.fullName || 'Maryam Siddiqui';
   const firstName = displayName.split(' ')[0] || 'Maryam';
+  const completion = computeProfileCompletion({ role: 'admin', user });
 
   // ---------------------------------------------------------------------------
   // Action Handlers
@@ -619,6 +622,14 @@ export default function AdminDashboardPage() {
           </p>
         </div>
       </section>
+
+      {/* Profile Completeness Card */}
+      <ProfileCompletionCard
+        percent={completion.percent}
+        missing={completion.missing}
+        profileHref="/admin/settings"
+        actionLabel={completion.percent < 100 ? 'Complete settings' : 'Account settings'}
+      />
 
       {/* 3. Dark Summary Card (Monolith / Ink Card) */}
       <section

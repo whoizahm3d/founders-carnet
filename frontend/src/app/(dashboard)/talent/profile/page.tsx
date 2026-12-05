@@ -432,15 +432,13 @@ export default function TalentProfilePage() {
       } else if (
         !(ecosystemResult.reason instanceof ApiError && ecosystemResult.reason.status === 404)
       ) {
-        if (!fetchError) {
-          setFetchError(
-            ecosystemResult.reason instanceof ApiError
-              ? ecosystemResult.reason.detail
-              : ecosystemResult.reason instanceof Error
-                ? ecosystemResult.reason.message
-                : 'Failed to load matching profile.'
-          );
-        }
+        const ecoErrorMsg =
+          ecosystemResult.reason instanceof ApiError
+            ? ecosystemResult.reason.detail
+            : ecosystemResult.reason instanceof Error
+              ? ecosystemResult.reason.message
+              : 'Failed to load matching profile.';
+        setFetchError((prev) => prev || ecoErrorMsg);
       } else {
         const draft = user ? readRegistrationProfileDraft(user.id, user.role) : null;
         if (draft) {

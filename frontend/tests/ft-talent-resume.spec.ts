@@ -215,7 +215,7 @@ test.describe('Talent resume optimizer page', () => {
   // -------------------------------------------------------------------------
   // 4. 403 shows the talent profile link
   // -------------------------------------------------------------------------
-  test('403 shows "Save your talent profile with consent first" with link to /talent/profile', async ({ page }) => {
+  test('403 shows "Save your job seeker profile with consent first" with link to /talent/profile', async ({ page }) => {
     await injectSession(page);
     await stubUsersMe(page);
 
@@ -253,7 +253,7 @@ test.describe('Talent resume optimizer page', () => {
     // Verify error alert and profile link
     const alert = page.locator('[role="alert"]').filter({ hasText: /\S/ }).first();
     await expect(alert).toBeVisible();
-    await expect(alert).toContainText('Save your talent profile with consent first');
+    await expect(alert).toContainText('Save your job seeker profile with consent first');
     await expect(alert.locator('a[href="/talent/profile"]')).toBeVisible();
   });
 
