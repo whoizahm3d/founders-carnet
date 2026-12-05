@@ -228,7 +228,7 @@ export default function TalentMatchesPage() {
   return (
     <div className={styles.container}>
       <DossierStrip
-        label="Talent Workspace"
+        label="Job seeker workspace"
         context="Curated startup matches"
         initials={userInitials}
       />
@@ -293,9 +293,9 @@ export default function TalentMatchesPage() {
           <div className={styles.emptyFeedCard} data-testid="empty-matches-state">
             <div className={styles.emptyTitle}>No ecosystem matches yet.</div>
             <div className={styles.emptyDesc}>
-              Complete your talent profile and ecosystem preferences to start receiving introductions.{' '}
+              Complete your job seeker profile and ecosystem preferences to start receiving introductions.{' '}
               <Link href="/talent/profile" className="underline font-semibold text-accent">
-                Go to Talent Profile
+                Go to Job seeker profile
               </Link>
             </div>
           </div>

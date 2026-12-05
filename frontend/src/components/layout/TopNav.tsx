@@ -46,6 +46,11 @@ export function TopNav({ user, onLogout }: TopNavProps) {
   const role: UserRole = user?.role || 'founder';
   const roleConfig = ROLE_NAVIGATION[role] || ROLE_NAVIGATION.founder;
   const navItems = roleConfig.items;
+  const roleLabel = role === 'founder'
+    ? 'Startup founder'
+    : role === 'talent'
+      ? 'Job seeker'
+      : role.charAt(0).toUpperCase() + role.slice(1);
 
   const displayName = user?.fullName || user?.email || 'User';
   const initials = (user?.fullName || user?.email || 'FC')
@@ -68,7 +73,7 @@ export function TopNav({ user, onLogout }: TopNavProps) {
             <Logo href={navItems[0]?.href || '/'} size={32} />
             {user && (
               <span className="hidden sm:inline-flex font-mono text-xs uppercase tracking-[0.05em] px-2.5 py-0.5 rounded-pill bg-fill text-text-secondary border border-hairline-subtle font-medium">
-                {role}
+                {roleLabel}
               </span>
             )}
           </div>

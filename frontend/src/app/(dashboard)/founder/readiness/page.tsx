@@ -196,7 +196,7 @@ export default function ReadinessScorePage() {
     <div className={styles.container}>
       {/* 1. Dossier Context Strip */}
       <DossierStrip
-        label={startup.location ? `Founder Workspace · ${startup.location} Hub` : 'Founder Workspace'}
+        label={startup.location ? `Startup founder workspace · ${startup.location} Hub` : 'Startup founder workspace'}
         context={`${startup.name.toUpperCase()}${startup.stage ? ` · SERIES ${startup.stage.toUpperCase()}` : ''}`}
       />
 

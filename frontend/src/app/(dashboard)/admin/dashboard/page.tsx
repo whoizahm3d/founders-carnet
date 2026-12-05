@@ -790,7 +790,7 @@ export default function AdminDashboardPage() {
                         {/* Note block */}
                         <div className="p-3.5 rounded-xl bg-fill border border-hairline-subtle space-y-1">
                           <div className="text-xs font-mono uppercase tracking-[0.05em] text-text-muted font-semibold">
-                            Founder submission note
+                            Startup founder submission note
                           </div>
                           <p className="text-sm font-sans text-text leading-relaxed">
                             {item.note}

@@ -22,8 +22,8 @@ import {
 } from '@/components/ui/icons';
 
 const OAUTH_ROLE_OPTIONS = [
-  { value: 'founder', label: 'Founder' },
-  { value: 'talent', label: 'Talent' },
+  { value: 'founder', label: 'Startup founder' },
+  { value: 'talent', label: 'Job seeker' },
   { value: 'mentor', label: 'Mentor' },
   { value: 'investor', label: 'Investor' },
 ];

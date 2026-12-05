@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Input, Textarea, Select, Button, Spinner, DossierStrip, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
+import { clearRegistrationProfileDraft, readRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
 import type {
   StartupRead,
   StartupStage,
@@ -23,6 +24,7 @@ import type {
 import styles from './FounderProfile.module.css';
 
 const SECTOR_OPTIONS = [
+  { value: '', label: 'Select a sector' },
   { value: 'fintech', label: 'Fintech' },
   { value: 'edtech', label: 'Edtech' },
   { value: 'healthtech', label: 'Healthtech' },
@@ -33,6 +35,7 @@ const SECTOR_OPTIONS = [
 ];
 
 const STAGE_OPTIONS = [
+  { value: '', label: 'Select a stage' },
   { value: 'idea', label: 'Idea' },
   { value: 'mvp', label: 'MVP / Prototype' },
   { value: 'growth', label: 'Early growth' },
@@ -47,19 +50,20 @@ const WORK_MODE_OPTIONS = [
 ];
 
 export default function FounderProfilePage() {
+  const { user } = useAuth();
   const [startup, setStartup] = useState<StartupRead | null>(null);
   const [verification, setVerification] = useState<StartupVerificationRead | null>(null);
 
   // Form field states
   const [startupName, setStartupName] = useState('');
   const [oneLine, setOneLine] = useState('');
-  const [sector, setSector] = useState('fintech');
-  const [stage, setStage] = useState<StartupStage>('mvp');
+  const [sector, setSector] = useState('');
+  const [stage, setStage] = useState<StartupStage | ''>('');
   const [location, setLocation] = useState('');
   const [businessModel, setBusinessModel] = useState('');
   const [tractionSummary, setTractionSummary] = useState('');
-  const [customerCount, setCustomerCount] = useState<string>('0');
-  const [teamSize, setTeamSize] = useState<string>('1');
+  const [customerCount, setCustomerCount] = useState<string>('');
+  const [teamSize, setTeamSize] = useState<string>('');
   const [teamSizeError, setTeamSizeError] = useState<string>('');
   const [isRegistered, setIsRegistered] = useState<boolean>(false);
   const [offeredSalaryMin, setOfferedSalaryMin] = useState<string>('');
@@ -108,19 +112,27 @@ export default function FounderProfilePage() {
         const activeStartup = startups.length > 0 ? startups[0] : null;
         if (!cancelled) {
           setStartup(activeStartup);
+          if (!activeStartup && user) {
+            const draft = readRegistrationProfileDraft(user.id, user.role);
+            if (draft) {
+              setSector(draft.sector);
+              setStage((draft.stages[0] as StartupStage | undefined) ?? '');
+              setSkillsText(draft.skills.join(', '));
+            }
+          }
         }
 
         if (activeStartup) {
           if (!cancelled) {
             setStartupName(activeStartup.name);
             setOneLine(activeStartup.description);
-            setSector(activeStartup.sector || 'fintech');
-            setStage(activeStartup.stage || 'mvp');
+            setSector(activeStartup.sector || '');
+            setStage(activeStartup.stage || '');
             if (activeStartup.location) setLocation(activeStartup.location);
             setBusinessModel(activeStartup.business_model || '');
             setTractionSummary(activeStartup.traction_summary || '');
-            setCustomerCount(String(activeStartup.customer_count ?? 0));
-            setTeamSize(String(activeStartup.team_size ?? 1));
+            setCustomerCount(activeStartup.customer_count != null ? String(activeStartup.customer_count) : '');
+            setTeamSize(activeStartup.team_size != null ? String(activeStartup.team_size) : '');
             setIsRegistered(Boolean(activeStartup.is_registered));
             setOfferedSalaryMin(
               activeStartup.offered_salary_min != null ? String(activeStartup.offered_salary_min) : ''
@@ -164,7 +176,7 @@ export default function FounderProfilePage() {
 
     loadData();
     return () => { cancelled = true; };
-  }, []);
+  }, [user]);
 
   const parseSkills = (text: string): string[] => {
     return text
@@ -211,6 +223,9 @@ export default function FounderProfilePage() {
   };
 
   const persistProfileAndStartup = async (): Promise<StartupRead> => {
+    if (!sector || !stage) {
+      throw new Error('Please select a sector and startup stage.');
+    }
     const token = authStorage.getToken();
 
     // 1. Ensure founder profile exists / updated
@@ -265,6 +280,7 @@ export default function FounderProfilePage() {
     }
 
     setStartup(savedStartup);
+    if (user) clearRegistrationProfileDraft(user.id, user.role);
     return savedStartup;
   };
 
@@ -275,6 +291,11 @@ export default function FounderProfilePage() {
 
     if (!startupName.trim() || !oneLine.trim()) {
       setError('Please provide a startup name and one-line description.');
+      return;
+    }
+
+    if (!sector || !stage) {
+      setError('Please select a sector and startup stage.');
       return;
     }
 
@@ -375,8 +396,6 @@ export default function FounderProfilePage() {
     }
   };
 
-  const { user } = useAuth();
-
   if (isLoading) {
     return (
       <div className="w-full flex items-center justify-center py-20">
@@ -385,7 +404,7 @@ export default function FounderProfilePage() {
     );
   }
 
-  const founderDisplayName = user?.fullName || 'Founder';
+  const founderDisplayName = user?.fullName || 'Startup founder';
   const initials = user?.fullName
     ? user.fullName
         .split(' ')
@@ -411,7 +430,7 @@ export default function FounderProfilePage() {
     <div className={styles.container}>
       {/* 1. Dossier Context Strip */}
       <DossierStrip
-        label={currentLocation ? `Founder Workspace · ${currentLocation} Corridor` : 'Founder Workspace'}
+        label={currentLocation ? `Startup founder workspace · ${currentLocation} Corridor` : 'Startup founder workspace'}
         context={currentCompany ? `${currentCompany.toUpperCase()}${sector ? ` · ${sector.toUpperCase()}` : ''}` : undefined}
         noticeLabel="Mutual Acceptance"
         noticeText="Contact details stay hidden until both sides accept"
@@ -456,7 +475,7 @@ export default function FounderProfilePage() {
             <div className={styles.heroTopRow}>
               <div className={styles.avatarContainer}>
                 <span>{initials}</span>
-                <span className={styles.avatarRoleTag}>Founder</span>
+                <span className={styles.avatarRoleTag}>Startup founder</span>
               </div>
               <div className={styles.heroIdentity}>
                 <span className={styles.verifiedLabel}>
@@ -464,7 +483,7 @@ export default function FounderProfilePage() {
                 </span>
                 <h2 className={styles.founderName}>{founderDisplayName}</h2>
                 <p className={styles.executiveTitle}>
-                  Founder &amp; Chief Executive <span className={styles.italicAccent}>at</span> {currentCompany}
+                  Startup founder &amp; Chief Executive <span className={styles.italicAccent}>at</span> {currentCompany}
                 </p>
                 <div className={styles.locationAnchor}>
                   <span>{currentLocation ? `${currentLocation}, Pakistan` : 'Pakistan'}</span>
@@ -511,7 +530,7 @@ export default function FounderProfilePage() {
               id="one-line"
               value={oneLine}
               onChange={(e) => setOneLine(e.target.value)}
-              placeholder="e.g. Automated accounting workflows for e-commerce founders"
+              placeholder="e.g. Automated accounting workflows for e-commerce teams"
               disabled={submitting}
               required
             />
@@ -717,13 +736,13 @@ export default function FounderProfilePage() {
               disabled={submitting}
             />
             <span className={styles.fieldHint}>
-              Comma-separated skills used for ecosystem matching with startup talent and mentors.
+              Comma-separated skills used for ecosystem matching with job seekers and mentors.
             </span>
           </div>
 
           <div className={styles.fieldGroup}>
             <label className={styles.fieldLabel} htmlFor="founder-bio">
-              Founder bio (optional)
+              Startup founder bio (optional)
             </label>
             <Textarea
               id="founder-bio"

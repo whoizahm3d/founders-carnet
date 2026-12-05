@@ -70,7 +70,7 @@ export default function TermsPage() {
                   Nature of the platform
                 </h2>
                 <p className="text-base text-text-secondary leading-relaxed font-sans">
-                  The Founder&apos;s Carnet exists to make introductions. It connects founders, talent, mentors and investors based on profile similarity. It does not broker investment, hold money, take equity positions, or guarantee any outcome, employment, or commercial result.
+                  The Founder&apos;s Carnet exists to make introductions. It connects startup founders, job seekers, mentors and investors based on profile similarity. It does not broker investment, hold money, take equity positions, or guarantee any outcome, employment, or commercial result.
                 </p>
               </section>
 

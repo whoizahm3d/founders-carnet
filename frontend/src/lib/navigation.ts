@@ -14,7 +14,7 @@ export interface RoleNavigation {
 
 export const ROLE_NAVIGATION: Record<UserRole, RoleNavigation> = {
   founder: {
-    label: 'Founder workspace',
+    label: 'Startup founder workspace',
     items: [
       { label: 'Dashboard', href: '/founder/dashboard' },
       { label: 'Profile', href: '/founder/profile' },
@@ -25,7 +25,7 @@ export const ROLE_NAVIGATION: Record<UserRole, RoleNavigation> = {
     ],
   },
   talent: {
-    label: 'Talent workspace',
+    label: 'Job seeker workspace',
     items: [
       { label: 'Dashboard', href: '/talent/dashboard' },
       { label: 'Profile', href: '/talent/profile' },
@@ -47,7 +47,7 @@ export const ROLE_NAVIGATION: Record<UserRole, RoleNavigation> = {
     items: [
       { label: 'Dashboard', href: '/investor/dashboard' },
       { label: 'Profile', href: '/investor/profile' },
-      { label: 'Founders', href: '/investor/founders' },
+      { label: 'Startup founders', href: '/investor/founders' },
       { label: 'Requests', href: '/investor/requests' },
     ],
   },

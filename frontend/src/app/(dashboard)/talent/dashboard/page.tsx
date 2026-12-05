@@ -326,7 +326,7 @@ export default function TalentDashboardPage() {
       description:
         pendingCount > 0
           ? `${pendingCount} introduction request${pendingCount > 1 ? 's' : ''} awaiting your response.`
-          : 'Direct introductions to technical founders building early stage startups in Pakistan.',
+          : 'Direct introductions to technical startup founders building early stage startups in Pakistan.',
       actionLabel: 'View matches',
       href: '/talent/matches',
       completed: doneActionIds.has('act-matches'),
@@ -354,10 +354,11 @@ export default function TalentDashboardPage() {
   const introductionsAcceptedCount = matches?.filter((m) => m.mutual_acceptance).length ?? 0;
   const startupMatchesCount = matches?.length ?? 0;
 
-  const displayName = user?.fullName || 'Hamza Iqbal';
-  const firstName = displayName.split(' ')[0] || 'Hamza';
-  const roleHeadline = talentProfile?.headline || 'Backend developer';
-  const locationCity = ecosystemProfile?.location || 'Lahore';
+  const displayName = user?.fullName || user?.email || 'Job seeker';
+  const firstName = displayName.split(' ')[0] || 'Job seeker';
+  const roleHeadline = talentProfile?.headline;
+  const locationCity = ecosystemProfile?.location;
+  const profileContext = [roleHeadline, locationCity].filter(Boolean).join(' · ');
 
   // Latest resume optimization
   const latestResume = resumes && resumes.length > 0 ? resumes[0] : null;
@@ -448,7 +449,8 @@ export default function TalentDashboardPage() {
             </span>
           </h1>
           <p className="font-sans text-base sm:text-lg text-white/90 leading-relaxed">
-            <strong className="font-semibold text-white">{roleHeadline}</strong>, {locationCity}. Track your applications and roles that match your profile across Pakistan.
+            {profileContext && <strong className="font-semibold text-white">{profileContext}. </strong>}
+            Track your applications and startup roles that match your profile across Pakistan.
           </p>
         </div>
 
@@ -538,7 +540,7 @@ export default function TalentDashboardPage() {
           <Card variant="white" padding="featured">
             <div className="pb-6 border-b border-row-line">
               <h2 id="onboarding-heading" className="text-2xl font-bold tracking-tight text-ink">
-                Talent onboarding <span className="font-serif italic font-normal text-accent">checklist</span>
+                Job seeker onboarding <span className="font-serif italic font-normal text-accent">checklist</span>
               </h2>
               <p className="text-sm text-text-muted mt-1">
                 Five steps to verify your profile and connect with Pakistani engineering leads.
@@ -678,7 +680,7 @@ export default function TalentDashboardPage() {
                       Founding team <span className="font-serif italic font-normal text-accent">matches</span>
                     </h2>
                     <p className="text-sm text-text-muted mt-1">
-                      Direct introductions to technical founders building early stage startups in Pakistan.
+                      Direct introductions to technical startup founders building early stage startups in Pakistan.
                     </p>
                   </div>
                   <Link

@@ -151,7 +151,7 @@ export default function TalentResumePage() {
       if (err instanceof ApiError) {
         if (err.status === 403) {
           setIs403(true);
-          setError('Save your talent profile with consent first');
+                  setError('Save your job seeker profile with consent first');
         } else if (err.status === 429) {
           setError('Too many requests. Please wait a moment and try again.');
         } else if (err.status === 502) {
@@ -254,7 +254,7 @@ export default function TalentResumePage() {
   return (
     <div className={styles.container}>
       <DossierStrip
-        label="Talent Workspace"
+        label="Job seeker workspace"
         context={targetRole ? `Target: ${targetRole}` : undefined}
         initials={userInitials}
       />

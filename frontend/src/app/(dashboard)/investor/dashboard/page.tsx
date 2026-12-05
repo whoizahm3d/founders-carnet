@@ -237,9 +237,9 @@ export default function InvestorDashboardPage() {
       {
         id: 'act-founders',
         index: '03',
-        title: 'Browse matched founders',
-        description: `You have ${founderMatches.length} startup ${founderMatches.length === 1 ? 'match' : 'matches'} aligned with your thesis. Request introductions from the founders page.`,
-        actionLabel: 'View founders',
+        title: 'Browse matched startup founders',
+        description: `You have ${founderMatches.length} startup ${founderMatches.length === 1 ? 'match' : 'matches'} aligned with your thesis. Request introductions from the startup founders page.`,
+        actionLabel: 'View startup founders',
         href: '/investor/founders',
         completed: doneActionIds.has('act-founders') || connectedCount > 0,
       },
@@ -248,8 +248,8 @@ export default function InvestorDashboardPage() {
         index: '04',
         title: 'Make your first introduction',
         description:
-          'Request an introduction to unlock mutual contact details once the founder accepts.',
-        actionLabel: 'View founders',
+          'Request an introduction to share contact details after both sides accept.',
+        actionLabel: 'View startup founders',
         href: '/investor/founders',
         completed: doneActionIds.has('act-connect') || connectedCount > 0,
       },
@@ -322,7 +322,7 @@ export default function InvestorDashboardPage() {
           <p className="font-sans text-base sm:text-lg text-white/90 leading-relaxed">
             {sectorLabel && <strong className="font-semibold text-white">{sectorLabel}</strong>}
             {sectorLabel && ' · '}
-            {locationLabel} · Review introduction requests from founders and explore startups aligned with your investment thesis.
+            {locationLabel} · Review introduction requests from startup founders and explore startups aligned with your investment thesis.
           </p>
         </div>
       </section>
@@ -397,7 +397,7 @@ export default function InvestorDashboardPage() {
                       >
                         {totalMatchesCount}
                       </div>
-                      <div className="text-sm font-semibold text-white/90">Recommended founders</div>
+                      <div className="text-sm font-semibold text-white/90">Recommended startup founders</div>
                       <p className="text-xs text-text-muted">Suggested by profile similarity</p>
                     </div>
                   </div>
@@ -481,7 +481,7 @@ export default function InvestorDashboardPage() {
                     className="text-xl sm:text-2xl font-bold tracking-tight text-ink font-sans"
                   >
                     Recommended{' '}
-                    <span className="font-serif italic font-normal text-accent">founders</span>
+                    <span className="font-serif italic font-normal text-accent">startup founders</span>
                   </h2>
                   <Badge variant="accent">{totalMatchesCount} matches</Badge>
                 </div>
@@ -498,7 +498,7 @@ export default function InvestorDashboardPage() {
               ) : latestMatches.length === 0 ? (
                 <EmptyState
                   title="No matches yet"
-                  description="When Pakistani founders match your investment thesis, they will appear here."
+                  description="When Pakistani startup founders match your investment thesis, they will appear here."
                   action={
                     <Link href="/investor/profile">
                       <Button variant="secondary" size="sm">Update investment thesis</Button>
@@ -577,7 +577,7 @@ export default function InvestorDashboardPage() {
                       href="/investor/founders"
                       className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.05em] text-accent hover:text-ink transition-colors focus:outline-none focus-visible:underline"
                     >
-                      <span>Browse all founders</span>
+                      <span>Browse all startup founders</span>
                       <ArrowRightIcon className="w-3.5 h-3.5" />
                     </Link>
                     <Link
@@ -622,7 +622,7 @@ export default function InvestorDashboardPage() {
                 ) : pendingIntroCount === 0 ? (
                   <EmptyState
                     title="No pending requests"
-                    description="When founders send introduction requests, they appear here."
+                    description="When startup founders send introduction requests, they appear here."
                   />
                 ) : (
                   <Link href="/investor/requests" className="block w-full">
@@ -661,7 +661,7 @@ export default function InvestorDashboardPage() {
                   <p className="text-xs text-text-secondary">
                     {completeness < 80
                       ? 'Add your thesis, ticket range, and location to increase visibility.'
-                      : 'Your profile is well-configured to attract relevant founders.'}
+                      : 'Your profile is well-configured to attract relevant startup founders.'}
                   </p>
                 </div>
 
@@ -770,7 +770,7 @@ export default function InvestorDashboardPage() {
                 id: 'ob-ticket',
                 title: 'Set your ticket range',
                 description:
-                  'Adding your minimum and maximum investment size helps the platform match you with appropriate founders.',
+                  'Adding your minimum and maximum investment size helps the platform match you with appropriate startup founders.',
                 actionLabel: 'Add ticket range',
                 href: '/investor/profile',
                 done:
@@ -780,10 +780,10 @@ export default function InvestorDashboardPage() {
               },
               {
                 id: 'ob-founders',
-                title: 'Browse matched founders',
+                title: 'Browse matched startup founders',
                 description:
                   'Explore verified Pakistani startups matched to your thesis and request introductions.',
-                actionLabel: 'Browse founders',
+                actionLabel: 'Browse startup founders',
                 href: '/investor/founders',
                 done: connectedCount > 0,
               },
@@ -792,7 +792,7 @@ export default function InvestorDashboardPage() {
                 title: 'Request your first introduction',
                 description:
                   'Requesting an introduction begins the mutual acceptance flow. Contact details reveal only after both sides accept.',
-                actionLabel: 'View founders',
+                actionLabel: 'View startup founders',
                 href: '/investor/founders',
                 done: connectedCount > 0,
               },
