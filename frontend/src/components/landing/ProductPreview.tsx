@@ -15,17 +15,17 @@ interface PreviewRole {
 const PREVIEW_ROLES: PreviewRole[] = [
   {
     id: 'founder',
-    label: 'Founders',
+    label: 'Startup founders',
     image: '/previews/founder_dashboard_1440.png',
-    alt: 'Founder dashboard with readiness rubric and matches',
+    alt: 'Startup founder dashboard with readiness rubric and matches',
     caption:
       'Review your profile, see matched mentors and investors, and request introductions.',
   },
   {
     id: 'talent',
-    label: 'Talent',
+    label: 'Job seekers',
     image: '/previews/talent_dashboard_1440.png',
-    alt: 'Talent dashboard with matched roles and application tracking',
+    alt: 'Job seeker dashboard with matched roles and application tracking',
     caption:
       'Manage applications and explore startup roles matched to your profile across Pakistan.',
   },
@@ -41,9 +41,9 @@ const PREVIEW_ROLES: PreviewRole[] = [
     id: 'investor',
     label: 'Investors',
     image: '/previews/investor_dashboard_1440.png',
-    alt: 'Investor dashboard with thesis summary and founder matches',
+    alt: 'Investor dashboard with thesis summary and startup founder matches',
     caption:
-      'Explore founder matches aligned with your thesis and review inbound introduction requests.',
+      'Explore startup founder matches aligned with your thesis and review inbound introduction requests.',
   },
   {
     id: 'admin',

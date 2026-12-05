@@ -274,7 +274,7 @@ export default function TalentJobBoardPage() {
   return (
     <div className={styles.container}>
       <DossierStrip
-        label="Talent Workspace"
+        label="Job seeker workspace"
         context="Startup roles & internships"
         initials={userInitials}
       />

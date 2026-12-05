@@ -14,6 +14,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Input, Textarea, Select, Button, Spinner, ConsentBox, ProfileVerificationCard, DossierStrip, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
+import { clearRegistrationProfileDraft, readRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
 import type {
   EcosystemProfileRead,
   EcosystemProfileWrite,
@@ -27,6 +28,7 @@ import styles from './MentorProfile.module.css';
 // ---------------------------------------------------------------------------
 
 const SECTOR_OPTIONS = [
+  { value: '', label: 'Select a sector' },
   { value: 'fintech', label: 'Fintech' },
   { value: 'edtech', label: 'Edtech' },
   { value: 'healthtech', label: 'Healthtech' },
@@ -55,14 +57,14 @@ const AVAILABILITY_OPTIONS = [
 // ---------------------------------------------------------------------------
 
 export default function MentorProfilePage() {
-  const { isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
 
   // Loaded data
   const [ecosystemProfile, setEcosystemProfile] = useState<EcosystemProfileRead | null>(null);
   const [verification, setVerification] = useState<ProfileVerificationRead | null>(null);
 
   // Form fields
-  const [sector, setSector] = useState('fintech');
+  const [sector, setSector] = useState('');
   const [stages, setStages] = useState<string[]>([]);
   const [skillsText, setSkillsText] = useState('');
   const [availability, setAvailability] = useState<TalentAvailability>('open');
@@ -104,7 +106,7 @@ export default function MentorProfilePage() {
         if (profileRes.status === 'fulfilled') {
           const ep = profileRes.value;
           setEcosystemProfile(ep);
-          setSector(ep.sector || 'fintech');
+          setSector(ep.sector || '');
           setStages(ep.stages ?? []);
           setSkillsText((ep.skills ?? []).join(', '));
           setAvailability(ep.availability ?? 'open');
@@ -115,7 +117,12 @@ export default function MentorProfilePage() {
         } else {
           const err = profileRes.reason;
           if (err instanceof ApiError && err.status === 404) {
-            // No profile yet — show empty form
+            const draft = user ? readRegistrationProfileDraft(user.id, user.role) : null;
+            if (draft) {
+              setSector(draft.sector);
+              setStages(draft.stages);
+              setSkillsText(draft.skills.join(', '));
+            }
           } else {
             setFetchError(
               err instanceof ApiError
@@ -155,7 +162,7 @@ export default function MentorProfilePage() {
     });
 
     return () => { cancelled = true; };
-  }, [authLoading]);  
+  }, [authLoading, user]);
 
   // -------------------------------------------------------------------------
   // Save
@@ -171,6 +178,10 @@ export default function MentorProfilePage() {
 
     if (!consentAccepted) {
       setSaveError('Please accept the data processing consent before saving.');
+      return;
+    }
+    if (!sector) {
+      setSaveError('Please select a sector.');
       return;
     }
     if (stages.length === 0) {
@@ -203,6 +214,7 @@ export default function MentorProfilePage() {
       };
       const saved = await api.put<EcosystemProfileRead>('/matching/me/profile', payload, { token });
       setEcosystemProfile(saved);
+      if (user) clearRegistrationProfileDraft(user.id, user.role);
       setSavedMessage('Profile saved successfully.');
     } catch (err) {
       if (err instanceof ApiError) {
@@ -251,7 +263,7 @@ export default function MentorProfilePage() {
       />
       <PageHeader
         title="Mentor profile"
-        subtitle="Manage your advisory domain expertise, sector preferences, and availability for founders."
+        subtitle="Manage your advisory expertise, sector preferences, and availability for startup founders."
         action={
           ecosystemProfile ? (
             <span className={styles.pendingBadge}>Profile active</span>
@@ -386,7 +398,7 @@ export default function MentorProfilePage() {
                     disabled={submitting}
                   />
                   <span className={styles.fieldLabel}>
-                    Show my profile to founders looking for mentors
+                    Show my profile to startup founders looking for mentors
                   </span>
                 </label>
                 <span className={styles.fieldHint}>
@@ -404,14 +416,14 @@ export default function MentorProfilePage() {
                 id="summary"
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
-                placeholder="Describe your advisory focus, background, and what kinds of founders you work best with."
+                placeholder="Describe your advisory focus, background, and what kinds of startup founders you work best with."
                 rows={5}
                 maxLength={3000}
                 disabled={submitting}
                 required
               />
               <span className={styles.fieldHint}>
-                Up to 3000 characters. This is shown to founders when requesting introductions.
+                Up to 3000 characters. This is shown to startup founders when requesting introductions.
               </span>
             </div>
 
@@ -421,7 +433,7 @@ export default function MentorProfilePage() {
               checked={consentAccepted}
               onChange={setConsentAccepted}
               label="I consent to this profile data being used for ecosystem matching."
-              details="Your profile is used to match you with founders and displayed to verified platform members. You can delete your data at any time from your account settings."
+              details="Your profile is used to match you with startup founders and displayed to verified platform members. You can delete your data at any time from your account settings."
               disabled={submitting}
             />
 
@@ -439,8 +451,8 @@ export default function MentorProfilePage() {
           <div className={styles.sidebarCard}>
             <h3 className={styles.sidebarHeading}>About your mentor profile</h3>
             <p className={styles.sidebarText}>
-              Your profile is shown to founders who are looking for mentorship in your sector. It is
-              not a funding commitment. Founders initiate introductions; you decide whether to respond.
+              Your profile is shown to startup founders who are looking for mentorship in your sector. It is
+              not a funding commitment. Startup founders initiate introductions; you decide whether to respond.
             </p>
             <p className={styles.sidebarText + ' mt-3'}>
               Contact details are never shared until both sides accept an introduction request.

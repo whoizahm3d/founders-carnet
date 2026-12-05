@@ -26,7 +26,7 @@ const HOW_IT_WORKS_ITEMS = [
     index: '01',
     title: 'Create your account and choose a role.',
     description:
-      'Sign up with your email and pick whether you are a founder, talent, mentor or investor.',
+      'Sign up with your email and choose whether you are a startup founder, job seeker, mentor or investor.',
   },
   {
     index: '02',
@@ -36,9 +36,9 @@ const HOW_IT_WORKS_ITEMS = [
   },
   {
     index: '03',
-    title: 'See your readiness guide (founders) and matches by profile similarity.',
+    title: 'See your readiness guide (startup founders) and matches by profile similarity.',
     description:
-      'Founders see a readiness score on a 1 to 5 rubric and a match feed. Other roles see their own matches.',
+      'Startup founders see a readiness score on a 1 to 5 rubric and a match feed. Other roles see their own matches.',
   },
   {
     index: '04',
@@ -50,12 +50,12 @@ const HOW_IT_WORKS_ITEMS = [
 
 const ROLES_ITEMS = [
   {
-    title: 'Founders',
+    title: 'Startup founders',
     purpose: 'You are building a company and need the right people around you.',
     whatYouGet:
       'a readiness guide on a 1 to 5 rubric, pitch practice, pitch feedback, and matches.',
     howItWorks: [
-      'Register as a founder and enter your startup sector, stage, and traction summary in cities such as Karachi, Lahore, or Islamabad.',
+      'Register as a startup founder and enter your sector, stage, and traction summary in cities such as Karachi, Lahore, or Islamabad.',
       'Automated checks and a human reviewer verify your profile, and SECP registration details can be submitted when applicable.',
       'Run the readiness guide and simulated investor pitch practice, then review mentor and investor matches ranked by profile similarity.',
       'Send an introduction request; contact details are shared only after both sides accept.',
@@ -64,7 +64,7 @@ const ROLES_ITEMS = [
       'The readiness guide is a rubric guide, not a funding probability, and the platform does not take equity or broker capital.',
   },
   {
-    title: 'Talent',
+    title: 'Job seekers',
     purpose: 'You are looking for a role at an early-stage startup.',
     whatYouGet:
       'a profile, a resume section, job listings, and matches with founding teams.',
@@ -83,7 +83,7 @@ const ROLES_ITEMS = [
     whatYouGet: 'a profile and a requests queue to accept or decline.',
     howItWorks: [
       'Set up your mentor profile with your domain background, preferred startup stages, and availability.',
-      'Complete automated checks and human verification so founders can trust who they are meeting.',
+      'Complete automated checks and human verification so startup founders can trust who they are meeting.',
       'Review incoming advisory requests ranked by profile similarity and inspect startup context.',
       'Accept or decline each request; contact details remain hidden unless you both accept.',
     ],
@@ -94,11 +94,11 @@ const ROLES_ITEMS = [
     title: 'Investors',
     purpose: 'You are evaluating early-stage companies in Pakistan.',
     whatYouGet:
-      'a profile, a founders feed, and introduction requests to accept or decline.',
+      'a profile, a startup founders feed, and introduction requests to accept or decline.',
     howItWorks: [
       'Add your investment thesis, target sectors, stages, and typical PKR ticket range.',
       'Complete automated checks and human verification, including optional SECP or accreditation details.',
-      'Browse the founders feed ranked by profile similarity and review incoming introduction requests.',
+      'Browse the startup founders feed ranked by profile similarity and review incoming introduction requests.',
       'Accept or decline requests; contact details are revealed only after mutual acceptance.',
     ],
     whatItIsNot:
@@ -109,7 +109,7 @@ const ROLES_ITEMS = [
 const PRINCIPLES_ITEMS = [
   {
     title: 'A rubric guide, not a funding probability.',
-    body: 'The readiness guide scores a founder profile against a fixed 1 to 5 rubric. It is a guide, not a prediction of whether you will raise money.',
+    body: 'The readiness guide scores a startup founder profile against a fixed 1 to 5 rubric. It is a guide, not a prediction of whether you will raise money.',
   },
   {
     title: 'Profile similarity, not likelihood of success.',
@@ -128,7 +128,7 @@ const PRINCIPLES_ITEMS = [
 const FAQ_ITEMS = [
   {
     q: 'Who can join?',
-    a: 'Founders, talent, mentors and investors can sign up. Your profile goes through verification before your first introduction.',
+    a: 'Startup founders, job seekers, mentors and investors can sign up. Your profile goes through verification before your first introduction.',
   },
   {
     q: 'How are profiles verified?',
@@ -148,7 +148,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'What is the readiness guide and what is it not?',
-    a: 'The readiness guide evaluates a founder profile across seven dimensions on a 1 to 5 rubric and suggests next actions. It is a structured preparation guide, not a funding probability or a guarantee of startup success.',
+    a: 'The readiness guide evaluates a startup founder profile across seven dimensions on a 1 to 5 rubric and suggests next actions. It is a structured preparation guide, not a funding probability or a guarantee of startup success.',
   },
   {
     q: 'What does a match percentage mean?',
@@ -164,11 +164,11 @@ const FAQ_ITEMS = [
   },
   {
     q: 'What does each role need to complete before matching?',
-    a: 'Founders need a completed startup profile and readiness evaluation before investor matching opens. Talent, mentors, and investors need a completed matching profile with explicit data-processing consent and verified status.',
+    a: 'Startup founders need a completed startup profile and readiness evaluation before investor matching opens. Job seekers, mentors, and investors need a completed matching profile with explicit data-processing consent and verified status.',
   },
   {
     q: 'Does the platform handle payments, investments, or equity?',
-    a: 'No. The Founder\'s Carnet never takes equity in any startup, does not broker or hold investment money, and does not process payments between investors, founders, or talent.',
+    a: 'No. The Founder\'s Carnet never takes equity in any startup, does not broker or hold investment money, and does not process payments between investors, startup founders, or job seekers.',
   },
   {
     q: 'Does the platform give legal or tax advice?',
@@ -183,12 +183,12 @@ const FAQ_ITEMS = [
 
 const CLOSING_ROLE_CARDS = [
   {
-    role: 'Founder',
+    role: 'Startup founder',
     description: 'Build your startup profile, run the readiness guide, and practice your pitch.',
   },
   {
-    role: 'Talent',
-    description: 'Share your skills, refine your resume, and connect with founding teams.',
+    role: 'Job seeker',
+    description: 'Share your skills, refine your resume, and connect with startup founders.',
   },
   {
     role: 'Mentor',
@@ -357,7 +357,7 @@ export default function LandingPage() {
             </h1>
 
             <p className="text-base sm:text-lg text-white font-normal leading-relaxed max-w-[65ch] mt-6">
-              A network connecting founders, talent, mentors, and investors across Lahore, Karachi, and Islamabad in PKR. Contact details stay hidden until both sides accept.
+              A network connecting startup founders, job seekers, mentors, and investors across Lahore, Karachi, and Islamabad in PKR. Contact details stay hidden until both sides accept.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 mt-8">
@@ -529,7 +529,7 @@ export default function LandingPage() {
               Early-stage teams in Pakistan rely on personal networks to find co-founders, advisors, investors and early hires. If your network is thin, the gap is real and hard to close on your own.
             </p>
             <p>
-              The Founder&apos;s Carnet builds a profile for every member, gives founders a readiness guide on a 1 to 5 rubric, and ranks matches by how well two profiles fit. Optional SECP and PSEB details can be added during verification. Contact details appear only after both sides accept.
+              The Founder&apos;s Carnet builds a profile for every member, gives startup founders a readiness guide on a 1 to 5 rubric, and ranks matches by how well two profiles fit. Optional SECP and PSEB details can be added during verification. Contact details appear only after both sides accept.
             </p>
             <p>
               The platform makes introductions. It does not handle payments, broker deals, take shares, give legal or tax advice, or send outreach on your behalf.

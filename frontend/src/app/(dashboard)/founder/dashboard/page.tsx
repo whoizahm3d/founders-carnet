@@ -24,6 +24,7 @@ import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
+import { readRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
 import { Dialog } from '@/components/ui/Dialog';
 import { Badge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
@@ -53,60 +54,46 @@ interface NextActionItem {
 }
 
 interface DashboardRubricDimension {
-  id: string;
+  id: DimensionKey;
   number: number;
   name: string;
   score: number;
   maxScore: number;
-  description: string;
-  nextAction: string;
+  description: string | null;
+  nextAction: string | null;
 }
 
 const DIMENSION_CONFIG: Record<
   DimensionKey,
-  { label: string; number: number; defaultDesc: string; defaultAction: string }
+  { label: string; number: number }
 > = {
   problem_clarity: {
     label: 'Problem clarity',
     number: 1,
-    defaultDesc: 'Well-articulated pain point validated with frontline customers.',
-    defaultAction: 'Interview 5 more direct-to-consumer merchants on billing friction.',
   },
   market_definition: {
     label: 'Market definition',
     number: 2,
-    defaultDesc: 'Target market addressability and corridor sizing.',
-    defaultAction: 'Add bottom-up TAM and SAM calculations segmented by trade corridors.',
   },
   differentiation: {
     label: 'Differentiation',
     number: 3,
-    defaultDesc: 'Local tax compliance and defensibility against regional incumbents.',
-    defaultAction: 'Document two specific barriers to entry that regional incumbents cannot replicate.',
   },
   business_model_coherence: {
     label: 'Business model',
     number: 4,
-    defaultDesc: 'Unit economics and recurring merchant subscription cash flows.',
-    defaultAction: 'Test tiered pricing based on monthly invoice volumes.',
   },
   traction: {
     label: 'Traction',
     number: 5,
-    defaultDesc: 'Active paying merchants providing consistent early validation.',
-    defaultAction: 'Track monthly churn rate and expansion revenue.',
   },
   team: {
     label: 'Team',
     number: 6,
-    defaultDesc: 'Complementary engineering and domain execution experience.',
-    defaultAction: 'Recruit an advisor with sales experience in regional SaaS.',
   },
   scalability: {
     label: 'Scalability',
     number: 7,
-    defaultDesc: 'Cloud infrastructure readiness and automated customer onboarding.',
-    defaultAction: 'Build automated onboarding flow to reduce manual merchant setup time.',
   },
 };
 
@@ -328,25 +315,28 @@ export default function FounderDashboardPage() {
 
   // Map 7 core rubric dimensions (ordered 1 to 7)
   const mappedDimensions: DashboardRubricDimension[] = useMemo(() => {
-    return ORDERED_DIMENSION_KEYS.map((key) => {
+    if (!readiness?.result?.dimensions?.length) return [];
+
+    return ORDERED_DIMENSION_KEYS.flatMap((key) => {
       const cfg = DIMENSION_CONFIG[key];
       const found = readiness?.result?.dimensions?.find((d) => d.dimension === key);
-      return {
+      if (!found) return [];
+      return [{
         id: key,
         number: cfg.number,
         name: cfg.label,
-        score: found ? found.score : 3,
+        score: found.score,
         maxScore: 5,
-        description: found?.reasoning || cfg.defaultDesc,
-        nextAction: found?.next_action || cfg.defaultAction,
-      };
+        description: found.reasoning || null,
+        nextAction: found.next_action || null,
+      }];
     });
   }, [readiness]);
 
   // Composite score computed from dimensions (read-only, set by system per FR-2)
-  const currentCompositeScore = useMemo(() => {
+  const currentCompositeScore = useMemo<number | null>(() => {
     if (!readiness || !readiness.result?.dimensions?.length) {
-      return 3.1;
+      return null;
     }
     const dims = readiness.result.dimensions;
     const sum = dims.reduce((acc, dim) => acc + dim.score, 0);
@@ -402,7 +392,7 @@ export default function FounderDashboardPage() {
         id: `act-dim-${weakest.id}`,
         index: '01',
         title: `Strengthen ${weakest.name.toLowerCase()}`,
-        description: weakest.nextAction || weakest.description,
+        description: weakest.nextAction || weakest.description || 'Review this readiness dimension in your assessment.',
         actionLabel: 'Review',
         href: '/founder/readiness',
         completed: doneActionIds.has(`act-dim-${weakest.id}`),
@@ -497,12 +487,12 @@ export default function FounderDashboardPage() {
   };
 
   const openRubricModal = () => {
-    setIsRubricModalOpen(true);
+    if (readiness && currentCompositeScore !== null) setIsRubricModalOpen(true);
   };
 
   const pendingActionsCount = nextActions.filter((a) => !a.completed).length;
-  const firstName = user?.fullName ? user.fullName.split(' ')[0] : 'Founder';
-  const companyName = startup?.name || 'Your startup';
+  const firstName = user?.fullName ? user.fullName.split(' ')[0] : 'Startup founder';
+  const companyName = startup?.name;
   const sectorAndStage = startup
     ? [
         startup.sector ? startup.sector.charAt(0).toUpperCase() + startup.sector.slice(1) : '',
@@ -512,6 +502,28 @@ export default function FounderDashboardPage() {
         .filter(Boolean)
         .join(' · ')
     : '';
+  const profileFields = [
+    startup?.name,
+    startup?.description,
+    startup?.sector,
+    startup?.stage,
+    startup?.location,
+    startup?.business_model,
+    startup?.traction_summary,
+    startup?.skills.length ? 'skills' : '',
+  ];
+  const registrationDraft = user ? readRegistrationProfileDraft(user.id, user.role) : null;
+  const draftFields = [
+    registrationDraft?.sector,
+    registrationDraft?.stages.length ? 'stage' : '',
+    registrationDraft?.skills.length ? 'skills' : '',
+  ];
+  const completionFields = startup ? profileFields : draftFields;
+  const profileCompletion = generalError
+    ? null
+    : Math.round(
+        (completionFields.filter((value) => typeof value === 'string' && value.trim().length > 0).length / completionFields.length) * 100
+      );
 
   // Onboarding static definitions
   const onboardingSteps = [
@@ -609,9 +621,47 @@ export default function FounderDashboardPage() {
             <strong className="font-semibold text-white">
               {companyName}
             </strong>
-            {sectorAndStage ? ` · ${sectorAndStage}` : ''} · Track your readiness, next actions, and investor matches.
+            {companyName && sectorAndStage ? ` · ${sectorAndStage}` : ''}
+            {companyName || sectorAndStage
+              ? ' · Track your readiness, next actions, and investor matches.'
+              : 'Add your startup profile to see readiness, next actions, and matches.'}
           </p>
         </div>
+      </section>
+
+      <section
+        aria-labelledby="profile-completion-heading"
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-card border border-white/20 bg-ink/80 p-5 text-white"
+      >
+        <div className="space-y-1">
+          <div className="flex items-baseline gap-2">
+            <h2 id="profile-completion-heading" className="font-sans text-lg font-semibold">Profile completion</h2>
+            <span className="font-mono text-sm font-bold text-[#F5C842]">
+              {profileCompletion === null ? '—' : `${profileCompletion}%`}
+            </span>
+          </div>
+          {profileCompletion === null ? (
+            <p className="text-sm text-white/80">Profile completion is unavailable until startup data can be loaded.</p>
+          ) : (
+            <div
+              role="progressbar"
+              aria-label="Startup profile completion"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={profileCompletion}
+              className="h-2 w-full max-w-sm overflow-hidden rounded-pill bg-white/20"
+            >
+              <div className="h-full rounded-pill bg-[#F5C842] transition-[width]" style={{ width: `${profileCompletion}%` }} />
+            </div>
+          )}
+          <p className="text-sm text-white/80">More profile details help us find more accurate matches.</p>
+        </div>
+        <Link
+          href="/founder/profile"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-pill bg-white px-5 py-2.5 text-sm font-semibold text-ink hover:bg-canvas focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          {profileCompletion === null ? 'Open profile' : profileCompletion < 100 ? 'Complete profile' : 'Update profile'}
+        </Link>
       </section>
 
       {/* VIEW A: ACTIVE DASHBOARD */}
@@ -627,14 +677,14 @@ export default function FounderDashboardPage() {
                 <span className="font-semibold block">Unable to load readiness assessment</span>
                 <span className="text-sm block mt-0.5">{readinessError}</span>
               </FormMessage>
-            ) : (
+            ) : readiness && currentCompositeScore !== null ? (
               <div className="relative z-10 flex flex-col justify-between space-y-8">
                 {/* Top Meta Row */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2">
                   <div className="flex items-center gap-2.5">
                     <span className="w-2 h-2 rounded-full bg-accent" />
                     <span className="font-mono text-xs uppercase tracking-[0.05em] font-semibold text-canvas/80">
-                      Readiness rubric · Updated today
+                      Readiness rubric
                     </span>
                   </div>
                   <span className="font-mono text-xs uppercase tracking-[0.05em] text-canvas/60 bg-white/10 px-3 py-1 rounded-pill self-start sm:self-auto border border-white/5">
@@ -674,7 +724,7 @@ export default function FounderDashboardPage() {
 
                       {/* Active Thumb Indicator Floating Bubble */}
                       <div
-                        className="absolute top-0 -ml-5 flex flex-col items-center transition-all duration-500 pointer-events-none"
+                        className="absolute top-0 -translate-x-1/2 flex flex-col items-center transition-all duration-500 pointer-events-none"
                         style={{
                           left: `${getProgressPercent(currentCompositeScore)}%`,
                         }}
@@ -700,11 +750,9 @@ export default function FounderDashboardPage() {
                           </span>
                         </div>
                         <div className="flex flex-col items-center">
-                          <span className="font-semibold text-white">
-                            {currentCompositeScore.toFixed(1)}
-                          </span>
-                          <span className="hidden sm:inline text-[10px] text-[#E5884B] font-semibold mt-0.5 lowercase">
-                            {getTier(currentCompositeScore)}
+                          <span className="font-semibold text-canvas/80">3.0</span>
+                          <span className="hidden sm:inline text-[10px] text-canvas/40 mt-0.5 lowercase">
+                            developing
                           </span>
                         </div>
                         <div className="flex flex-col items-center">
@@ -731,9 +779,7 @@ export default function FounderDashboardPage() {
                     <span>
                       Last evaluated from:{' '}
                       <strong className="text-canvas/90 font-medium font-sans">
-                        {readiness
-                          ? `Rubric evaluation (${readiness.rubric_version || 'readiness-v1'})`
-                          : 'Pitch Deck v2.4 + Financial Model rev3'}
+                        {readiness.rubric_version || 'Readiness assessment'}
                       </strong>
                     </span>
                   </div>
@@ -747,6 +793,19 @@ export default function FounderDashboardPage() {
                     <ArrowRightIcon size={16} />
                   </button>
                 </div>
+              </div>
+            ) : (
+              <div className="relative z-10 flex flex-col items-start gap-3 py-4">
+                <h2 className="font-sans text-xl font-semibold text-white">No readiness score yet</h2>
+                <p className="max-w-xl text-sm leading-relaxed text-white/75">
+                  Run an assessment to see your score and feedback based on your startup details.
+                </p>
+                <Link
+                  href={startup ? '/founder/readiness' : '/founder/profile'}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-pill bg-white px-5 py-2.5 text-sm font-semibold text-ink hover:bg-canvas focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  {startup ? 'Run readiness assessment' : 'Complete startup profile'}
+                </Link>
               </div>
             )}
           </section>
@@ -902,7 +961,7 @@ export default function FounderDashboardPage() {
                             {sessionDate}
                           </span>
                           <h4 className="font-sans text-sm font-semibold text-ink">
-                            {session.persona || `AI Investor Mock #${session.id}`}
+                            {session.persona || 'Investor practice'}
                           </h4>
                           <p className="font-sans text-xs text-accent font-medium">
                             {session.status === 'completed'
@@ -1167,12 +1226,12 @@ export default function FounderDashboardPage() {
       {viewMode === 'onboarding' && (
         <div className="flex flex-col space-y-8 w-full transition-opacity duration-300">
           <section
-            aria-label="Founder Onboarding Checklist"
+            aria-label="Startup founder onboarding checklist"
             className="bg-white rounded-card p-8 sm:p-12 lg:p-14 shadow-card border border-row-line space-y-10"
           >
             <div className="max-w-2xl space-y-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-pill bg-accent-wash text-accent-deep font-mono text-xs uppercase tracking-[0.05em] font-semibold">
-                <span>Founder Onboarding Checklist</span>
+                <span>Startup founder onboarding checklist</span>
               </div>
 
               <h2 className="font-sans text-2xl sm:text-3xl text-ink font-bold tracking-tight">
@@ -1183,7 +1242,7 @@ export default function FounderDashboardPage() {
               </h2>
 
               <p className="font-sans text-base text-text-secondary leading-relaxed">
-                The Founder&apos;s Carnet introduces verified founders to active capital and experienced mentors. Complete these three foundational steps to receive matched introductions.
+                The Founder&apos;s Carnet introduces verified startup founders to investors and experienced mentors. Complete these three steps to receive matched introductions.
               </p>
             </div>
 
@@ -1227,7 +1286,7 @@ export default function FounderDashboardPage() {
                       </p>
                     </div>
 
-                    {isStepTwo ? (
+                    {isStepTwo && readiness ? (
                       <button
                         type="button"
                         onClick={openRubricModal}
@@ -1311,20 +1370,24 @@ export default function FounderDashboardPage() {
             </p>
           </div>
 
-          {/* Modeled Composite Score Banner */}
+              {/* Readiness Score Banner */}
           <div className="bg-ink text-white px-6 py-4 flex items-center justify-between shrink-0">
             <div>
               <span className="font-mono text-xs text-canvas/60 block uppercase tracking-[0.05em]">
-                Modeled composite average
+                Readiness score
               </span>
               <div className="flex items-baseline gap-2 mt-0.5">
                 <span className="font-sans text-3xl font-bold text-white tracking-tight">
-                  {currentCompositeScore.toFixed(1)}
+                  {currentCompositeScore?.toFixed(1) ?? ''}
                 </span>
-                <span className="font-sans text-sm text-canvas/60">/ 5.0</span>
-                <span className="ml-2 px-2.5 py-0.5 rounded-pill font-mono text-xs font-semibold bg-white/10 text-[#F5C842]">
-                  {getTier(currentCompositeScore)}
-                </span>
+                {currentCompositeScore !== null && (
+                  <>
+                    <span className="font-sans text-sm text-canvas/60">/ 5.0</span>
+                    <span className="ml-2 px-2.5 py-0.5 rounded-pill font-mono text-xs font-semibold bg-white/10 text-[#F5C842]">
+                      {getTier(currentCompositeScore)}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
             <div className="text-right max-w-[200px]">
@@ -1349,13 +1412,14 @@ export default function FounderDashboardPage() {
                     {dim.score} / {dim.maxScore}
                   </span>
                 </div>
-                <p className="font-sans text-xs text-text-secondary">
-                  {dim.description}
-                </p>
-                <p className="font-sans text-xs text-text-muted border-l-2 border-accent/40 pl-2">
-                  <span className="font-semibold text-ink">Next action:</span>{' '}
-                  {dim.nextAction}
-                </p>
+                {dim.description && (
+                  <p className="font-sans text-xs text-text-secondary">{dim.description}</p>
+                )}
+                {dim.nextAction && (
+                  <p className="font-sans text-xs text-text-muted border-l-2 border-accent/40 pl-2">
+                    <span className="font-semibold text-ink">Next action:</span> {dim.nextAction}
+                  </p>
+                )}
               </div>
             ))}
           </div>

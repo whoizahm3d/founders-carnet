@@ -15,6 +15,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Input, Textarea, Select, Button, Spinner, ConsentBox, ProfileVerificationCard, DossierStrip, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
+import { clearRegistrationProfileDraft, readRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
 import type {
   EcosystemProfileRead,
   EcosystemProfileWrite,
@@ -28,6 +29,7 @@ import styles from './InvestorProfile.module.css';
 // ---------------------------------------------------------------------------
 
 const SECTOR_OPTIONS = [
+  { value: '', label: 'Select a sector' },
   { value: 'fintech', label: 'Fintech' },
   { value: 'edtech', label: 'Edtech' },
   { value: 'healthtech', label: 'Healthtech' },
@@ -72,14 +74,14 @@ function formatPkrDisplay(value: number | null): string {
 // ---------------------------------------------------------------------------
 
 export default function InvestorProfilePage() {
-  const { isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
 
   // Loaded data
   const [ecosystemProfile, setEcosystemProfile] = useState<EcosystemProfileRead | null>(null);
   const [verification, setVerification] = useState<ProfileVerificationRead | null>(null);
 
   // Form fields
-  const [sector, setSector] = useState('fintech');
+  const [sector, setSector] = useState('');
   const [stages, setStages] = useState<string[]>([]);
   const [skillsText, setSkillsText] = useState('');
   const [availability, setAvailability] = useState<TalentAvailability>('open');
@@ -125,7 +127,7 @@ export default function InvestorProfilePage() {
         if (profileRes.status === 'fulfilled') {
           const ep = profileRes.value;
           setEcosystemProfile(ep);
-          setSector(ep.sector || 'fintech');
+          setSector(ep.sector || '');
           setStages(ep.stages ?? []);
           setSkillsText((ep.skills ?? []).join(', '));
           setAvailability(ep.availability ?? 'open');
@@ -138,7 +140,12 @@ export default function InvestorProfilePage() {
         } else {
           const err = profileRes.reason;
           if (err instanceof ApiError && err.status === 404) {
-            // No profile yet — show empty form
+            const draft = user ? readRegistrationProfileDraft(user.id, user.role) : null;
+            if (draft) {
+              setSector(draft.sector);
+              setStages(draft.stages);
+              setSkillsText(draft.skills.join(', '));
+            }
           } else {
             setFetchError(
               err instanceof ApiError
@@ -178,7 +185,7 @@ export default function InvestorProfilePage() {
     });
 
     return () => { cancelled = true; };
-  }, [authLoading]);  
+  }, [authLoading, user]);
 
   // -------------------------------------------------------------------------
   // Save
@@ -194,6 +201,10 @@ export default function InvestorProfilePage() {
 
     if (!consentAccepted) {
       setSaveError('Please accept the data processing consent before saving.');
+      return;
+    }
+    if (!sector) {
+      setSaveError('Please select a sector.');
       return;
     }
     if (stages.length === 0) {
@@ -239,6 +250,7 @@ export default function InvestorProfilePage() {
       setEcosystemProfile(saved);
       setTicketMinText(formatPkrDisplay(saved.ticket_min));
       setTicketMaxText(formatPkrDisplay(saved.ticket_max));
+      if (user) clearRegistrationProfileDraft(user.id, user.role);
       setSavedMessage('Profile saved successfully.');
     } catch (err) {
       if (err instanceof ApiError) {
@@ -473,7 +485,7 @@ export default function InvestorProfilePage() {
                     disabled={submitting}
                   />
                   <span className={styles.fieldLabel}>
-                    Show my profile to founders looking for investment
+                    Show my profile to startup founders looking for investment
                   </span>
                 </label>
                 <span className={styles.fieldHint}>
@@ -491,14 +503,14 @@ export default function InvestorProfilePage() {
                 id="summary"
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
-                placeholder="Describe your investment focus, the kinds of founders and businesses you back, and what you look for in a deal."
+                placeholder="Describe your investment focus, the kinds of startup founders and businesses you back, and what you look for in a deal."
                 rows={5}
                 maxLength={3000}
                 disabled={submitting}
                 required
               />
               <span className={styles.fieldHint}>
-                Up to 3000 characters. This is shown to founders when requesting introductions.
+                Up to 3000 characters. This is shown to startup founders when requesting introductions.
               </span>
             </div>
 
@@ -526,8 +538,8 @@ export default function InvestorProfilePage() {
           <div className={styles.sidebarCard}>
             <h3 className={styles.sidebarHeading}>About your investor profile</h3>
             <p className={styles.sidebarText}>
-              Your profile is shown to founders seeking investment in your sector and stage focus. It
-              is not a funding commitment. Founders initiate introductions; you decide whether to respond.
+              Your profile is shown to startup founders seeking investment in your sector and stage focus. It
+              is not a funding commitment. Startup founders initiate introductions; you decide whether to respond.
             </p>
             <p className={styles.sidebarText + ' mt-3'}>
               Contact details are never shared until both sides accept an introduction request.

@@ -8,6 +8,7 @@ import { UserRole } from '@/types/auth';
 import { ConsentBox, FormMessage, PasswordStrength, Select, SlideSubmit, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError } from '@/lib/api';
+import { saveRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
 import {
   startOAuthSignIn,
   oauthErrorMessage,
@@ -23,8 +24,8 @@ import {
 } from '@/components/ui/icons';
 
 const ROLE_OPTIONS = [
-  { value: 'founder', label: 'Founder' },
-  { value: 'talent', label: 'Talent' },
+  { value: 'founder', label: 'Startup founder' },
+  { value: 'talent', label: 'Job seeker' },
   { value: 'mentor', label: 'Mentor' },
   { value: 'investor', label: 'Investor' },
 ];
@@ -32,10 +33,29 @@ const ROLE_OPTIONS = [
 const ROLE_HINTS: Record<UserRole, string> = {
   founder: 'Building or scaling a startup in Pakistan',
   talent: 'Software, design, product or growth operator',
-  mentor: 'Advising early-stage founders with domain expertise',
+  mentor: 'Advising early-stage startup founders with domain expertise',
   investor: 'Angel, syndicate, or venture fund allocating capital',
   admin: '',
 };
+
+const SECTOR_OPTIONS = [
+  { value: '', label: 'Select a sector' },
+  { value: 'fintech', label: 'Fintech' },
+  { value: 'healthtech', label: 'Healthtech' },
+  { value: 'edtech', label: 'Edtech' },
+  { value: 'saas', label: 'SaaS' },
+  { value: 'aiml', label: 'AI/ML' },
+  { value: 'ecommerce', label: 'E-commerce tech' },
+  { value: 'agritech', label: 'Agritech' },
+];
+
+const STAGE_OPTIONS = [
+  { value: '', label: 'Select a stage' },
+  { value: 'idea', label: 'Idea' },
+  { value: 'mvp', label: 'MVP' },
+  { value: 'growth', label: 'Growth' },
+  { value: 'scaling', label: 'Scaling' },
+];
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -52,6 +72,9 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<UserRole>('founder');
+  const [matchingSector, setMatchingSector] = useState('');
+  const [matchingStage, setMatchingStage] = useState('');
+  const [matchingSkills, setMatchingSkills] = useState('');
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -109,6 +132,14 @@ export default function RegisterPage() {
         role,
         agreedToTerms,
       });
+      const skills = matchingSkills.split(',').map((skill) => skill.trim()).filter(Boolean);
+      if (matchingSector || matchingStage || skills.length > 0) {
+        saveRegistrationProfileDraft(newUser.id, role, {
+          sector: matchingSector,
+          stages: matchingStage ? [matchingStage] : [],
+          skills,
+        });
+      }
       router.push(`/${newUser.role}/dashboard`);
     } catch (err: unknown) {
       if (err instanceof ApiError) {
@@ -183,8 +214,8 @@ export default function RegisterPage() {
             </p>
             <div className="mt-3 text-sm text-text-muted space-y-1 leading-relaxed">
               <p className="font-semibold text-text-secondary">What happens next</p>
-              <p>Founder: build a startup profile and see your readiness guide.</p>
-              <p>Talent: share skills and apply to startup roles.</p>
+              <p>Startup founder: build a startup profile and see your readiness guide.</p>
+              <p>Job seeker: share skills and apply to startup roles.</p>
               <p>Mentor or Investor: verify your profile before matching. A verification link is emailed after you register.</p>
             </div>
           </div>
@@ -271,6 +302,43 @@ export default function RegisterPage() {
               options={ROLE_OPTIONS}
               hint={ROLE_HINTS[role]}
             />
+
+            <fieldset className="space-y-4 rounded-control border border-hairline p-4">
+              <legend className="px-1 text-sm font-semibold text-ink">Matching details (optional)</legend>
+              <p className="text-sm text-text-secondary">
+                Add a few details now. You can complete your profile later for more accurate matches.
+              </p>
+              <Select
+                label={role === 'founder' ? 'Startup sector' : 'Sector of interest'}
+                value={matchingSector}
+                onChange={(e) => setMatchingSector(e.target.value)}
+                options={SECTOR_OPTIONS}
+                disabled={submitting}
+              />
+              <Select
+                label={role === 'founder' ? 'Startup stage' : 'Startup stage of interest'}
+                value={matchingStage}
+                onChange={(e) => setMatchingStage(e.target.value)}
+                options={STAGE_OPTIONS}
+                disabled={submitting}
+              />
+              <div className="space-y-1.5">
+                <label htmlFor="register-matching-skills" className="block font-sans text-base font-semibold text-text tracking-wide">
+                  {role === 'founder' ? 'Startup skills' : 'Skills'}
+                </label>
+                <input
+                  id="register-matching-skills"
+                  type="text"
+                  value={matchingSkills}
+                  onChange={(e) => setMatchingSkills(e.target.value)}
+                  placeholder="e.g. Python, product design"
+                  maxLength={500}
+                  disabled={submitting}
+                  className="w-full h-12 px-4 rounded-control border border-input-border bg-white text-ink placeholder:text-text-muted text-base focus:border-accent focus:ring-[3px] focus:ring-accent-wash outline-none transition-all duration-300 ease-carnet disabled:bg-fill disabled:cursor-not-allowed"
+                />
+                <p className="text-xs text-text-muted">Separate skills with commas.</p>
+              </div>
+            </fieldset>
 
             {/* Consent and Data Notice Box */}
             <ConsentBox

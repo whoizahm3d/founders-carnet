@@ -20,7 +20,7 @@ const HOW_IT_WORKS_ROWS = [
   },
   {
     index: '03',
-    text: 'See your readiness guide (founders) and matches by profile similarity.',
+    text: 'See your readiness guide (startup founders) and matches by profile similarity.',
   },
   {
     index: '04',
@@ -86,7 +86,7 @@ export function AuthHeroPanel() {
           </span>
         </h1>
         <p className="mt-3 text-base text-white/90 font-normal leading-normal">
-          A network that introduces founders, talent, mentors and investors across Karachi, Lahore and Islamabad. Contact details stay private until both sides accept.
+          A network that introduces startup founders, job seekers, mentors and investors across Karachi, Lahore and Islamabad. Contact details stay private until both sides accept.
         </p>
       </div>
 
@@ -101,7 +101,7 @@ export function AuthHeroPanel() {
 
         {/* Editorial subline: exact text from DESIGN.md */}
         <p className="text-lg text-white/95 font-normal leading-relaxed max-w-xl mb-8">
-          A network that introduces founders, talent, mentors and investors across Karachi, Lahore and Islamabad. Contact details stay private until both sides accept.
+          A network that introduces startup founders, job seekers, mentors and investors across Karachi, Lahore and Islamabad. Contact details stay private until both sides accept.
         </p>
       </div>
 
