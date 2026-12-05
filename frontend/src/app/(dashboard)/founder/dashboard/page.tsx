@@ -54,7 +54,7 @@ interface NextActionItem {
 }
 
 interface DashboardRubricDimension {
-  id: string;
+  id: DimensionKey;
   number: number;
   name: string;
   score: number;
@@ -317,11 +317,11 @@ export default function FounderDashboardPage() {
   const mappedDimensions: DashboardRubricDimension[] = useMemo(() => {
     if (!readiness?.result?.dimensions?.length) return [];
 
-    return ORDERED_DIMENSION_KEYS.map((key) => {
+    return ORDERED_DIMENSION_KEYS.flatMap((key) => {
       const cfg = DIMENSION_CONFIG[key];
       const found = readiness?.result?.dimensions?.find((d) => d.dimension === key);
-      if (!found) return null;
-      return {
+      if (!found) return [];
+      return [{
         id: key,
         number: cfg.number,
         name: cfg.label,
@@ -329,8 +329,8 @@ export default function FounderDashboardPage() {
         maxScore: 5,
         description: found.reasoning || null,
         nextAction: found.next_action || null,
-      };
-    }).filter((dimension): dimension is DashboardRubricDimension => dimension !== null);
+      }];
+    });
   }, [readiness]);
 
   // Composite score computed from dimensions (read-only, set by system per FR-2)
@@ -392,7 +392,7 @@ export default function FounderDashboardPage() {
         id: `act-dim-${weakest.id}`,
         index: '01',
         title: `Strengthen ${weakest.name.toLowerCase()}`,
-        description: weakest.nextAction || weakest.description,
+        description: weakest.nextAction || weakest.description || 'Review this readiness dimension in your assessment.',
         actionLabel: 'Review',
         href: '/founder/readiness',
         completed: doneActionIds.has(`act-dim-${weakest.id}`),
