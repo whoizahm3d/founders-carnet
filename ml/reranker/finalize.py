@@ -162,7 +162,7 @@ def finalize_dataset(
             "startup_id": row["startup_id"],
             "candidate_id": row["candidate_id"],
             "candidate_type": row["candidate_type"],
-            "rubric_version": row.get("rubric_version", RUBRIC_VERSION),
+            "rubric_version": RUBRIC_VERSION,
             "label": final_label,
             "label_source": final_source,
             "label_reason": final_reason,
@@ -276,8 +276,8 @@ def finalize_dataset(
             "pilot_pairs": len(pilot_ids),
         },
         "honesty_statement": (
-            "Synthetic startup-candidate pairs labeled by a language model using rubric v1 "
-            "and checked against a second language model on a stratified test-split pilot; "
+            "Synthetic startup-candidate pairs labeled by a language model using rubric v2 "
+            "and checked against a second language model on a pilot and a larger sample; "
             "not evidence of real user choices."
         ),
     }
