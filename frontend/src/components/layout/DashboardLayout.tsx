@@ -4,8 +4,10 @@ import { useAuth } from '@/context/AuthContext';
 import { ToastProvider } from '@/context/ToastContext';
 import { TopNav } from '@/components/layout/TopNav';
 import { PublicFooter } from '@/components/layout/PublicFooter';
+import { Button, Dialog } from '@/components/ui';
+import { useInactivityTimeout } from '@/hooks/useInactivityTimeout';
 import { useRouter, usePathname } from 'next/navigation';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading, logout } = useAuth();
@@ -13,6 +15,22 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   const isVerified = Boolean(user && (user.role === 'admin' || user.emailVerified));
+
+  const handleInactivityTimeout = useCallback(async () => {
+    try {
+      window.sessionStorage.setItem('carnet_inactivity_notice', '1');
+    } catch {
+      // storage unavailable, the URL parameter still carries the notice
+    }
+    await logout();
+    router.replace('/login?inactivity=1');
+  }, [logout, router]);
+
+  const { warningOpen, secondsLeft, staySignedIn, signOutNow } =
+    useInactivityTimeout({
+      enabled: Boolean(!isLoading && user && isVerified),
+      onTimeout: handleInactivityTimeout,
+    });
 
   // 1. If unauthenticated, redirect to /login
   // 2. If unverified, hard-gate to /verify-email and render no dashboard content
@@ -63,6 +81,39 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
         {/* Footer: compact PublicFooter variant */}
         <PublicFooter variant="compact" />
+
+        {/* Inactivity Warning Dialog */}
+        <Dialog
+          open={warningOpen}
+          onOpenChange={(open) => {
+            if (!open) staySignedIn();
+          }}
+          title="You will be signed out soon"
+        >
+          <div className="space-y-5 pt-2">
+            <p className="text-base text-text-secondary leading-relaxed">
+              For your security, you will be signed out in {secondsLeft} seconds due to inactivity.
+            </p>
+            <div className="flex flex-col sm:flex-row sm:justify-end gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                className="min-h-[44px]"
+                onClick={signOutNow}
+              >
+                Sign out now
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                className="min-h-[44px]"
+                onClick={staySignedIn}
+              >
+                Stay signed in
+              </Button>
+            </div>
+          </div>
+        </Dialog>
       </div>
     </ToastProvider>
   );

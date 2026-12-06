@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { Button, ConsentBox, FormMessage, Select, SlideSubmit, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError } from '@/lib/api';
@@ -38,6 +39,7 @@ const OAUTH_PROVIDER_LABELS: Record<OAuthProvider, string> = {
 export default function LoginPage() {
   const router = useRouter();
   const { user, login, isLoading } = useAuth();
+  const { showToast } = useToast();
 
   useEffect(() => {
     if (!isLoading && user) {
@@ -50,11 +52,31 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (new URLSearchParams(window.location.search).get('verified') === '1') {
+    const params = new URLSearchParams(window.location.search);
+    let shouldClear = false;
+    if (params.get('verified') === '1') {
       void Promise.resolve().then(() => setVerifiedNotice(true));
+      shouldClear = true;
+    }
+    let inactivityNotice = params.get('inactivity') === '1';
+    try {
+      if (window.sessionStorage.getItem('carnet_inactivity_notice') === '1') {
+        inactivityNotice = true;
+        window.sessionStorage.removeItem('carnet_inactivity_notice');
+      }
+    } catch {
+      // storage unavailable
+    }
+    if (inactivityNotice) {
+      void Promise.resolve().then(() =>
+        showToast('You were signed out after a period of inactivity.', 'info')
+      );
+      shouldClear = true;
+    }
+    if (shouldClear) {
       window.history.replaceState({}, '', window.location.pathname);
     }
-  }, []);
+  }, [showToast]);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -292,7 +314,7 @@ export default function LoginPage() {
                   className="h-4 w-4 rounded border-hairline text-ink cursor-pointer focus:ring-accent"
                 />
                 <span className="text-sm font-medium text-text-secondary select-none">
-                  Remember me
+                  Keep me signed in on this device
                 </span>
               </label>
             </div>

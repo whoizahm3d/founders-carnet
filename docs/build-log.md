@@ -2,6 +2,17 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-06: Signed-in landing/register guard and session safety
+
+- **Feature and IDs:** Signed-in landing role-switch dialog, `PublicNav` session-aware actions, 30-minute inactivity timeout with 60-second warning, `"Keep me signed in on this device"` checkbox, and backend token lifetime verification; FR-1, FR-17, FR-22, FR-23, NFR-4, NFR-5.
+- **Built:**
+  - `frontend/src/components/layout/PublicNav.tsx`, `frontend/src/app/page.tsx`, `frontend/src/app/(auth)/register/page.tsx`: Updated `PublicNav` to show `"Dashboard"` and `"Sign out"` when a session exists; added `?role=` preselection on `/register`; added an accessible role-switch `Dialog` on the landing page (`"You're signed in as <name> (<role label>). To join as <chosen role>, sign out first."` with `"Go to my dashboard"` and `"Sign out and continue"`, skipping when `user.role === chosenRole`).
+  - `frontend/src/hooks/useInactivityTimeout.ts`, `frontend/src/components/layout/DashboardLayout.tsx`, `frontend/src/app/(auth)/login/page.tsx`: Added single `useInactivityTimeout` hook (30-minute idle + 60-second warning dialog `"You will be signed out soon"`, cross-tab `storage` sync via `carnet_last_activity`, `"Stay signed in"` / `"Sign out now"`, redirect to `/login?inactivity=1` with toast `"You were signed out after a period of inactivity."`), and updated `/login` checkbox label to `"Keep me signed in on this device"` (default unchecked -> `sessionStorage`, checked -> `localStorage`, consistent with OAuth callback via `authStorage`).
+  - **Backend token lifetime & refresh verification:** Verified `backend/app/config.py` (`access_token_expire_minutes: int = 60 * 24`, 24 hours) and `backend/app/security.py` (`create_access_token` encodes `exp` and `ver` / `token_version`). There is no separate refresh-token endpoint; expired or invalidated tokens return `401` and redirect to `/login`. Left unchanged.
+- **Tested:** Added `frontend/tests/ft-landing-signed-in.spec.ts` and `frontend/tests/ft-session-safety.spec.ts`. Not run per code-only instruction.
+- **Cut or partial:** None.
+- **Differs from the report:** No.
+
 ## 2026-12-06: Feedback row overlap, readiness improve card, and topic session scoring (batches 6 and 7)
 
 - **Feature and IDs:** Non-overlapping feedback session rows, structured `"How to improve it"` readiness card, and topic session scoring (`Clarity`, `Specificity`, `Evidence`) with unscored founder-led Q&A; FR-2, FR-3, FR-23, NFR-4, NFR-6.

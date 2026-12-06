@@ -72,6 +72,19 @@ export default function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [oauthLoading, setOauthLoading] = useState<OAuthProvider | null>(null);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const paramRole = new URLSearchParams(window.location.search).get('role');
+    if (
+      paramRole === 'founder' ||
+      paramRole === 'talent' ||
+      paramRole === 'mentor' ||
+      paramRole === 'investor'
+    ) {
+      void Promise.resolve().then(() => setRole(paramRole));
+    }
+  }, []);
+
   const canStartOAuth = Boolean(role) && agreedToTerms && !submitting && oauthLoading === null;
 
   const handleOAuthStart = async (provider: OAuthProvider) => {

@@ -376,6 +376,9 @@ Backdrop: `backdrop-blur-glass`
 
 ## Decisions
 
+- **Signed-in Landing Guard and Session Safety (2026-12-06)**:
+  - `PublicNav.tsx` and `src/app/page.tsx`: Show `"Dashboard"` and `"Sign out"` when signed in; show role-switch confirmation `Dialog` on `"Join as ..."` when signed in as a different role; `/register` reads `?role=` query param.
+  - `hooks/useInactivityTimeout.ts` and `DashboardLayout.tsx`: 30-minute inactivity timeout with 60-second warning dialog and cross-tab `storage` sync; `/login` uses `"Keep me signed in on this device"` (default unchecked).
 - **Batches 6 and 7 (2026-12-06)**:
   - `founder/feedback`: Added topic session scoring (`Clarity`, `Specificity`, `Evidence`), `"Practice coverage"` block for unscored advisor/Q&A sessions, and non-overlapping `Progress across sessions` / `Past sessions` rows.
   - `founder/readiness`: Expanded `"How to improve it"` card with 5 numbered steps and 7-dimension guidance.

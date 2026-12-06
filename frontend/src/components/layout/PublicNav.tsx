@@ -2,10 +2,11 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
 import { Logo } from '@/components/ui/Logo';
 import { Button } from '@/components/ui/Button';
-import { MenuIcon, CloseIcon, ArrowRightIcon } from '@/components/ui/icons';
+import { MenuIcon, CloseIcon, ArrowRightIcon, LogOutIcon } from '@/components/ui/icons';
 
 export interface PublicNavProps {
   basePath?: string;
@@ -13,7 +14,22 @@ export interface PublicNavProps {
 
 export function PublicNav({ basePath }: PublicNavProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, logout } = useAuth();
+  const [mounted, setMounted] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => setMounted(true));
+  }, []);
+
+  const hasSession = mounted && Boolean(user);
+  const dashboardHref = user ? `/${user.role}/dashboard` : '/login';
+
+  const handleSignOut = async () => {
+    await logout();
+    router.push('/');
+  };
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -113,23 +129,45 @@ export function PublicNav({ basePath }: PublicNavProps) {
 
             {/* Right: CTAs */}
             <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-              <Link
-                href="/login"
-                className="hidden lg:inline-flex items-center min-h-[44px] px-4 py-2 rounded-pill text-sm font-sans font-medium text-ink hover:text-accent hover:bg-fill active:bg-trough transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                Sign in
-              </Link>
-              <Link href="/register" className="hidden lg:inline-flex shrink-0 whitespace-nowrap">
-                <Button
-                  variant="primary"
-                  size="sm"
-                  hasBadge
-                  badgeIcon={isLanding ? <ArrowRightIcon size={16} direction="up-right" /> : undefined}
-                  className="whitespace-nowrap"
-                >
-                  Create account
-                </Button>
-              </Link>
+              {hasSession ? (
+                <>
+                  <Link href={dashboardHref} className="hidden lg:inline-flex shrink-0 whitespace-nowrap">
+                    <Button variant="primary" size="sm" className="whitespace-nowrap">
+                      Dashboard
+                    </Button>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    title="Sign out"
+                    aria-label="Sign out"
+                    className="hidden lg:inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-pill text-sm font-sans font-medium text-ink hover:text-accent hover:bg-fill active:bg-trough transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    <LogOutIcon size={16} />
+                    <span>Sign out</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/login"
+                    className="hidden lg:inline-flex items-center min-h-[44px] px-4 py-2 rounded-pill text-sm font-sans font-medium text-ink hover:text-accent hover:bg-fill active:bg-trough transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    Sign in
+                  </Link>
+                  <Link href="/register" className="hidden lg:inline-flex shrink-0 whitespace-nowrap">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      hasBadge
+                      badgeIcon={isLanding ? <ArrowRightIcon size={16} direction="up-right" /> : undefined}
+                      className="whitespace-nowrap"
+                    >
+                      Create account
+                    </Button>
+                  </Link>
+                </>
+              )}
               <button
                 ref={menuTriggerRef}
                 type="button"
@@ -183,29 +221,57 @@ export function PublicNav({ basePath }: PublicNavProps) {
           </nav>
 
           <div className="flex flex-col gap-3 pt-6 border-t border-ink-border">
-            <Link
-              href="/register"
-              onClick={closeMobileMenu}
-              className="w-full"
-            >
-              <Button
-                variant="primary"
-                className="w-full justify-center"
-                hasBadge
-                badgeIcon={isLanding ? <ArrowRightIcon size={16} direction="up-right" /> : undefined}
-              >
-                Create account
-              </Button>
-            </Link>
-            <Link
-              href="/login"
-              onClick={() => setMobileMenuOpen(false)}
-              className="w-full"
-            >
-              <Button variant="secondary" className="w-full justify-center">
-                Sign in
-              </Button>
-            </Link>
+            {hasSession ? (
+              <>
+                <Link
+                  href={dashboardHref}
+                  onClick={closeMobileMenu}
+                  className="w-full"
+                >
+                  <Button variant="primary" className="w-full justify-center">
+                    Dashboard
+                  </Button>
+                </Link>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  title="Sign out"
+                  className="w-full justify-center"
+                  onClick={() => {
+                    closeMobileMenu();
+                    void handleSignOut();
+                  }}
+                >
+                  Sign out
+                </Button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/register"
+                  onClick={closeMobileMenu}
+                  className="w-full"
+                >
+                  <Button
+                    variant="primary"
+                    className="w-full justify-center"
+                    hasBadge
+                    badgeIcon={isLanding ? <ArrowRightIcon size={16} direction="up-right" /> : undefined}
+                  >
+                    Create account
+                  </Button>
+                </Link>
+                <Link
+                  href="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full"
+                >
+                  <Button variant="secondary" className="w-full justify-center">
+                    Sign in
+                  </Button>
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}
