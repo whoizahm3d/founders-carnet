@@ -13,7 +13,7 @@ test.describe('FT-01: Founder Authentication and Role Guard (FR-23)', () => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ id: 1, email: 'founder@carnet.pk', full_name: 'Bilal Ahmed', role: 'founder' }),
+        body: JSON.stringify({ id: 1, email: 'founder@carnet.pk', full_name: 'Bilal Ahmed', role: 'founder', email_verified: true }),
       });
     });
   });

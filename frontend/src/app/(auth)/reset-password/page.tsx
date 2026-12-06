@@ -4,16 +4,18 @@ import React, { Suspense, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { Button, FormMessage, PasswordStrength, Spinner } from '@/components/ui';
+import { Button, FormMessage, Input, PasswordStrength, SlideSubmit, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError, formatValidationMessage } from '@/lib/api';
-import { resetPasswordApi } from '@/lib/auth';
+import { forgotPasswordApi, resetPasswordApi, resetPasswordByCodeApi } from '@/lib/auth';
 import {
   ArrowLeftIcon,
   EyeIcon,
   EyeOffIcon,
 } from '@/components/ui/icons';
 import styles from './ResetPassword.module.css';
+
+const RESEND_COOLDOWN_SECONDS = 60;
 
 function ResetPasswordContent() {
   const router = useRouter();
@@ -22,11 +24,13 @@ function ResetPasswordContent() {
 
   useEffect(() => {
     if (!isLoading && user) {
-      router.replace(`/${user.role}/dashboard`);
+      const isVerified = user.role === 'admin' || user.emailVerified;
+      router.replace(isVerified ? `/${user.role}/dashboard` : '/verify-email');
     }
   }, [user, isLoading, router]);
 
   const [token] = useState<string>(() => searchParams.get('token') ?? '');
+  const [email] = useState<string>(() => (searchParams.get('email') ?? '').trim());
 
   useEffect(() => {
     const urlToken = searchParams.get('token');
@@ -37,6 +41,8 @@ function ResetPasswordContent() {
     }
   }, [searchParams]);
 
+  const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -48,16 +54,38 @@ function ResetPasswordContent() {
   const [success, setSuccess] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const isTokenMissingOrShort = !token || token.trim().length < 20;
+  const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [resendMessage, setResendMessage] = useState('');
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSeconds]);
+
+  const isCodeMode = !token && Boolean(email);
+  const isTokenMissingOrShort = !isCodeMode && (!token || token.trim().length < 20);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCodeError('');
     setNewPasswordError('');
     setConfirmPasswordError('');
     setError('');
     setExpiredToken(false);
 
     let hasFieldError = false;
+    if (isCodeMode) {
+      const cleanedCode = code.replace(/\D/g, '').slice(0, 6);
+      if (cleanedCode.length !== 6) {
+        setCodeError('Enter the 6-digit reset code from your email.');
+        hasFieldError = true;
+      }
+    }
+
     if (newPassword.length < 8) {
       setNewPasswordError('Password must be at least 8 characters.');
       hasFieldError = true;
@@ -77,13 +105,21 @@ function ResetPasswordContent() {
 
     try {
       setSubmitting(true);
-      await resetPasswordApi(token, newPassword);
+      if (isCodeMode) {
+        await resetPasswordByCodeApi(email, code.replace(/\D/g, '').slice(0, 6), newPassword);
+      } else {
+        await resetPasswordApi(token, newPassword);
+      }
       setSuccess(true);
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         if (err.status === 400) {
-          setExpiredToken(true);
-          setError('That link has expired. Request a new one below.');
+          if (isCodeMode) {
+            setError(err.detail || 'Reset code is invalid or expired.');
+          } else {
+            setExpiredToken(true);
+            setError('That link has expired. Request a new one below.');
+          }
         } else if (err.status === 429) {
           setError('Too many requests. Please wait a moment and try again.');
         } else if (err.status === 422) {
@@ -102,6 +138,28 @@ function ResetPasswordContent() {
       }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    if (!email || cooldownSeconds > 0) return;
+    setResendState('sending');
+    setResendMessage('');
+    try {
+      const msg = await forgotPasswordApi(email);
+      setResendState('sent');
+      setResendMessage(msg || 'If an account exists, reset instructions will be sent.');
+      setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
+    } catch (err: unknown) {
+      setResendState('error');
+      if (err instanceof ApiError && err.status === 429) {
+        setResendMessage('Too many requests. Please wait a moment and try again.');
+        setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
+      } else if (err instanceof ApiError) {
+        setResendMessage(err.detail || 'Could not resend reset code.');
+      } else {
+        setResendMessage('Could not reach the server. Check your connection and try again.');
+      }
     }
   };
 
@@ -131,7 +189,9 @@ function ResetPasswordContent() {
             {!isTokenMissingOrShort && !success && (
               <>
                 <p className={styles.subtitle}>
-                  Use 8 to 128 characters. Mix uppercase, lowercase, numbers, or symbols for a stronger password.
+                  {isCodeMode
+                    ? `Enter the 6-digit code sent to ${email} and choose a new password (8 to 128 characters).`
+                    : 'Use 8 to 128 characters. Mix uppercase, lowercase, numbers, or symbols for a stronger password.'}
                 </p>
                 <p className={styles.nextNote}>
                   What happens next: after updating your password, sign in again with your new password.
@@ -174,6 +234,18 @@ function ResetPasswordContent() {
                 </div>
               )}
 
+              {resendState === 'sent' && resendMessage && (
+                <div className="mb-5">
+                  <FormMessage variant="info">{resendMessage}</FormMessage>
+                </div>
+              )}
+
+              {resendState === 'error' && resendMessage && (
+                <div className="mb-5">
+                  <FormMessage variant="error">{resendMessage}</FormMessage>
+                </div>
+              )}
+
               {expiredToken && (
                 <div className={styles.actionRow}>
                   <Link href="/forgot-password" className={styles.actionLink}>
@@ -183,6 +255,25 @@ function ResetPasswordContent() {
               )}
 
               <form onSubmit={handleSubmit} className={styles.form} noValidate>
+                {isCodeMode && (
+                  <Input
+                    id="reset-code-input"
+                    label="6-digit reset code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={code}
+                    onChange={(e) => {
+                      setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                      if (codeError) setCodeError('');
+                    }}
+                    placeholder="123456"
+                    disabled={submitting}
+                    error={codeError || undefined}
+                  />
+                )}
+
                 <div className={styles.fieldGroup}>
                   <label htmlFor="reset-new-password" className={styles.label}>
                     New password
@@ -254,16 +345,29 @@ function ResetPasswordContent() {
                   )}
                 </div>
 
-                <Button
-                  type="submit"
-                  variant="primary"
-                  block
-                  hasBadge
+                <SlideSubmit
+                  label={isCodeMode ? 'Reset password' : 'Update password'}
+                  loadingLabel={isCodeMode ? 'Resetting password' : 'Updating password'}
                   loading={submitting}
                   disabled={submitting}
-                >
-                  {submitting ? 'Updating password' : 'Update password'}
-                </Button>
+                />
+
+                {isCodeMode && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    block
+                    loading={resendState === 'sending'}
+                    disabled={resendState === 'sending' || cooldownSeconds > 0}
+                    onClick={handleResendCode}
+                  >
+                    {resendState === 'sending'
+                      ? 'Sending...'
+                      : cooldownSeconds > 0
+                        ? `Resend code (${cooldownSeconds}s)`
+                        : 'Resend code'}
+                  </Button>
+                )}
               </form>
             </>
           )}

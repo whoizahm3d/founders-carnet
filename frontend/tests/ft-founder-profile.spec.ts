@@ -85,6 +85,7 @@ async function stubUsersMe(page: import('playwright/test').Page) {
         email: 'bilal@example.com',
         role: 'founder',
         full_name: 'Bilal Ahmed',
+        email_verified: true,
       }),
     })
   );

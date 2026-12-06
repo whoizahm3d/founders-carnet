@@ -9,13 +9,14 @@ const UNVERIFIED_USER = JSON.stringify({
   emailVerified: false,
 });
 
-async function injectUnverifiedSession(page: Page) {
+async function injectUnverifiedSession(page: Page, authMethod: 'password' | 'oauth' = 'password') {
   await page.addInitScript(
-    ([token, user]) => {
+    ([token, user, method]) => {
       window.sessionStorage.setItem('carnet_token', token as string);
       window.sessionStorage.setItem('carnet_user', user as string);
+      window.sessionStorage.setItem('carnet_auth_method', method as string);
     },
-    [TOKEN, UNVERIFIED_USER]
+    [TOKEN, UNVERIFIED_USER, authMethod]
   );
 
   await page.route('**/api/v1/users/me', (route) =>
@@ -34,8 +35,10 @@ async function injectUnverifiedSession(page: Page) {
 }
 
 test.describe('6-digit email verification code flow', () => {
-  test('verifies 6-digit code successfully', async ({ page }) => {
-    await injectUnverifiedSession(page);
+  test('email/password user clears session and redirects to /login with info banner on success', async ({
+    page,
+  }) => {
+    await injectUnverifiedSession(page, 'password');
 
     let capturedCode = '';
     await page.route('**/api/v1/auth/verify-email/code', async (route) => {
@@ -51,10 +54,31 @@ test.describe('6-digit email verification code flow', () => {
     await expect(input).toHaveAttribute('autocomplete', 'one-time-code');
 
     await input.fill('482910');
-    await page.getByRole('button', { name: 'Verify email' }).click();
+    await input.press('Enter');
 
     await expect.poll(() => capturedCode).toBe('482910');
-    await expect(page.getByRole('status').filter({ hasText: 'Your email address has been verified.' })).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Email verified. Sign in to continue.' })
+    ).toBeVisible();
+  });
+
+  test('OAuth user goes straight to role dashboard after code verification', async ({ page }) => {
+    await injectUnverifiedSession(page, 'oauth');
+
+    await page.route('**/api/v1/auth/verify-email/code', async (route) => {
+      await route.fulfill({ status: 204 });
+    });
+    await page.route('**/api/v1/founders/me/startups', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+    );
+
+    await page.goto('/verify-email');
+    const input = page.getByLabel('6-digit verification code');
+    await input.fill('482910');
+    await input.press('Enter');
+
+    await expect(page).toHaveURL(/\/founder\/dashboard$/);
   });
 
   test('wrong code shows error alert', async ({ page }) => {
@@ -69,10 +93,13 @@ test.describe('6-digit email verification code flow', () => {
     });
 
     await page.goto('/verify-email');
-    await page.getByLabel('6-digit verification code').fill('111111');
-    await page.getByRole('button', { name: 'Verify email' }).click();
+    const input = page.getByLabel('6-digit verification code');
+    await input.fill('111111');
+    await input.press('Enter');
 
-    await expect(page.getByRole('alert').filter({ hasText: 'Verification code is invalid or expired.' })).toBeVisible();
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Verification code is invalid or expired.' })
+    ).toBeVisible();
   });
 
   test('expired code shows error alert', async ({ page }) => {
@@ -87,18 +114,38 @@ test.describe('6-digit email verification code flow', () => {
     });
 
     await page.goto('/verify-email');
-    await page.getByLabel('6-digit verification code').fill('654321');
-    await page.getByRole('button', { name: 'Verify email' }).click();
+    const input = page.getByLabel('6-digit verification code');
+    await input.fill('654321');
+    await input.press('Enter');
 
-    await expect(page.getByRole('alert').filter({ hasText: 'Verification code is invalid or expired.' })).toBeVisible();
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Verification code is invalid or expired.' })
+    ).toBeVisible();
   });
 
-  test('resend starts visible 60s cooldown timer', async ({ page }) => {
+  test('resend starts visible 60s cooldown timer and shows 503 error on SMTP failure', async ({
+    page,
+  }) => {
     await injectUnverifiedSession(page);
 
-    let resendCalls = 0;
     await page.route('**/api/v1/auth/verify-email/code/resend', async (route) => {
-      resendCalls += 1;
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'We could not send the email. Try again in a moment.' }),
+      });
+    });
+
+    await page.goto('/verify-email');
+    await page.getByRole('button', { name: 'Resend code' }).click();
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'We could not send the email. Try again in a moment.' })
+    ).toBeVisible();
+    await expect(page.getByText('Sent. Check your inbox.')).toHaveCount(0);
+
+    await page.unroute('**/api/v1/auth/verify-email/code/resend');
+    await page.route('**/api/v1/auth/verify-email/code/resend', async (route) => {
       await route.fulfill({
         status: 202,
         contentType: 'application/json',
@@ -106,12 +153,7 @@ test.describe('6-digit email verification code flow', () => {
       });
     });
 
-    await page.goto('/verify-email');
-    const resendBtn = page.getByRole('button', { name: 'Resend code' });
-    await resendBtn.click();
-
-    await expect.poll(() => resendCalls).toBe(1);
-    const cooldownBtn = page.getByRole('button', { name: /Resend code \(\d+s\)/ });
-    await expect(cooldownBtn).toBeDisabled();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('button', { name: /Resend code \(\d+s\)/ })).toBeDisabled();
   });
 });

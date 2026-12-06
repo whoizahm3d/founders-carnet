@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Button, ConsentBox, FormMessage, Select, SlideSubmit, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError } from '@/lib/api';
+import { resendVerificationCodeApi } from '@/lib/auth';
 import {
   startOAuthSignIn,
   oauthErrorMessage,
@@ -40,9 +41,20 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!isLoading && user) {
-      router.replace(`/${user.role}/dashboard`);
+      const isVerified = user.role === 'admin' || user.emailVerified;
+      router.replace(isVerified ? `/${user.role}/dashboard` : '/verify-email');
     }
   }, [user, isLoading, router]);
+
+  const [verifiedNotice, setVerifiedNotice] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).get('verified') === '1') {
+      void Promise.resolve().then(() => setVerifiedNotice(true));
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -95,6 +107,33 @@ export default function LoginPage() {
     try {
       setSubmitting(true);
       const loggedInUser = await login({ email, password, rememberMe });
+      if (!loggedInUser.emailVerified && loggedInUser.role !== 'admin') {
+        try {
+          await resendVerificationCodeApi();
+          if (typeof window !== 'undefined') {
+            window.sessionStorage.setItem(
+              'carnet_verify_notice',
+              JSON.stringify({
+                variant: 'info',
+                message: 'Sent. Check your inbox for your 6-digit verification code.',
+              })
+            );
+          }
+        } catch (resendErr: unknown) {
+          if (typeof window !== 'undefined') {
+            const msg =
+              resendErr instanceof ApiError && resendErr.detail
+                ? resendErr.detail
+                : 'We could not send the email. Try again in a moment.';
+            window.sessionStorage.setItem(
+              'carnet_verify_notice',
+              JSON.stringify({ variant: 'error', message: msg })
+            );
+          }
+        }
+        router.push('/verify-email');
+        return;
+      }
       router.push(`/${loggedInUser.role}/dashboard`);
     } catch (err: unknown) {
       if (err instanceof ApiError) {
@@ -170,6 +209,13 @@ export default function LoginPage() {
               What happens next: after you sign in, you go straight to your role dashboard.
             </p>
           </div>
+
+          {/* Info message after email verification */}
+          {verifiedNotice && !error && (
+            <div className="mb-5">
+              <FormMessage variant="info">Email verified. Sign in to continue.</FormMessage>
+            </div>
+          )}
 
           {/* Error message */}
           {error && (

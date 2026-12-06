@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { Button, FormMessage, Input, Spinner } from '@/components/ui';
+import { FormMessage, Input, SlideSubmit, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError, formatValidationMessage } from '@/lib/api';
 import { forgotPasswordApi } from '@/lib/auth';
@@ -45,6 +45,7 @@ export default function ForgotPasswordPage() {
       setSubmitting(true);
       const message = await forgotPasswordApi(trimmedEmail);
       setStatusMessage(message);
+      router.push(`/reset-password?email=${encodeURIComponent(trimmedEmail)}`);
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         if (err.status === 503) {
@@ -94,10 +95,10 @@ export default function ForgotPasswordPage() {
               Reset your <span className={styles.titleAccent}>password</span>
             </h2>
             <p className={styles.subtitle}>
-              Enter the email you registered with and we will send a reset link if an account exists.
+              Enter the email you registered with and we will send a 6-digit reset code if an account exists.
             </p>
             <p className={styles.nextNote}>
-              What happens next: check your inbox and spam folder. The link works once and expires after a short time.
+              What happens next: check your inbox and spam folder. The code works once and expires after 10 minutes.
             </p>
           </div>
 
@@ -127,16 +128,12 @@ export default function ForgotPasswordPage() {
               error={fieldError || undefined}
             />
 
-            <Button
-              type="submit"
-              variant="primary"
-              block
-              hasBadge
+            <SlideSubmit
+              label="Send reset code"
+              loadingLabel="Sending reset code"
               loading={submitting}
               disabled={submitting}
-            >
-              {submitting ? 'Sending reset link' : 'Send reset link'}
-            </Button>
+            />
           </form>
 
           <div className={styles.footerLinks}>

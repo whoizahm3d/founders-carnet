@@ -11,6 +11,27 @@ import type {
 const TOKEN_KEY = 'carnet_token';
 const USER_KEY = 'carnet_user';
 const REMEMBER_KEY = 'carnet_remember';
+const AUTH_METHOD_KEY = 'carnet_auth_method';
+
+export type AuthMethod = 'password' | 'oauth';
+
+export function getAuthMethod(): AuthMethod {
+  if (typeof window === 'undefined') return 'password';
+  try {
+    return window.sessionStorage.getItem(AUTH_METHOD_KEY) === 'oauth' ? 'oauth' : 'password';
+  } catch {
+    return 'password';
+  }
+}
+
+export function setAuthMethod(method: AuthMethod): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(AUTH_METHOD_KEY, method);
+  } catch {
+    /* storage unavailable */
+  }
+}
 
 export interface AuthResponse {
   token: string;
@@ -95,6 +116,7 @@ export const authStorage = {
       window.sessionStorage.removeItem(TOKEN_KEY);
       window.sessionStorage.removeItem(USER_KEY);
       window.sessionStorage.removeItem('carnet_oauth_pending');
+      window.sessionStorage.removeItem(AUTH_METHOD_KEY);
     } catch {
       /* storage unavailable */
     }
@@ -129,6 +151,7 @@ export async function loginApi(credentials: LoginCredentials): Promise<AuthRespo
   });
 
   const user = mapBackendUser(userRes);
+  setAuthMethod('password');
   authStorage.setSession(tokenRes.access_token, user, !!credentials.rememberMe);
 
   return {
@@ -185,6 +208,18 @@ export async function resetPasswordApi(token: string, newPassword: string): Prom
   await api.post<void>(
     '/auth/reset-password',
     { token, new_password: newPassword },
+    { skipAuthRedirect: true }
+  );
+}
+
+export async function resetPasswordByCodeApi(
+  email: string,
+  code: string,
+  newPassword: string
+): Promise<void> {
+  await api.post<void>(
+    '/auth/reset-password/code',
+    { email: email.trim(), code: code.trim(), new_password: newPassword },
     { skipAuthRedirect: true }
   );
 }

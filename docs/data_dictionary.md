@@ -4,7 +4,7 @@ Generated from SQLAlchemy `Base.metadata` on 2026-11-29 and updated for migratio
 
 Implementation choice: Option A, regenerate this dictionary from real models; the report schema is tracked separately in the schema gap report.
 
-Physical SQLAlchemy tables: 28
+Physical SQLAlchemy tables: 30
 
 | Physical table | Columns (name: type; nullable; foreign key) |
 |---|---|
@@ -26,6 +26,7 @@ Physical SQLAlchemy tables: 28
 | `oauth_identities` | `id`: INTEGER; required; `user_id`: INTEGER; required; FK `users.id`; `provider`: VARCHAR(40); required; `provider_subject`: VARCHAR(255); required; `created_at`: DATETIME; required |
 | `oauth_login_states` | `id`: INTEGER; required; `provider`: VARCHAR(40); required; `state_hash`: VARCHAR(64); required; `expires_at`: DATETIME; required; `used_at`: DATETIME; nullable; `created_at`: DATETIME; required |
 | `password_reset_tokens` | `id`: INTEGER; required; `user_id`: INTEGER; required; FK `users.id`; `token_hash`: VARCHAR(64); required; `expires_at`: DATETIME; required; `used_at`: DATETIME; nullable; `created_at`: DATETIME; required |
+| `password_reset_codes` | `id`: INTEGER; required; `user_id`: INTEGER; required; FK `users.id`; `code_hash`: VARCHAR(64); required; `expires_at`: DATETIME; required; `attempts`: INTEGER; required; `consumed_at`: DATETIME; nullable; `created_at`: DATETIME; required |
 | `email_verification_codes` | `id`: INTEGER; required; `user_id`: INTEGER; required; FK `users.id`; `code_hash`: VARCHAR(64); required; `expires_at`: DATETIME; required; `attempts`: INTEGER; required; `consumed_at`: DATETIME; nullable; `created_at`: DATETIME; required |
 | `pitch_sessions` | `id`: INTEGER; required; `user_id`: INTEGER; required; FK `users.id`; `startup_id`: INTEGER; required; FK `startups.id`; `persona`: VARCHAR(100); required; `status`: VARCHAR(20); required; `scores`: JSON; nullable; `rubric_version`: VARCHAR(50); required; `created_at`: DATETIME; required; `completed_at`: DATETIME; nullable |
 | `pitch_turns` | `id`: INTEGER; required; `session_id`: INTEGER; required; FK `pitch_sessions.id`; `turn_number`: INTEGER; required; `speaker`: VARCHAR(20); required; `content`: TEXT; required; `created_at`: DATETIME; required |

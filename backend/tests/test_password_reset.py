@@ -30,7 +30,7 @@ def _register(email: str):
 
 
 def _smtp_settings():
-    return SimpleNamespace(
+    return SimpleNamespace(secret_key=str(2**64) * 2, 
         smtp_host="smtp.example.com",
         smtp_port=587,
         smtp_from_email="no-reply@example.com",
@@ -97,6 +97,7 @@ def test_forgot_password_is_generic_and_reset_invalidates_old_session(monkeypatc
 
 def test_forgot_password_replaces_unused_token_and_smtp_failure_is_generic(monkeypatch):
     import app.routes.password_reset as password_reset_routes
+    monkeypatch.setattr(password_reset_routes, "RESET_RESEND_COOLDOWN_SECONDS", 0)
 
     raw_tokens = []
     monkeypatch.setattr(password_reset_routes, "get_settings", _smtp_settings)
@@ -132,7 +133,7 @@ def test_forgot_password_requires_email_configuration_before_lookup(monkeypatch)
     monkeypatch.setattr(
         password_reset_routes,
         "get_settings",
-        lambda: SimpleNamespace(
+        lambda: SimpleNamespace(secret_key=str(2**64) * 2, 
             smtp_host=None, smtp_from_email=None, password_reset_url=None
         ),
     )

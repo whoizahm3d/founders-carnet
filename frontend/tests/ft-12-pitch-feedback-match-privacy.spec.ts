@@ -6,6 +6,7 @@ const SESSION_USER = JSON.stringify({
   email: 'bilal@example.com',
   role: 'founder',
   fullName: 'Bilal Ahmed',
+  emailVerified: true,
 });
 
 const STARTUP_STUB = {

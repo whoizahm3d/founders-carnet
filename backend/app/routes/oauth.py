@@ -16,6 +16,7 @@ from app.database import get_db
 from app.models import ConsentRecord, OAuthIdentity, OAuthLoginState, User
 from app.oauth_schemas import OAuthStateRead
 from app.rate_limiter import AUTH_LIMIT, limiter
+from app.routes.email_verification import issue_and_send_verification
 from app.schemas import AuthSessionResponse, LinkedInSignInRequest, UserRead, UserRole
 from app.security import create_access_token, hash_password
 from app.services.oauth import (
@@ -148,7 +149,8 @@ def _sign_in(
     try:
         identity_data = provider.authenticate(payload.authorization_code)
     except OAuthAuthenticationError as exc:
-        raise HTTPException(status_code=401, detail="OAuth authentication failed") from exc
+        detail = str(exc) if "GitHub did not share a verified email" in str(exc) else "OAuth authentication failed"
+        raise HTTPException(status_code=401, detail=detail) from exc
     except OAuthProviderUnavailable as exc:
         raise HTTPException(status_code=503, detail="OAuth provider is temporarily unavailable") from exc
     if not identity_data.email_verified:
@@ -177,9 +179,7 @@ def _sign_in(
         if not user.is_active or user.role != role:
             raise HTTPException(status_code=409, detail="OAuth identity cannot be used for this role")
         if user.email_verified_at is None:
-            user.email_verified_at = now
-            session.commit()
-            session.refresh(user)
+            issue_and_send_verification(session, user)
         response.status_code = status.HTTP_200_OK
         return _session_response(user)
 
@@ -202,8 +202,6 @@ def _sign_in(
         ) is not None:
             raise HTTPException(status_code=409, detail="OAuth provider is linked to another identity")
         user = existing
-        if user.email_verified_at is None:
-            user.email_verified_at = now
     else:
         user = User(
             email=normalized_email,
@@ -211,7 +209,7 @@ def _sign_in(
             hashed_password=hash_password(secrets.token_urlsafe(32)),
             role=role,
             is_active=True,
-            email_verified_at=now,
+            email_verified_at=None,
         )
         session.add(user)
         session.flush()
@@ -237,6 +235,8 @@ def _sign_in(
         session.rollback()
         raise HTTPException(status_code=409, detail="OAuth identity is already linked") from exc
     session.refresh(user)
+    if user.email_verified_at is None:
+        issue_and_send_verification(session, user)
     response.status_code = status.HTTP_201_CREATED if existing is None else status.HTTP_200_OK
     return _session_response(user)
 

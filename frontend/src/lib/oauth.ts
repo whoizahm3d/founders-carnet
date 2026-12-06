@@ -1,5 +1,5 @@
 import { api, ApiError } from '@/lib/api';
-import { authStorage, mapBackendUser } from '@/lib/auth';
+import { authStorage, mapBackendUser, setAuthMethod } from '@/lib/auth';
 import type { BackendUserRead, User } from '@/types/auth';
 
 export type OAuthProvider = 'google' | 'github' | 'linkedin';
@@ -104,7 +104,7 @@ export async function startOAuthSignIn(
     scope: config.scope,
   });
 
-  if (provider === 'google') {
+  if (provider === 'google' || provider === 'github') {
     params.set('prompt', 'select_account');
   }
 
@@ -167,6 +167,7 @@ export async function completeOAuthSignIn(
   const remember = typeof pending.remember === 'boolean' ? pending.remember : false;
 
   const user = mapBackendUser(backendUser);
+  setAuthMethod('oauth');
   authStorage.setSession(sessionRes.access_token, user, remember);
 
   if (typeof window !== 'undefined') {

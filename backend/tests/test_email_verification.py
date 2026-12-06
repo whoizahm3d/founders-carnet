@@ -217,8 +217,16 @@ def test_resend_verification_for_verified_returns_204(monkeypatch):
     assert len(sent) == 1
 
 
-def test_oauth_user_is_verified(monkeypatch):
+def test_first_time_oauth_user_requires_code_verification(monkeypatch):
+    import app.routes.email_verification as ev_routes
     import app.routes.oauth as oauth_routes
+
+    sent = []
+    monkeypatch.setattr(
+        ev_routes,
+        "_send_verification_email",
+        lambda email, raw_token, raw_code=None: sent.append((email, raw_token, raw_code)),
+    )
 
     class FakeGoogleProvider:
         def authenticate(self, _code: str):
@@ -243,14 +251,16 @@ def test_oauth_user_is_verified(monkeypatch):
     )
     assert sign_in.status_code == 201
     body = sign_in.json()
-    assert body["user"]["email_verified"] is True
+    assert body["user"]["email_verified"] is False
+    assert len(sent) == 1
+    assert sent[0][2] is not None and len(sent[0][2]) == 6
 
     me = client.get(
         "/api/v1/users/me",
         headers={"Authorization": f"Bearer {body['access_token']}"},
     )
     assert me.status_code == 200
-    assert me.json()["email_verified"] is True
+    assert me.json()["email_verified"] is False
 
 
 def test_users_me_exposes_email_verified(monkeypatch):

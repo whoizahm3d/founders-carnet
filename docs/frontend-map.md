@@ -11,10 +11,10 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 | `/` | `src/app/(public)/page.tsx` |
 | `/login` | `src/app/(auth)/login/page.tsx` |
 | `/register` | `src/app/(auth)/register/page.tsx` |
-| `/forgot-password` | `src/app/(auth)/forgot-password/page.tsx` — password reset request form with `ForgotPassword.module.css`, generic 202 status, 422/429/503 alerts, signed-in redirect |
-| `/reset-password` | `src/app/(auth)/reset-password/page.tsx` — token-based password reset wrapped in `<Suspense>`, strips token from URL via `replaceState`, 8-128 char & match validation, `ResetPassword.module.css` |
-| `/verify-email` | `src/app/(auth)/verify-email/page.tsx` — link-based email verification wrapped in `<Suspense>`, strips token via `replaceState`, supports resend when signed in, `VerifyEmail.module.css` |
-| `/auth/callback/[provider]` | `src/app/auth/callback/[provider]/page.tsx` — public OAuth callback for `google`, `github`, and `linkedin` wrapped in `<Suspense>`, validates state, exchanges code with `X-OAuth-State`, redirects to role dashboard |
+| `/forgot-password` | `src/app/(auth)/forgot-password/page.tsx` — password reset request form with `ForgotPassword.module.css` and `SlideSubmit`, redirects to `/reset-password?email=...` on 202, 422/429/503 alerts, signed-in redirect |
+| `/reset-password` | `src/app/(auth)/reset-password/page.tsx` — 6-digit code reset (`?email=...`) and token link reset (`?token=...`) wrapped in `<Suspense>`, `SlideSubmit`, `PasswordStrength`, 60s resend cooldown, `ResetPassword.module.css` |
+| `/verify-email` | `src/app/(auth)/verify-email/page.tsx` — 6-digit code entry (`SlideSubmit`, 60s resend cooldown, 503 Try again) and link-based verification wrapped in `<Suspense>`, routes email/password users to `/login` and OAuth users to role dashboard |
+| `/auth/callback/[provider]` | `src/app/auth/callback/[provider]/page.tsx` — public OAuth callback for `google`, `github`, and `linkedin` wrapped in `<Suspense>`, validates state, exchanges code with `X-OAuth-State`, redirects unverified users to `/verify-email` and verified users to role dashboard |
 | `/privacy` | `src/app/(public)/privacy/page.tsx` |
 | `/terms` | `src/app/(public)/terms/page.tsx` |
 | `/founder/dashboard` | `src/app/(dashboard)/founder/dashboard/page.tsx` |
@@ -82,7 +82,7 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 - **PageHeader / FormattedHeading** `PageHeader.tsx`: props: `text` `italicWordsCount` `onGradient`
 - **TopNav** `TopNav.tsx`: dashboard top bar; props: `user` `onLogout`; renders ROLE_NAVIGATION items + mobile menu trigger + Karachi time. Nav pills hidden below `xl` (1280 px), mobile hamburger shown below `xl`. Each nav pill and the date pill carry `whitespace-nowrap` to prevent wrapping at any supported viewport.
 - **MenuOverlay** `MenuOverlay.tsx`: full-screen mobile menu; props: `isOpen` `onClose` `items` `user` `onLogout`
-- **DashboardLayout** `DashboardLayout.tsx`: wraps all role routes; reads `useAuth`, guards unauthenticated users and cross-role routes, renders TopNav + PublicFooter compact variant
+- **DashboardLayout** `DashboardLayout.tsx`: wraps all role routes; reads `useAuth`, guards unauthenticated users to `/login`, hard-gates unverified users (except `admin`) to `/verify-email` with no dashboard content rendered, guards cross-role routes, renders TopNav + PublicFooter compact variant
 - **Sidebar** `Sidebar.tsx`: present but unused in current routing; kept for reference
 - **Footer** `Footer.tsx`: reuses PublicFooter compact variant with inverted logo, text-white/70, 48px touch targets and focus-visible rings across all dashboard screens
 

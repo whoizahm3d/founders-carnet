@@ -55,8 +55,11 @@ function OAuthCallbackContent({ provider }: { provider: OAuthProvider }) {
     completionRef.current.then(
       (user) => {
         if (active) {
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-          window.location.assign(`/${user.role}/dashboard`);
+          const target =
+            user.role === 'admin' || user.emailVerified
+              ? `/${user.role}/dashboard`
+              : '/verify-email';
+          window.location.assign(target);
         }
       },
       (err: unknown) => {

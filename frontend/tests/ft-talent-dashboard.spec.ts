@@ -208,6 +208,7 @@ async function stubUsersMe(page: import('playwright/test').Page) {
         email: 'talent@carnet.pk',
         role: 'talent',
         full_name: 'Hamza Iqbal',
+        email_verified: true,
       }),
     })
   );

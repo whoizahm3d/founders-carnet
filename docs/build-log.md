@@ -2,6 +2,18 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-06: Hard verification gate, first-time OAuth code verification, provider audit, and 6-digit password reset
+
+- **Feature and IDs:** Verify-first auth gate, OAuth first-time code verification, GitHub/LinkedIn provider audit, 6-digit password reset, `SlideSubmit` across auth forms, and visible SMTP error handling; FR-1, FR-17, FR-22, FR-23, NFR-4, NFR-5, NFR-8.
+- **Built:**
+  - **Hard verification gate & verify-first flow:** Removed the unverified banner from `DashboardLayout.tsx` and gated all dashboard routes to `/verify-email` when `!user.emailVerified` (admin and seeded demo accounts remain verified). Updated `login/page.tsx` to auto-request a fresh code and redirect unverified users to `/verify-email`, and to display `"Email verified. Sign in to continue."` when redirected from `/verify-email`. Email/password users clear their session and return to `/login` after verification; OAuth users go straight to `/${user.role}/dashboard`.
+  - **OAuth first-time verification & provider audit:** Updated `backend/app/routes/oauth.py` so new or unverified OAuth accounts stay `email_verified_at=None` and receive a 6-digit verification code (returning verified or linked verified users skip the code). Updated `backend/app/services/oauth.py` to surface `"GitHub did not share a verified email. Make one public or use another sign-in method."` on unverified GitHub emails, and updated `frontend/src/lib/oauth.ts` (`prompt=select_account` for Google and GitHub, `carnet_auth_method` tracking) and `auth/callback/[provider]/page.tsx` (redirect unverified OAuth users to `/verify-email`).
+  - **6-digit password reset:** Added Alembic migration `0027_password_reset_codes.py`, `PasswordResetCode` in `backend/app/models.py`, schema and data dictionary updates (`docs/database-schema.sql`, `docs/data_dictionary.md`), `PasswordResetCodeWrite` in `backend/app/password_reset_schemas.py`, and `POST /api/v1/auth/reset-password/code` in `backend/app/routes/password_reset.py` (10-minute expiry, 5-attempt lockout, 60-second cooldown, OAuth-only notice email, generic 202/400 responses, `token_version` invalidation).
+  - **SMTP failure visibility & SlideSubmit:** Updated `backend/app/routes/email_verification.py` to return 503 `"We could not send the email. Try again in a moment."` on authenticated resend failures, and applied `SlideSubmit` (preserving Enter key submission) to `forgot-password`, both `reset-password` modes, and `verify-email`.
+- **Tested:** Added `backend/tests/test_password_reset_code.py`, `backend/tests/test_oauth_providers.py`, `frontend/tests/ft-verification-gate.spec.ts`, and `frontend/tests/ft-reset-password-code.spec.ts`; updated `test_migrations.py`, `test_email_verification.py`, `test_email_verification_code.py`, `ft-verify-banner.spec.ts`, `ft-verify-email-code.spec.ts`, `ft-forgot-password.spec.ts`, `ft-reset-password.spec.ts`, `ft-oauth-callback.spec.ts`, and default `/users/me` stubs. Not run per write-only instruction.
+- **Cut or partial:** None.
+- **Differs from the report:** No.
+
 ## 2026-12-05: Remaining frontend/backend polish, profile completion, name validation, OAuth chooser, and 6-digit email verification
 
 - **Feature and IDs:** Profile completion, readiness chronological ordering, display wording, person name validation, visible logout, Google account chooser, 6-digit email verification, and Playwright spec updates; FR-1, FR-2, FR-17, FR-22, FR-23, NFR-4, NFR-5, NFR-6.

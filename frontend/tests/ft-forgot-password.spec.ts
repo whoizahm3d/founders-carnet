@@ -1,9 +1,3 @@
-/**
- * FT-forgot-password: Forgot password flow tests.
- * Covers: login link navigation to /forgot-password, forgot success generic message & payload,
- * 503 service unavailable alert, and 429 rate limit alert.
- */
-
 import { test, expect } from 'playwright/test';
 
 test.describe('Forgot password flow', () => {
@@ -17,7 +11,9 @@ test.describe('Forgot password flow', () => {
     await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
   });
 
-  test('submitting a valid email sends { email } and displays the generic 202 message', async ({ page }) => {
+  test('submitting a valid email sends { email } and navigates to /reset-password?email=...', async ({
+    page,
+  }) => {
     let captured = false;
     let capturedEmail: unknown = null;
 
@@ -30,7 +26,7 @@ test.describe('Forgot password flow', () => {
           status: 202,
           contentType: 'application/json',
           body: JSON.stringify({
-            message: 'If an account exists for that email, a password reset link has been sent.',
+            message: 'If an account exists, reset instructions will be sent.',
           }),
         });
         return;
@@ -39,16 +35,13 @@ test.describe('Forgot password flow', () => {
     });
 
     await page.goto('/forgot-password');
-    await page.getByLabel('Email address').fill('founder@example.com');
-    await page.getByRole('button', { name: 'Send reset link' }).click();
+    const emailInput = page.getByLabel('Email address');
+    await emailInput.fill('founder@example.com');
+    await emailInput.press('Enter');
 
     await expect.poll(() => captured).toBe(true);
     expect(capturedEmail).toBe('founder@example.com');
-
-    await expect(page.locator('[role="status"]').filter({ hasText: /\S/ }).first()).toContainText(
-      'If an account exists for that email, a password reset link has been sent.'
-    );
-    await expect(page.getByRole('link', { name: 'Back to sign in', exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/reset-password\?email=founder%40example\.com$/);
   });
 
   test('shows unavailable alert when backend returns 503', async ({ page }) => {
@@ -68,8 +61,9 @@ test.describe('Forgot password flow', () => {
     });
 
     await page.goto('/forgot-password');
-    await page.getByLabel('Email address').fill('founder@example.com');
-    await page.getByRole('button', { name: 'Send reset link' }).click();
+    const emailInput = page.getByLabel('Email address');
+    await emailInput.fill('founder@example.com');
+    await emailInput.press('Enter');
 
     await expect.poll(() => captured).toBe(true);
     await expect(page.locator('[role="alert"]').filter({ hasText: /\S/ }).first()).toContainText(
@@ -94,8 +88,9 @@ test.describe('Forgot password flow', () => {
     });
 
     await page.goto('/forgot-password');
-    await page.getByLabel('Email address').fill('founder@example.com');
-    await page.getByRole('button', { name: 'Send reset link' }).click();
+    const emailInput = page.getByLabel('Email address');
+    await emailInput.fill('founder@example.com');
+    await emailInput.press('Enter');
 
     await expect.poll(() => captured).toBe(true);
     await expect(page.locator('[role="alert"]').filter({ hasText: /\S/ }).first()).toContainText(
