@@ -6,6 +6,7 @@ const SESSION_USER = JSON.stringify({
   email: 'bilal@example.com',
   role: 'founder',
   fullName: 'Bilal Ahmed',
+  emailVerified: true,
 });
 
 const STARTUP_STUB = {
@@ -416,7 +417,7 @@ test.describe('FT-09 (Dashboard): Mobile and Desktop Viewport Overflow (Usabilit
     await expect(page.getByText('Written by a language model simulation').first()).toBeVisible();
 
     // Check matches section
-    await expect(page.getByRole('heading', { name: /Investor and mentor/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Recommended matches', exact: true })).toBeVisible();
     await expect(page.getByText('Ayesha Qureshi')).toBeVisible();
   });
 });

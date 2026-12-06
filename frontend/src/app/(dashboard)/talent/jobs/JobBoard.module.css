@@ -112,11 +112,30 @@
   gap: var(--space-6);
 }
 
+.topBarCard {
+  background-color: var(--color-card);
+  border: 1px solid var(--color-row-line);
+  border-radius: var(--radius-card);
+  padding: var(--space-4) var(--space-5);
+  box-shadow: var(--shadow-card);
+}
+
 .topBar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding-bottom: var(--space-2);
+  gap: var(--space-3);
+}
+
+.sectionCard {
+  background-color: var(--color-card);
+  border: 1px solid var(--color-row-line);
+  border-radius: var(--radius-card);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
 .rolesCount {
@@ -205,7 +224,7 @@
 
 .postedTime {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   color: var(--color-text-muted);
 }
 
@@ -220,7 +239,7 @@
   color: var(--color-text-secondary);
   border: 1px solid var(--color-row-line);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   padding: 2px var(--space-3);
   border-radius: var(--radius-pill);
 }

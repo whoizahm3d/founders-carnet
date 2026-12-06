@@ -169,11 +169,21 @@ export interface PitchScoreDetail {
   reasoning: string;
 }
 
+export interface AdvisorSummary {
+  key_takeaways: string[];
+  what_went_well: string[];
+  what_to_improve: string[];
+  next_steps: string[];
+}
+
 export interface PitchScores {
   clarity?: PitchScoreDetail;
   confidence?: PitchScoreDetail;
   content?: PitchScoreDetail;
+  specificity?: PitchScoreDetail;
+  evidence?: PitchScoreDetail;
   note?: string;
+  summary?: AdvisorSummary;
 }
 
 export type PitchSessionStatus = 'active' | 'incomplete' | 'completed';
@@ -190,4 +200,18 @@ export interface PitchSessionRead {
   turns_used?: number;
   max_turns?: number;
   turns: PitchTurnRead[];
+}
+
+export type ActionItemStatus = 'todo' | 'done';
+
+export interface ActionItemRead {
+  id: number;
+  user_id: number;
+  startup_id: number;
+  session_id: number | null;
+  session_persona: string | null;
+  text: string;
+  status: ActionItemStatus;
+  created_at: string;
+  completed_at: string | null;
 }

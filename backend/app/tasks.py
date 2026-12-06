@@ -16,6 +16,7 @@ from app.services.feature_ai import get_encoder
 from app.services.llm_cache import clear_structured_response_cache
 from app.services.matching import profile_match_text
 from app.services.resume_optimizer import delete_resume_pdf
+from app.services.user_photo import delete_user_photo
 
 logger = get_task_logger(__name__)
 standard_logger = logging.getLogger(__name__)
@@ -103,7 +104,7 @@ def index_compliance_corpus() -> dict[str, int]:
     max_retries=5,
 )
 def purge_due_accounts(cutoff_iso: str | None = None, batch_size: int = 100) -> int:
-    """Purge disabled accounts whose 30-day deletion window has elapsed (NFR-10, NFR-11)."""
+    """Purge soft-deleted accounts whose grace window has elapsed (NFR-10, NFR-11)."""
     if not 1 <= batch_size <= 1000:
         raise ValueError("batch_size must be between 1 and 1000")
     cutoff = _parse_cutoff(cutoff_iso)
@@ -128,6 +129,8 @@ def purge_due_accounts(cutoff_iso: str | None = None, batch_size: int = 100) -> 
                 )
             ).all()
             clear_structured_response_cache(user.id)
+            if user.photo_path:
+                delete_user_photo(user.photo_path)
             for storage_key in resume_keys:
                 delete_resume_pdf(storage_key)
             session.delete(user)

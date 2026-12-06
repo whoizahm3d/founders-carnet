@@ -45,6 +45,12 @@ class Settings(BaseSettings):
         le=168,
         validation_alias="EMAIL_VERIFICATION_TTL_HOURS",
     )
+    account_deletion_grace_days: int = Field(
+        default=14,
+        ge=1,
+        le=365,
+        validation_alias=AliasChoices("ACCOUNT_DELETION_GRACE_DAYS", "account_deletion_grace_days"),
+    )
     google_oauth_client_id: str | None = Field(default=None, validation_alias="GOOGLE_OAUTH_CLIENT_ID")
     google_oauth_client_secret: SecretStr | None = Field(default=None, validation_alias="GOOGLE_OAUTH_CLIENT_SECRET")
     google_oauth_redirect_uri: str | None = Field(default=None, validation_alias="GOOGLE_OAUTH_REDIRECT_URI")
@@ -121,6 +127,10 @@ class Settings(BaseSettings):
     resume_storage_dir: Path = Field(
         default=_REPOSITORY_ROOT / "backend" / ".private" / "resumes",
         validation_alias="RESUME_STORAGE_DIR",
+    )
+    photo_storage_dir: Path = Field(
+        default=_REPOSITORY_ROOT / "backend" / ".private" / "user_photos",
+        validation_alias="PHOTO_STORAGE_DIR",
     )
     llm_cache_dir: Path = Field(
         default=_REPOSITORY_ROOT / "backend" / ".private" / "llm-cache",

@@ -294,27 +294,44 @@
 }
 
 .rulerTicks {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  padding-top: var(--space-2);
+  position: relative;
+  width: 100%;
+  height: 3.5rem;
+  margin-top: var(--space-2);
   border-top: 1px solid rgba(38, 38, 38, 0.7);
 }
 
 .rulerTick {
+  position: absolute;
+  top: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
+  padding-top: var(--space-1);
 }
 
-.rulerTick:first-child {
+.rulerTickStart {
+  left: 0;
   align-items: flex-start;
   text-align: left;
 }
 
-.rulerTick:last-child {
+.rulerTickCenter {
+  transform: translateX(-50%);
+  align-items: center;
+  text-align: center;
+}
+
+.rulerTickEnd {
+  right: 0;
   align-items: flex-end;
   text-align: right;
+}
+
+.tickMark {
+  width: 1px;
+  height: 6px;
+  background-color: rgba(255, 255, 255, 0.35);
+  margin-bottom: 2px;
 }
 
 .tickNumber {

@@ -1,4 +1,5 @@
 import React from 'react';
+import { AlertCircleIcon, CheckIcon, InfoIcon } from '@/components/ui/icons';
 import styles from './FormMessage.module.css';
 
 export type FormMessageVariant = 'success' | 'error' | 'info';
@@ -21,12 +22,22 @@ export function FormMessage({
   className,
 }: FormMessageProps) {
   const role = variant === 'error' ? 'alert' : 'status';
+  const Icon =
+    variant === 'error'
+      ? AlertCircleIcon
+      : variant === 'success'
+        ? CheckIcon
+        : InfoIcon;
+
   return (
     <div
       role={role}
       className={`${styles.message} ${styles[variant]}${className ? ` ${className}` : ''}`}
     >
-      <span>{children}</span>
+      <span className={styles.icon} aria-hidden="true">
+        <Icon size={16} />
+      </span>
+      <span className={styles.content}>{children}</span>
       {onRetry && (
         <button
           type="button"

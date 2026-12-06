@@ -100,12 +100,39 @@ export interface ResumeSuggestion {
   reasoning: string;
 }
 
+export interface AtsCheckItem {
+  check: string;
+  status: 'pass' | 'fix';
+  note: string;
+}
+
+export interface KeywordMatchResult {
+  matched: string[];
+  missing: string[];
+}
+
+export interface BulletRewrite {
+  before: string;
+  after: string;
+  reason: string;
+}
+
+export interface TailoredResumeResult {
+  ats_checks: AtsCheckItem[];
+  keyword_match: KeywordMatchResult | null;
+  bullet_rewrites: BulletRewrite[];
+  summary_suggestion: string;
+  priority_fixes: string[];
+}
+
 /** Response from POST /resumes/optimize and items in GET /resumes/history (FR-5). */
 export interface ResumeOptimizationRead {
   id: number;
   status: 'complete' | 'generation_failed';
   target_role: string;
   suggestions: ResumeSuggestion[] | null;
+  job_description?: string | null;
+  tailored_result?: TailoredResumeResult | null;
   prompt_version: string;
   model_name: string;
   created_at: string;

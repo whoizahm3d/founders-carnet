@@ -48,6 +48,8 @@ def test_migrations_build_user_schema_from_empty_database():
             "oauth_identities",
             "oauth_login_states",
             "password_reset_tokens",
+            "password_reset_codes",
+            "email_verification_codes",
             "talent_profiles",
             "verification_signals",
             "llm_gateway_call_logs",
@@ -172,6 +174,8 @@ def test_migrations_build_user_schema_from_empty_database():
             "processing_consented_at",
             "status",
             "suggestions",
+            "job_description",
+            "tailored_result",
             "prompt_version",
             "model_name",
         }.issubset(
@@ -331,7 +335,7 @@ def test_migration_repairs_legacy_0016_with_existing_profile_source_hash():
 
         assert connection.execute(
             text("SELECT version_num FROM alembic_version")
-        ).scalar_one() == "0026"
+        ).scalar_one() == "0031"
         source_hash_columns = [
             column["name"]
             for column in inspect(connection).get_columns("ecosystem_profiles")

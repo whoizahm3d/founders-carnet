@@ -4,9 +4,11 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { Button, ConsentBox, FormMessage, Select, SlideSubmit, Spinner } from '@/components/ui';
+import { useToast } from '@/context/ToastContext';
+import { Button, ConsentBox, Dialog, FormMessage, Select, SlideSubmit, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError } from '@/lib/api';
+import { resendVerificationCodeApi, restoreAccountApi } from '@/lib/auth';
 import {
   startOAuthSignIn,
   oauthErrorMessage,
@@ -37,12 +39,44 @@ const OAUTH_PROVIDER_LABELS: Record<OAuthProvider, string> = {
 export default function LoginPage() {
   const router = useRouter();
   const { user, login, isLoading } = useAuth();
+  const { showToast } = useToast();
 
   useEffect(() => {
     if (!isLoading && user) {
-      router.replace(`/${user.role}/dashboard`);
+      const isVerified = user.role === 'admin' || user.emailVerified;
+      router.replace(isVerified ? `/${user.role}/dashboard` : '/verify-email');
     }
   }, [user, isLoading, router]);
+
+  const [verifiedNotice, setVerifiedNotice] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    let shouldClear = false;
+    if (params.get('verified') === '1') {
+      void Promise.resolve().then(() => setVerifiedNotice(true));
+      shouldClear = true;
+    }
+    let inactivityNotice = params.get('inactivity') === '1';
+    try {
+      if (window.sessionStorage.getItem('carnet_inactivity_notice') === '1') {
+        inactivityNotice = true;
+        window.sessionStorage.removeItem('carnet_inactivity_notice');
+      }
+    } catch {
+      // storage unavailable
+    }
+    if (inactivityNotice) {
+      void Promise.resolve().then(() =>
+        showToast('You were signed out after a period of inactivity.', 'info')
+      );
+      shouldClear = true;
+    }
+    if (shouldClear) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, [showToast]);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -54,6 +88,11 @@ export default function LoginPage() {
   const [oauthRole, setOauthRole] = useState<OAuthRole>('founder');
   const [oauthConsent, setOauthConsent] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
+  const [pendingDeletion, setPendingDeletion] = useState<{
+    scheduledFor: string;
+    restoreToken?: string;
+  } | null>(null);
+  const [restoring, setRestoring] = useState(false);
 
   useEffect(() => {
     if (!oauthPanelProvider) return;
@@ -95,10 +134,48 @@ export default function LoginPage() {
     try {
       setSubmitting(true);
       const loggedInUser = await login({ email, password, rememberMe });
+      if (!loggedInUser.emailVerified && loggedInUser.role !== 'admin') {
+        try {
+          await resendVerificationCodeApi();
+          if (typeof window !== 'undefined') {
+            window.sessionStorage.setItem(
+              'carnet_verify_notice',
+              JSON.stringify({
+                variant: 'info',
+                message: 'Sent. Check your inbox for your 6-digit verification code.',
+              })
+            );
+          }
+        } catch (resendErr: unknown) {
+          if (typeof window !== 'undefined') {
+            const msg =
+              resendErr instanceof ApiError && resendErr.detail
+                ? resendErr.detail
+                : 'We could not send the email. Try again in a moment.';
+            window.sessionStorage.setItem(
+              'carnet_verify_notice',
+              JSON.stringify({ variant: 'error', message: msg })
+            );
+          }
+        }
+        router.push('/verify-email');
+        return;
+      }
       router.push(`/${loggedInUser.role}/dashboard`);
     } catch (err: unknown) {
       if (err instanceof ApiError) {
-        if (err.status === 401) {
+        if (err.status === 403 && err.code === 'account_pending_deletion') {
+          const rawDate =
+            typeof err.data?.deletion_scheduled_for === 'string'
+              ? err.data.deletion_scheduled_for
+              : '';
+          const formattedDate = rawDate
+            ? new Date(rawDate).toLocaleDateString()
+            : '14 days from deletion';
+          const restoreToken =
+            typeof err.data?.restore_token === 'string' ? err.data.restore_token : undefined;
+          setPendingDeletion({ scheduledFor: formattedDate, restoreToken });
+        } else if (err.status === 401) {
           setError('We could not sign you in. Check your email and password and try again.');
         } else if (err.status === 429) {
           setError('Too many attempts. Wait a minute and try again.');
@@ -170,6 +247,13 @@ export default function LoginPage() {
               What happens next: after you sign in, you go straight to your role dashboard.
             </p>
           </div>
+
+          {/* Info message after email verification */}
+          {verifiedNotice && !error && (
+            <div className="mb-5">
+              <FormMessage variant="info">Email verified. Sign in to continue.</FormMessage>
+            </div>
+          )}
 
           {/* Error message */}
           {error && (
@@ -246,7 +330,7 @@ export default function LoginPage() {
                   className="h-4 w-4 rounded border-hairline text-ink cursor-pointer focus:ring-accent"
                 />
                 <span className="text-sm font-medium text-text-secondary select-none">
-                  Remember me
+                  Keep me signed in on this device
                 </span>
               </label>
             </div>
@@ -379,6 +463,68 @@ export default function LoginPage() {
               </div>
             )}
           </div>
+
+          <Dialog
+            open={pendingDeletion !== null}
+            onOpenChange={(open) => {
+              if (!open && !restoring) setPendingDeletion(null);
+            }}
+            title="Restore your account"
+            description={
+              pendingDeletion
+                ? `This account is scheduled for permanent deletion on ${pendingDeletion.scheduledFor}. Restore it?`
+                : undefined
+            }
+          >
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+              <Button
+                type="button"
+                variant="secondary"
+                className="min-h-[44px]"
+                disabled={restoring}
+                onClick={() => setPendingDeletion(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                className="min-h-[44px]"
+                loading={restoring}
+                disabled={restoring}
+                onClick={async () => {
+                  if (!pendingDeletion) return;
+                  setRestoring(true);
+                  setError('');
+                  try {
+                    const res = await restoreAccountApi({
+                      restoreToken: pendingDeletion.restoreToken,
+                      email,
+                      password,
+                      rememberMe,
+                    });
+                    setPendingDeletion(null);
+                    if (!res.user.emailVerified && res.user.role !== 'admin') {
+                      router.push('/verify-email');
+                    } else {
+                      router.push(`/${res.user.role}/dashboard`);
+                    }
+                  } catch (restoreErr: unknown) {
+                    setPendingDeletion(null);
+                    setError(
+                      restoreErr instanceof ApiError
+                        ? restoreErr.detail
+                        : 'Could not restore your account.'
+                    );
+                  } finally {
+                    setRestoring(false);
+                  }
+                }}
+              >
+                {restoring ? 'Restoring...' : 'Restore account'}
+              </Button>
+            </div>
+          </Dialog>
 
           {/* Switch to Register */}
           <div className="mt-6 text-center text-sm text-text-secondary">

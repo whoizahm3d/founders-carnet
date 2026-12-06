@@ -205,7 +205,9 @@ class GitHubOAuthProvider(_HttpOAuthProvider):
             None,
         )
         if verified_primary is None:
-            raise OAuthAuthenticationError("Provider email is not verified")
+            raise OAuthAuthenticationError(
+                "GitHub did not share a verified email. Make one public or use another sign-in method."
+            )
         return OAuthProfile(
             provider_subject=str(subject),
             email=verified_primary,

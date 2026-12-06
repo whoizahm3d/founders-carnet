@@ -1,31 +1,30 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Badge, Button, DossierStrip, FormMessage, Input, PasswordStrength, Spinner } from '@/components/ui';
+import { Badge, Button, FormMessage, Input, PasswordStrength, Spinner } from '@/components/ui';
+import { ProfilePhotoControl } from '@/components/ui/ProfilePhotoControl';
 import { EyeIcon, EyeOffIcon } from '@/components/ui/icons';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { ApiError } from '@/lib/api';
+import { getRoleDisplayLabel } from '@/lib/roles';
 import { validatePersonName } from '@/lib/validation';
 import {
   changePasswordApi,
+  getAuthMethod,
   requestAccountDeletionApi,
   resendVerificationApi,
   updateProfileNameApi,
 } from '@/lib/auth';
 import styles from './AccountSettings.module.css';
 
-function formatRoleLabel(role: string): string {
-  if (!role) return 'User';
-  if (role === 'founder') return 'Startup founder';
-  if (role === 'talent') return 'Job seeker';
-  return role.charAt(0).toUpperCase() + role.slice(1);
-}
-
 export function AccountSettings() {
   const router = useRouter();
   const { user, isLoading } = useAuth();
+  const { showToast } = useToast();
 
   const [draftName, setDraftName] = useState<string | null>(null);
   const [fullNameError, setFullNameError] = useState('');
@@ -79,7 +78,7 @@ export function AccountSettings() {
       setProfileSaving(true);
       await updateProfileNameApi(trimmed);
       setDraftName(null);
-      setProfileSuccess('Profile details updated.');
+      showToast('Profile details updated.', 'success');
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         if (err.status === 429) {
@@ -103,7 +102,7 @@ export function AccountSettings() {
     try {
       setResendSending(true);
       const msg = await resendVerificationApi();
-      setResendSuccess(msg || 'Verification email sent. Check your inbox.');
+      showToast(msg || 'Verification email sent. Check your inbox.', 'info');
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 429) {
         setResendError('Too many requests. Please wait a moment and try again.');
@@ -141,7 +140,7 @@ export function AccountSettings() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setPasswordSuccess('Your password has been updated.');
+      showToast('Your password has been updated.', 'success');
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         if (err.status === 400) {
@@ -177,17 +176,10 @@ export function AccountSettings() {
     }
   };
 
-  const roleLabel = formatRoleLabel(user.role);
+  const roleLabel = getRoleDisplayLabel(user.role);
 
   return (
     <div className={styles.container}>
-      <DossierStrip
-        label={`${roleLabel} Workspace`}
-        context={`${roleLabel.toUpperCase()} ACCOUNT SETTINGS`}
-        noticeLabel="Account"
-        noticeText="Manage your name, email verification, and password"
-      />
-
       <PageHeader
         title="Account settings"
         subtitle="Update your display name, check email verification, and manage your password."
@@ -210,6 +202,8 @@ export function AccountSettings() {
           {profileSuccess && (
             <FormMessage variant="success">{profileSuccess}</FormMessage>
           )}
+
+          <ProfilePhotoControl />
 
           <form onSubmit={handleProfileSubmit} noValidate className="space-y-4">
             <Input
@@ -407,6 +401,64 @@ export function AccountSettings() {
               </Button>
             </div>
           </form>
+
+          <div className="pt-4 border-t border-row-line space-y-2">
+            <h3 className="text-sm font-semibold text-ink">Password tips</h3>
+            <ul className="space-y-1.5 text-sm text-text-secondary list-disc pl-5">
+              <li>Use at least 8 characters with a mix of letters, numbers, and symbols.</li>
+              <li>Avoid reusing passwords you use on other websites or accounts.</li>
+              <li>Changing your password signs out your other active sessions.</li>
+            </ul>
+          </div>
+        </section>
+      </div>
+
+      {/* Sign-in method and Privacy & data */}
+      <div className={styles.grid}>
+        <section aria-label="Sign-in method" className={`${styles.card} h-full justify-between`}>
+          <div>
+            <h2 className={styles.cardTitle}>Sign-in method</h2>
+            <p className={styles.cardSubtitle}>
+              How you currently authenticate to this account.
+            </p>
+          </div>
+          <div className={styles.readOnlyRow}>
+            <span className={styles.label}>Current session</span>
+            <span className={styles.readOnlyValue}>
+              {getAuthMethod() === 'oauth'
+                ? 'Connected provider (Google, GitHub, or LinkedIn)'
+                : 'Email and password'}
+            </span>
+          </div>
+          <p className="text-sm text-text-muted">
+            Signed in as {user.email}.
+          </p>
+        </section>
+
+        <section aria-label="Privacy and data" className={`${styles.card} h-full justify-between`}>
+          <div>
+            <h2 className={styles.cardTitle}>Privacy and data</h2>
+            <p className={styles.cardSubtitle}>
+              How your profile details and contact information are shared.
+            </p>
+          </div>
+          <p className="text-base text-text-secondary leading-relaxed">
+            Contact details stay hidden until both sides accept an introduction request.
+          </p>
+          <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-row-line">
+            <Link
+              href="/privacy"
+              className="text-sm font-semibold text-accent-deep hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm"
+            >
+              Privacy policy
+            </Link>
+            <Link
+              href="/terms"
+              className="text-sm font-semibold text-accent-deep hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm"
+            >
+              Terms of service
+            </Link>
+          </div>
         </section>
       </div>
 
@@ -416,7 +468,7 @@ export function AccountSettings() {
           <div>
             <h2 className={styles.cardTitle}>Request account deletion</h2>
             <p className={styles.cardSubtitle}>
-              Submitting a deletion request disables your account immediately and schedules data removal after 30 days.
+              Submitting a deletion request disables your account immediately. You have a 14 day window to restore it by signing in; afterwards your account and data are permanently deleted.
             </p>
           </div>
 
@@ -438,7 +490,7 @@ export function AccountSettings() {
           ) : (
             <div className={styles.dangerBox}>
               <p className="text-sm text-ink font-medium">
-                Confirm that you want to disable this account and schedule it for deletion. You will be signed out immediately.
+                Confirm that you want to disable this account. You have 14 days to restore it by signing in, and your data will be permanently deleted afterwards. You will be signed out immediately.
               </p>
               <div className={styles.actionsRow}>
                 <Button

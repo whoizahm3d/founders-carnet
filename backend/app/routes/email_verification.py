@@ -55,7 +55,9 @@ def _dispatch_verification_email(email: str, raw_token: str, raw_code: str) -> N
         _send_verification_email(email, raw_token)
 
 
-def issue_and_send_verification(session: Session, user: User) -> None:
+def issue_and_send_verification(
+    session: Session, user: User, *, raise_on_mail_error: bool = False
+) -> None:
     """Create a single-use verification token and 6-digit code and send one email."""
     settings = get_settings()
     now = datetime.now(UTC).replace(tzinfo=None)
@@ -97,10 +99,15 @@ def issue_and_send_verification(session: Session, user: User) -> None:
     session.commit()
     try:
         _dispatch_verification_email(user.email, raw_token, raw_code)
-    except Exception as exc:  # noqa: BLE001 — verification email is best-effort.
+    except Exception as exc:
         logger.warning(
             "email_verification_send_failed error_type=%s", type(exc).__name__
         )
+        if raise_on_mail_error:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="We could not send the email. Try again in a moment.",
+            ) from exc
 
 
 def _check_resend_cooldown(session: Session, user_id: int, now: datetime) -> None:
@@ -212,7 +219,7 @@ def resend_verification_code(
 
     now = datetime.now(UTC).replace(tzinfo=None)
     _check_resend_cooldown(session, current_user.id, now)
-    issue_and_send_verification(session, current_user)
+    issue_and_send_verification(session, current_user, raise_on_mail_error=True)
     return JSONResponse(
         status_code=status.HTTP_202_ACCEPTED,
         content={"message": RESEND_MESSAGE},
@@ -236,7 +243,7 @@ def resend_verification(
 
     now = datetime.now(UTC).replace(tzinfo=None)
     _check_resend_cooldown(session, current_user.id, now)
-    issue_and_send_verification(session, current_user)
+    issue_and_send_verification(session, current_user, raise_on_mail_error=True)
     return JSONResponse(
         status_code=status.HTTP_202_ACCEPTED,
         content={"message": RESEND_MESSAGE},

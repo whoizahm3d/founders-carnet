@@ -37,6 +37,7 @@ async function stubUsersMe(page: import('playwright/test').Page) {
         email: 'hamza@example.com',
         role: 'talent',
         full_name: 'Hamza Iqbal',
+        email_verified: true,
       }),
     })
   );

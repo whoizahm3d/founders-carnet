@@ -3,13 +3,13 @@ import React from 'react';
 interface PageHeaderProps {
   /** Page title (rendered as <h1>) */
   title: string;
-  /** Gray subtitle under the title */
+  /** Subtitle under the title */
   subtitle?: string;
+  /** Small muted honesty or context caption below the subtitle */
+  caption?: string;
   /** Optional action element shown to the right of the title */
   action?: React.ReactNode;
-  /** Optional meta pill/label above title (JetBrains Mono) */
-  meta?: string;
-  /** Number of trailing words to render in Instrument Serif italic (default: 1 or 2) */
+  /** Number of trailing words to render in Instrument Serif italic (default: 1) */
   italicWordsCount?: number;
   /** Whether the header sits directly on the page background gradient (white text + yellow italic) */
   onGradient?: boolean;
@@ -53,18 +53,13 @@ export function FormattedHeading({
 export function PageHeader({
   title,
   subtitle,
+  caption,
   action,
-  meta,
   italicWordsCount = 1,
   onGradient = true,
 }: PageHeaderProps) {
   return (
     <header className="mb-8 pt-2">
-      {meta && (
-        <p className="font-mono text-xs uppercase tracking-[0.05em] text-white/60 mb-2">
-          {meta}
-        </p>
-      )}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <h1
           className={`font-sans text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight ${
@@ -86,6 +81,15 @@ export function PageHeader({
           }`}
         >
           {subtitle}
+        </p>
+      )}
+      {caption && (
+        <p
+          className={`mt-1.5 text-sm max-w-[680px] leading-relaxed ${
+            onGradient ? 'text-white/70' : 'text-text-muted'
+          }`}
+        >
+          {caption}
         </p>
       )}
     </header>

@@ -9,7 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import require_roles
+from app.feature_models import ActionItem, PitchSession
+from app.feature_schemas import ActionItemRead, ActionItemUpdate
 from app.models import FounderProfile, Startup, User
+from app.routes.intelligence import sync_session_action_items
 from app.schemas import (
     FounderProfileRead,
     FounderProfileWrite,
@@ -204,3 +207,100 @@ def update_startup(
 
 def _normalize_skills(skills: list[str]) -> list[str]:
     return list(dict.fromkeys(skill.strip() for skill in skills if skill.strip()))
+
+
+def _action_item_read(item: ActionItem, persona: str | None) -> ActionItemRead:
+    return ActionItemRead(
+        id=item.id,
+        user_id=item.user_id,
+        startup_id=item.startup_id,
+        session_id=item.session_id,
+        session_persona=persona,
+        text=item.text,
+        status=item.status,
+        created_at=item.created_at,
+        completed_at=item.completed_at,
+    )
+
+
+@router.get("/action-items", response_model=list[ActionItemRead])
+def list_my_action_items(
+    current_user: FounderDep,
+    session: SessionDep,
+) -> list[ActionItemRead]:
+    """List the founder's action plan items ordered newest first."""
+    rows = session.execute(
+        select(ActionItem, PitchSession.persona)
+        .outerjoin(PitchSession, PitchSession.id == ActionItem.session_id)
+        .where(ActionItem.user_id == current_user.id)
+        .order_by(ActionItem.created_at.desc(), ActionItem.id.desc())
+    ).all()
+    return [_action_item_read(item, persona) for item, persona in rows]
+
+
+@router.patch("/action-items/{item_id}", response_model=ActionItemRead)
+def update_my_action_item(
+    item_id: int,
+    payload: ActionItemUpdate,
+    current_user: FounderDep,
+    session: SessionDep,
+) -> ActionItemRead:
+    """Update the status (todo or done) of a founder-owned action item."""
+    item = session.scalar(
+        select(ActionItem).where(
+            ActionItem.id == item_id, ActionItem.user_id == current_user.id
+        )
+    )
+    if item is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Action item not found"
+        )
+    item.status = payload.status
+    item.completed_at = (
+        datetime.now(UTC).replace(tzinfo=None) if payload.status == "done" else None
+    )
+    session.commit()
+    session.refresh(item)
+    persona = (
+        session.scalar(
+            select(PitchSession.persona).where(PitchSession.id == item.session_id)
+        )
+        if item.session_id is not None
+        else None
+    )
+    return _action_item_read(item, persona)
+
+
+@router.post(
+    "/sessions/{session_id}/action-items",
+    response_model=list[ActionItemRead],
+    status_code=status.HTTP_201_CREATED,
+)
+def create_session_action_items(
+    session_id: int,
+    current_user: FounderDep,
+    session: SessionDep,
+) -> list[ActionItemRead]:
+    """Create deduplicated action items from a completed founder pitch/advisor session."""
+    pitch_session = session.scalar(
+        select(PitchSession).where(
+            PitchSession.id == session_id, PitchSession.user_id == current_user.id
+        )
+    )
+    if pitch_session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Pitch session not found"
+        )
+    sync_session_action_items(session, pitch_session)
+    session.commit()
+    rows = list(
+        session.scalars(
+            select(ActionItem)
+            .where(
+                ActionItem.user_id == current_user.id,
+                ActionItem.session_id == pitch_session.id,
+            )
+            .order_by(ActionItem.id.asc())
+        ).all()
+    )
+    return [_action_item_read(item, pitch_session.persona) for item in rows]

@@ -6,7 +6,7 @@ from sqlalchemy.dialects import postgresql
 
 from app.database import get_db
 from app.feature_models import ProfileVerification
-from app.feature_schemas import PitchTurnResult
+from app.feature_schemas import AdvisorSummaryResult, PitchTurnResult, TopicScoreResult
 from app.main import app
 from app.models import EcosystemProfile, Startup, User
 from app.routes.intelligence import _matching_candidates_query
@@ -58,6 +58,35 @@ class FakeGateway:
                         )
                     ]
                 }
+            )
+        if response_schema is TopicScoreResult:
+            self.pitch_requests.append(kwargs)
+            if self.fail_pitch:
+                raise RuntimeError("mock topic summary provider failure")
+            return TopicScoreResult(
+                clarity={"score": 4, "reasoning": "Clear framing of the target customer."},
+                specificity={"score": 3, "reasoning": "Named pricing tier but lacked unit cost."},
+                evidence={"score": 4, "reasoning": "Shared two pilot user interviews."},
+                key_takeaways=["Focus on unit cost alongside pricing."],
+                what_went_well=["Defined who pays for the product."],
+                what_to_improve=["Include direct cost per transaction."],
+                next_steps=[
+                    "Calculate gross margin per merchant.",
+                    "Confirm pricing with 3 paying pilots.",
+                ],
+            )
+        if response_schema is AdvisorSummaryResult:
+            self.pitch_requests.append(kwargs)
+            if self.fail_pitch:
+                raise RuntimeError("mock summary provider failure")
+            return AdvisorSummaryResult(
+                key_takeaways=["Focus on one target customer segment first."],
+                what_went_well=["Clear description of the customer workflow."],
+                what_to_improve=["Add concrete monthly revenue or pilot counts."],
+                next_steps=[
+                    "Interview 5 target customers this week.",
+                    "Update your startup profile with pilot metrics.",
+                ],
             )
         self.pitch_requests.append(kwargs)
         if self.fail_pitch:
@@ -868,3 +897,189 @@ def test_pitch_can_be_marked_incomplete_without_a_final_score():
     assert abandoned.json()["status"] == "incomplete"
     assert abandoned.json()["scores"] is None
     assert len(abandoned.json()["turns"]) == 1
+
+
+def test_advisor_session_prompts_concrete_actions_after_three_answers_and_skips_rubric_scores():
+    founder = create_user("founder-advisor@example.com", "founder")
+    startup = create_startup(founder)
+    started = client.post(
+        "/api/v1/pitch/sessions",
+        headers=founder,
+        json={
+            "startup_id": startup["id"],
+            "persona": "Startup advisor, general questions",
+        },
+    )
+    assert started.status_code == 201, started.text
+    session_id = started.json()["id"]
+    assert started.json()["max_turns"] == 20
+
+    for i in range(1, 4):
+        fake_gateway.pitch_call = 0
+        turn_resp = client.post(
+            f"/api/v1/pitch/sessions/{session_id}/turns",
+            headers=founder,
+            json={"answer": f"Founder answer {i} about our customer workflow."},
+        )
+        assert turn_resp.status_code == 200, turn_resp.text
+        assert turn_resp.json()["status"] == "active"
+
+    last_request = fake_gateway.pitch_requests[-1]
+    assert "3 or more answers" in last_request["output_instruction"]
+    assert "numbered actions" in last_request["output_instruction"]
+    assert "concrete solution or next step" in last_request["system_instruction"]
+
+    requests_before_complete = len(fake_gateway.pitch_requests)
+    completed = client.post(
+        f"/api/v1/pitch/sessions/{session_id}/complete",
+        headers=founder,
+    )
+    assert completed.status_code == 200, completed.text
+    assert len(fake_gateway.pitch_requests) == requests_before_complete + 1
+    assert fake_gateway.pitch_requests[-1]["operation"] == "pitch_summary"
+    body = completed.json()
+    assert body["status"] == "completed"
+    assert "clarity" not in body["scores"]
+    assert "confidence" not in body["scores"]
+    assert "content" not in body["scores"]
+    assert "Not scored, founder-led Q&A" in body["scores"]["note"]
+    assert body["scores"]["summary"]["key_takeaways"]
+    assert body["scores"]["summary"]["what_went_well"]
+    assert body["scores"]["summary"]["what_to_improve"]
+    assert len(body["scores"]["summary"]["next_steps"]) >= 2
+
+
+def test_topic_session_scores_clarity_specificity_evidence_and_handles_failure_fallback():
+    founder = create_user("founder-topic@example.com", "founder")
+    startup = create_startup(founder)
+    started = client.post(
+        "/api/v1/pitch/sessions",
+        headers=founder,
+        json={"startup_id": startup["id"], "persona": "Business model and pricing"},
+    )
+    assert started.status_code == 201, started.text
+    session_id = started.json()["id"]
+
+    for i in range(1, 4):
+        fake_gateway.pitch_call = 0
+        resp = client.post(
+            f"/api/v1/pitch/sessions/{session_id}/turns",
+            headers=founder,
+            json={"answer": f"Topic answer {i} with PKR pricing details."},
+        )
+        assert resp.status_code == 200
+
+    completed = client.post(
+        f"/api/v1/pitch/sessions/{session_id}/complete",
+        headers=founder,
+    )
+    assert completed.status_code == 200, completed.text
+    assert fake_gateway.pitch_requests[-1]["operation"] == "topic_summary"
+    body = completed.json()
+    assert body["status"] == "completed"
+    assert {"clarity", "specificity", "evidence", "summary", "note"}.issubset(
+        body["scores"]
+    )
+    assert body["scores"]["clarity"]["score"] == 4
+    assert body["scores"]["specificity"]["score"] == 3
+    assert body["scores"]["evidence"]["score"] == 4
+    assert "Topic answer score" in body["scores"]["note"]
+
+    # Failure fallback: completes with note and no score instead of 503
+    started_fail = client.post(
+        "/api/v1/pitch/sessions",
+        headers=founder,
+        json={"startup_id": startup["id"], "persona": "Competition and moat"},
+    )
+    fail_id = started_fail.json()["id"]
+    for i in range(1, 4):
+        fake_gateway.pitch_call = 0
+        client.post(
+            f"/api/v1/pitch/sessions/{fail_id}/turns",
+            headers=founder,
+            json={"answer": f"Competitor answer {i}."},
+        )
+
+    fake_gateway.fail_pitch = True
+    failed_complete = client.post(
+        f"/api/v1/pitch/sessions/{fail_id}/complete",
+        headers=founder,
+    )
+    assert failed_complete.status_code == 200, failed_complete.text
+    fail_body = failed_complete.json()
+    assert fail_body["status"] == "completed"
+    assert "clarity" not in fail_body["scores"]
+    assert "specificity" not in fail_body["scores"]
+    assert "evidence" not in fail_body["scores"]
+    assert "transcript is preserved" in fail_body["scores"]["note"]
+
+
+def test_advisor_session_with_fewer_than_three_answers_returns_honest_fallback():
+    founder = create_user("founder-advisor-short@example.com", "founder")
+    startup = create_startup(founder)
+    started = client.post(
+        "/api/v1/pitch/sessions",
+        headers=founder,
+        json={
+            "startup_id": startup["id"],
+            "persona": "Fundraising basics",
+        },
+    )
+    assert started.status_code == 201, started.text
+    assert "I am simulating" not in started.json()["turns"][0]["content"]
+    assert "runway" in started.json()["turns"][0]["content"].lower()
+    session_id = started.json()["id"]
+
+    fake_gateway.pitch_call = 0
+    turn_resp = client.post(
+        f"/api/v1/pitch/sessions/{session_id}/turns",
+        headers=founder,
+        json={"answer": "We plan to raise 5M PKR for 12 months of runway."},
+    )
+    assert turn_resp.status_code == 200
+
+    requests_before_complete = len(fake_gateway.pitch_requests)
+    completed = client.post(
+        f"/api/v1/pitch/sessions/{session_id}/complete",
+        headers=founder,
+    )
+    assert completed.status_code == 200, completed.text
+    assert len(fake_gateway.pitch_requests) == requests_before_complete
+    body = completed.json()
+    assert body["scores"] == {"note": "Answer at least 3 questions to get a full summary."}
+
+
+def test_advisor_session_enforces_twenty_turn_limit_without_scores():
+    founder = create_user("founder-advisor-limit@example.com", "founder")
+    startup = create_startup(founder)
+    started = client.post(
+        "/api/v1/pitch/sessions",
+        headers=founder,
+        json={
+            "startup_id": startup["id"],
+            "persona": "Startup advisor, general questions",
+        },
+    )
+    session_id = started.json()["id"]
+
+    for i in range(1, 21):
+        fake_gateway.pitch_call = 0
+        resp = client.post(
+            f"/api/v1/pitch/sessions/{session_id}/turns",
+            headers=founder,
+            json={"answer": f"Advisor question {i}"},
+        )
+        assert resp.status_code == 200, resp.text
+        if i < 20:
+            assert resp.json()["status"] == "active"
+        else:
+            assert resp.json()["status"] == "completed"
+            assert "clarity" not in resp.json()["scores"]
+            assert "Not scored, founder-led Q&A" in resp.json()["scores"]["note"]
+
+    extra = client.post(
+        f"/api/v1/pitch/sessions/{session_id}/turns",
+        headers=founder,
+        json={"answer": "Turn 21 should be rejected"},
+    )
+    assert extra.status_code == 409

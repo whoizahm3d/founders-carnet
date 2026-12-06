@@ -10,8 +10,9 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Textarea, Dialog, Spinner, DossierStrip, FormMessage } from '@/components/ui';
+import { Button, Textarea, Dialog, Spinner, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type {
@@ -38,7 +39,8 @@ function formatApiError(err: unknown, fallback: string): string {
 }
 
 export default function TalentJobBoardPage() {
-  const { user, isLoading: authLoading } = useAuth();
+  const { isLoading: authLoading } = useAuth();
+  const { showToast } = useToast();
 
   // Data states
   const [jobs, setJobs] = useState<JobListingRead[] | null>(null);
@@ -55,7 +57,6 @@ export default function TalentJobBoardPage() {
   const [savedError, setSavedError] = useState('');
   const [appsError, setAppsError] = useState('');
   const [generalError, setGeneralError] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
   const [initialLoaded, setInitialLoaded] = useState(false);
 
   // Filter states
@@ -244,7 +245,7 @@ export default function TalentJobBoardPage() {
       setApplications((prev) => [res, ...(prev ?? [])]);
       setAppliedJobIds((prev) => new Map(prev).set(res.job_id, res.status));
 
-      setSuccessMessage(`Application submitted for ${applyingJob.title}.`);
+      showToast(`Application submitted for ${applyingJob.title}.`, 'success');
       setApplyingJob(null);
       setCoverLetter('');
     } catch (err) {
@@ -262,22 +263,8 @@ export default function TalentJobBoardPage() {
     );
   }
 
-  const userInitials = user?.fullName
-    ? user.fullName
-        .split(' ')
-        .map((n: string) => n[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase()
-    : 'TC';
-
   return (
     <div className={styles.container}>
-      <DossierStrip
-        label="Job seeker workspace"
-        context="Startup roles & internships"
-        initials={userInitials}
-      />
       <PageHeader
         title="Startup tech jobs and internships"
         subtitle="Curated tech roles at verified Pakistani startups."
@@ -286,12 +273,6 @@ export default function TalentJobBoardPage() {
       {generalError && (
         <FormMessage variant="error" onRetry={handleRetry}>
           {generalError}
-        </FormMessage>
-      )}
-
-      {successMessage && (
-        <FormMessage variant="success">
-          {successMessage}
         </FormMessage>
       )}
 
@@ -366,20 +347,22 @@ export default function TalentJobBoardPage() {
         {/* Right Content Area */}
         <div className={styles.jobsArea}>
           {/* 1. Browse Open Roles Section */}
-          <section aria-labelledby="browse-heading">
-            <div className={styles.topBar}>
-              <h2 id="browse-heading" className={styles.rolesCount}>
-                {filteredJobs.length} open roles
-              </h2>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as 'newest' | 'title')}
-                className={styles.sortSelect}
-                aria-label="Sort roles"
-              >
-                <option value="newest">Newest</option>
-                <option value="title">Alphabetical</option>
-              </select>
+          <section aria-labelledby="browse-heading" className="flex flex-col gap-4">
+            <div className={styles.topBarCard}>
+              <div className={styles.topBar}>
+                <h2 id="browse-heading" className={styles.rolesCount}>
+                  {filteredJobs.length} open roles
+                </h2>
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as 'newest' | 'title')}
+                  className={styles.sortSelect}
+                  aria-label="Sort roles"
+                >
+                  <option value="newest">Newest</option>
+                  <option value="title">Alphabetical</option>
+                </select>
+              </div>
             </div>
 
             {jobsError && (
@@ -397,12 +380,12 @@ export default function TalentJobBoardPage() {
             )}
 
             {jobs && filteredJobs.length === 0 && !jobsError && (
-              <div className="p-8 text-center rounded-control border border-hairline-subtle bg-card mt-3">
-                <p className="text-sm text-text-muted">No job listings match your current filters.</p>
+              <div className="p-8 text-center rounded-card border border-row-line bg-card shadow-card">
+                <p className="text-sm text-text-secondary">No job listings match your current filters.</p>
               </div>
             )}
 
-            <div className="flex flex-col gap-4 mt-3">
+            <div className="flex flex-col gap-4">
               {filteredJobs.map((job) => {
                 const appliedStatus = appliedJobIds.get(job.id);
                 const isSaved = savedIds.has(job.id);
@@ -425,7 +408,11 @@ export default function TalentJobBoardPage() {
                         </div>
                       </div>
                       <span className={styles.postedTime}>
-                        {new Date(job.created_at).toLocaleDateString()}
+                        {new Date(job.created_at).toLocaleDateString('en-PK', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: 'numeric',
+                        })}
                       </span>
                     </div>
 
@@ -474,8 +461,8 @@ export default function TalentJobBoardPage() {
           </section>
 
           {/* 2. Saved Roles Section */}
-          <section aria-labelledby="saved-heading" className="mt-8 pt-6 border-t border-hairline-subtle">
-            <h2 id="saved-heading" className="text-lg font-bold text-ink mb-3">
+          <section aria-labelledby="saved-heading" className={styles.sectionCard}>
+            <h2 id="saved-heading" className="text-lg font-bold text-ink">
               Saved roles ({savedJobs?.length ?? 0})
             </h2>
 
@@ -494,7 +481,7 @@ export default function TalentJobBoardPage() {
             )}
 
             {savedJobs && savedJobs.length === 0 && !savedError && (
-              <p className="text-xs text-text-muted">No saved roles yet.</p>
+              <p className="text-sm text-text-secondary">No saved roles yet.</p>
             )}
 
             <div className="flex flex-col gap-3">
@@ -544,8 +531,8 @@ export default function TalentJobBoardPage() {
           </section>
 
           {/* 3. My Applications Section */}
-          <section aria-labelledby="applications-heading" className="mt-8 pt-6 border-t border-hairline-subtle">
-            <h2 id="applications-heading" className="text-lg font-bold text-ink mb-3">
+          <section aria-labelledby="applications-heading" className={styles.sectionCard}>
+            <h2 id="applications-heading" className="text-lg font-bold text-ink">
               My applications ({applications?.length ?? 0})
             </h2>
 
@@ -564,7 +551,7 @@ export default function TalentJobBoardPage() {
             )}
 
             {applications && applications.length === 0 && !appsError && (
-              <p className="text-xs text-text-muted">No applications submitted yet.</p>
+              <p className="text-sm text-text-secondary">No applications submitted yet.</p>
             )}
 
             <div className="flex flex-col gap-3">
@@ -577,7 +564,12 @@ export default function TalentJobBoardPage() {
                   <div className="flex flex-col gap-0.5 min-w-0">
                     <span className="font-semibold text-sm text-ink truncate">{app.job_title}</span>
                     <span className="text-xs text-text-muted truncate">
-                      {app.startup_name} • Applied on {new Date(app.created_at).toLocaleDateString()}
+                      {app.startup_name} • Applied on{' '}
+                      {new Date(app.created_at).toLocaleDateString('en-PK', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                      })}
                     </span>
                     {app.cover_letter && (
                       <p className="text-xs text-text-secondary italic mt-1 line-clamp-1">

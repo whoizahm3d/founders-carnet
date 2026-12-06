@@ -2,10 +2,14 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
 import { FormMessage } from '@/components/ui/FormMessage';
 import { ChevronDownIcon, ArrowRightIcon } from '@/components/ui/icons';
 import { PublicNav, PublicFooter } from '@/components/layout';
+import { useAuth } from '@/context/AuthContext';
+import { getRoleDisplayLabel } from '@/lib/roles';
 import { ProductPreview } from '@/components/landing/ProductPreview';
 import {
   ReadinessRubricExplainer,
@@ -181,20 +185,28 @@ const FAQ_ITEMS = [
   },
 ];
 
-const CLOSING_ROLE_CARDS = [
+const CLOSING_ROLE_CARDS: {
+  roleId: 'founder' | 'talent' | 'mentor' | 'investor';
+  role: string;
+  description: string;
+}[] = [
   {
+    roleId: 'founder',
     role: 'Startup founder',
     description: 'Build your startup profile, run the readiness guide, and practice your pitch.',
   },
   {
+    roleId: 'talent',
     role: 'Job seeker',
     description: 'Share your skills, refine your resume, and connect with startup founders.',
   },
   {
+    roleId: 'mentor',
     role: 'Mentor',
     description: 'Review inbound advisory requests matched to your domain background.',
   },
   {
+    roleId: 'investor',
     role: 'Investor',
     description: 'Discover verified startups aligned with your sector, stage, and PKR thesis.',
   },
@@ -216,6 +228,14 @@ const CLOSING_NEXT_STEPS = [
 ];
 
 export default function LandingPage() {
+  const router = useRouter();
+  const { user, logout } = useAuth();
+  const [mounted, setMounted] = useState(false);
+  const [roleSwitchTarget, setRoleSwitchTarget] = useState<{
+    roleId: 'founder' | 'talent' | 'mentor' | 'investor';
+    label: string;
+  } | null>(null);
+  const [signingOutForSwitch, setSigningOutForSwitch] = useState(false);
   const [noteIndex, setNoteIndex] = useState(0);
   const [noteDirection, setNoteDirection] = useState<'in' | 'out'>('in');
   const [isNotePaused, setIsNotePaused] = useState(false);
@@ -227,6 +247,40 @@ export default function LandingPage() {
   const [contactError, setContactError] = useState('');
   const [contactSuccess, setContactSuccess] = useState('');
   const prefersReducedMotionRef = useRef(false);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => setMounted(true));
+  }, []);
+
+  const hasSession = mounted && Boolean(user);
+
+  const handleJoinRole = (
+    roleId: 'founder' | 'talent' | 'mentor' | 'investor',
+    label: string
+  ) => {
+    if (!hasSession || !user) {
+      router.push(`/register?role=${roleId}`);
+      return;
+    }
+    if (user.role === roleId) {
+      router.push(`/${user.role}/dashboard`);
+      return;
+    }
+    setRoleSwitchTarget({ roleId, label });
+  };
+
+  const handleSignOutAndContinue = async () => {
+    if (!roleSwitchTarget) return;
+    const targetRole = roleSwitchTarget.roleId;
+    try {
+      setSigningOutForSwitch(true);
+      await logout();
+      setRoleSwitchTarget(null);
+      router.push(`/register?role=${targetRole}`);
+    } finally {
+      setSigningOutForSwitch(false);
+    }
+  };
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -361,23 +415,40 @@ export default function LandingPage() {
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 mt-8">
-              <Link href="/register" className="w-full sm:w-auto">
-                <Button
-                  variant="primary"
-                  size="lg"
-                  className="w-full sm:w-auto"
-                  hasBadge
-                  badgeIcon={<ArrowRightIcon size={16} direction="up-right" />}
-                  onDark
-                >
-                  Create account
-                </Button>
-              </Link>
-              <Link href="/login" className="w-full sm:w-auto">
-                <Button variant="secondary" size="lg" className="w-full sm:w-auto" onDark>
-                  Sign in
-                </Button>
-              </Link>
+              {hasSession && user ? (
+                <Link href={`/${user.role}/dashboard`} className="w-full sm:w-auto">
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    className="w-full sm:w-auto"
+                    hasBadge
+                    badgeIcon={<ArrowRightIcon size={16} direction="up-right" />}
+                    onDark
+                  >
+                    Go to my dashboard
+                  </Button>
+                </Link>
+              ) : (
+                <>
+                  <Link href="/register" className="w-full sm:w-auto">
+                    <Button
+                      variant="primary"
+                      size="lg"
+                      className="w-full sm:w-auto"
+                      hasBadge
+                      badgeIcon={<ArrowRightIcon size={16} direction="up-right" />}
+                      onDark
+                    >
+                      Create account
+                    </Button>
+                  </Link>
+                  <Link href="/login" className="w-full sm:w-auto">
+                    <Button variant="secondary" size="lg" className="w-full sm:w-auto" onDark>
+                      Sign in
+                    </Button>
+                  </Link>
+                </>
+              )}
             </div>
           </div>
 
@@ -501,13 +572,14 @@ export default function LandingPage() {
                     {card.description}
                   </p>
                 </div>
-                <Link
-                  href="/register"
-                  className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-sans font-semibold text-accent-deep hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control w-fit"
+                <button
+                  type="button"
+                  onClick={() => handleJoinRole(card.roleId, card.role)}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-sans font-semibold text-accent-deep hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control w-fit cursor-pointer"
                 >
                   <span>Join as {card.role}</span>
                   <ArrowRightIcon size={14} />
-                </Link>
+                </button>
               </div>
             ))}
           </div>
@@ -868,6 +940,47 @@ export default function LandingPage() {
 
       {/* Footer */}
       <PublicFooter />
+
+      {/* Signed-in Role Switch Confirmation Dialog */}
+      <Dialog
+        open={Boolean(roleSwitchTarget && user)}
+        onOpenChange={(open) => {
+          if (!open) setRoleSwitchTarget(null);
+        }}
+        title="Already signed in"
+      >
+        {user && roleSwitchTarget && (
+          <div className="space-y-5 pt-2">
+            <p className="text-base text-text-secondary leading-relaxed">
+              You&apos;re signed in as {user.fullName || user.email} ({getRoleDisplayLabel(user.role)}). To join as {roleSwitchTarget.label}, sign out first.
+            </p>
+            <div className="flex flex-col sm:flex-row sm:justify-end gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                className="min-h-[44px]"
+                disabled={signingOutForSwitch}
+                onClick={() => {
+                  setRoleSwitchTarget(null);
+                  router.push(`/${user.role}/dashboard`);
+                }}
+              >
+                Go to my dashboard
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                className="min-h-[44px]"
+                loading={signingOutForSwitch}
+                disabled={signingOutForSwitch}
+                onClick={() => void handleSignOutAndContinue()}
+              >
+                {signingOutForSwitch ? 'Signing out...' : 'Sign out and continue'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 }

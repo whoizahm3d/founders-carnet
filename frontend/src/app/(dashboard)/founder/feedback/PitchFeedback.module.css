@@ -301,19 +301,26 @@
 .progressItemHeader {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: baseline;
+  gap: 12px;
   font-size: var(--font-size-xs);
 }
 
 .sessionDate {
   font-family: var(--font-mono);
   color: var(--color-text-secondary);
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .sessionScore {
   font-family: var(--font-mono);
   font-weight: var(--font-weight-bold);
   color: var(--color-ink);
+  flex-shrink: 0;
+  white-space: nowrap;
+  text-align: right;
 }
 
 .checklist {

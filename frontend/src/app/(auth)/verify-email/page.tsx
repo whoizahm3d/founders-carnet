@@ -2,12 +2,14 @@
 
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { Button, FormMessage, Input, Spinner } from '@/components/ui';
+import { Button, FormMessage, Input, SlideSubmit, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError } from '@/lib/api';
 import {
+  authStorage,
+  getAuthMethod,
   resendVerificationCodeApi,
   verifyEmailApi,
   verifyEmailCodeApi,
@@ -15,6 +17,7 @@ import {
 import styles from './VerifyEmail.module.css';
 
 const RESEND_COOLDOWN_SECONDS = 60;
+const VERIFY_NOTICE_KEY = 'carnet_verify_notice';
 
 function mapVerifyError(err: unknown): string {
   if (err instanceof ApiError) {
@@ -25,7 +28,7 @@ function mapVerifyError(err: unknown): string {
       return 'Too many requests. Please wait a moment and try again.';
     }
     if (err.status === 503) {
-      return 'Email verification is not available right now. Please try again later.';
+      return err.detail || 'We could not send the email. Try again in a moment.';
     }
     if (err.status === 400 || err.status === 422) {
       return err.detail || 'Verification code or link is invalid or has expired.';
@@ -39,9 +42,11 @@ function mapVerifyError(err: unknown): string {
 }
 
 function VerifyEmailContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
 
+  const [mounted, setMounted] = useState(false);
   const [initialToken] = useState<string>(() => searchParams.get('token') ?? '');
   const [verifyState, setVerifyState] = useState<'pending' | 'success' | 'error'>('pending');
   const [errorMessage, setErrorMessage] = useState('');
@@ -58,6 +63,38 @@ function VerifyEmailContent() {
 
   const hasTokenParam = Boolean(initialToken);
   const isMissingToken = !initialToken || initialToken.trim().length < 20;
+
+  useEffect(() => {
+    void Promise.resolve().then(() => setMounted(true));
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const rawNotice = window.sessionStorage.getItem(VERIFY_NOTICE_KEY);
+      if (rawNotice) {
+        window.sessionStorage.removeItem(VERIFY_NOTICE_KEY);
+        const parsed = JSON.parse(rawNotice) as { variant?: string; message?: string };
+        const noticeText = parsed.message;
+        if (noticeText) {
+          const noticeVariant = parsed.variant;
+          void Promise.resolve().then(() => {
+            setResendState(noticeVariant === 'error' ? 'error' : 'sent');
+            setResendMessage(noticeText);
+            if (noticeVariant !== 'error' || noticeText.includes('60')) {
+              setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
+            }
+          });
+        }
+      }
+    } catch {
+      /* ignore storage errors */
+    }
+  }, []);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => setMounted(true));
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && (window.location.search || window.location.hash)) {
@@ -93,6 +130,10 @@ function VerifyEmailContent() {
   }, [initialToken, isMissingToken]);
 
   useEffect(() => {
+    void Promise.resolve().then(() => setMounted(true));
+  }, []);
+
+  useEffect(() => {
     if (cooldownSeconds <= 0) return;
     const timer = window.setInterval(() => {
       setCooldownSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
@@ -113,9 +154,21 @@ function VerifyEmailContent() {
 
     try {
       setCodeSubmitting(true);
+      const authMethod = getAuthMethod();
       await verifyEmailCodeApi(cleaned);
       setCodeSuccess('Your email address has been verified.');
       setVerifyState('success');
+
+      if (authMethod === 'oauth' && user) {
+        router.push(`/${user.role}/dashboard`);
+        return;
+      }
+
+      authStorage.clear();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('carnet:auth-updated'));
+      }
+      router.push('/login?verified=1');
     } catch (err: unknown) {
       setCodeError(mapVerifyError(err));
     } finally {
@@ -130,7 +183,7 @@ function VerifyEmailContent() {
     try {
       await resendVerificationCodeApi();
       setResendState('sent');
-      setResendMessage('Sent. Check your inbox for the 6-digit code.');
+      setResendMessage('Sent. Check your inbox.');
       setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
     } catch (err: unknown) {
       setResendState('error');
@@ -161,7 +214,7 @@ function VerifyEmailContent() {
             </h1>
           </div>
 
-          {!isMissingToken && verifyState === 'pending' ? (
+          {!mounted || (!isMissingToken && verifyState === 'pending') ? (
             <div className={styles.loadingBox}>
               <Spinner size="normal" label="Verifying your email..." />
             </div>
@@ -180,7 +233,7 @@ function VerifyEmailContent() {
             </>
           ) : user ? (
             <>
-              {!hasTokenParam && !codeError && !codeSuccess && (
+              {!hasTokenParam && !codeError && !codeSuccess && resendState === 'idle' && (
                 <div className="mb-5">
                   <FormMessage variant="info">
                     Enter the 6-digit verification code sent to {user.email}.
@@ -208,7 +261,9 @@ function VerifyEmailContent() {
 
               {resendState === 'error' && resendMessage && (
                 <div className="mb-5">
-                  <FormMessage variant="error">{resendMessage}</FormMessage>
+                  <FormMessage variant="error" onRetry={handleResend}>
+                    {resendMessage}
+                  </FormMessage>
                 </div>
               )}
 
@@ -230,15 +285,12 @@ function VerifyEmailContent() {
                 />
 
                 <div className="space-y-3">
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    block
+                  <SlideSubmit
+                    label="Verify email"
+                    loadingLabel="Verifying"
                     loading={codeSubmitting}
                     disabled={codeSubmitting}
-                  >
-                    {codeSubmitting ? 'Verifying...' : 'Verify email'}
-                  </Button>
+                  />
 
                   <Button
                     type="button"
@@ -256,12 +308,6 @@ function VerifyEmailContent() {
                   </Button>
                 </div>
               </form>
-
-              <div className="mt-5 text-center">
-                <Link href={destinationHref} className={styles.actionLink}>
-                  Continue to dashboard
-                </Link>
-              </div>
             </>
           ) : (
             <>

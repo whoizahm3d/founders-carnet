@@ -85,6 +85,7 @@ async function stubUsersMe(page: import('playwright/test').Page) {
         email: 'bilal@example.com',
         role: 'founder',
         full_name: 'Bilal Ahmed',
+        email_verified: true,
       }),
     })
   );
@@ -136,7 +137,7 @@ test.describe('Founder profile page', () => {
     await expect(page.locator('#traction-desc')).toHaveValue('12 active merchants, PKR 1.2M ARR');
     await expect(page.locator('#skills-input')).toHaveValue('Python, React');
     // Verification badge shows pending
-    await expect(page.getByText('Pending review').first()).toBeVisible();
+    await expect(page.getByText('Under review').first()).toBeVisible();
     // Submitted note is visible in read-only view
     await expect(page.locator('#submitted-verification-note')).toContainText('Please verify our registered fintech business');
     // Submit for review button is hidden when pending
@@ -256,7 +257,7 @@ test.describe('Founder profile page', () => {
     await expect(page.locator('[role="status"]')).toContainText(
       'submitted for human verification review'
     );
-    await expect(page.getByText('Pending review').first()).toBeVisible();
+    await expect(page.getByText('Under review').first()).toBeVisible();
     expect(postRequestBody).not.toBeNull();
     const recordedBody = postRequestBody as { note?: string } | null;
     expect(recordedBody?.note).toBe('We are an operating fintech company with SECP registration pending.');

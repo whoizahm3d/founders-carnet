@@ -2,6 +2,94 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-06: Signed-in landing/register guard and session safety
+
+- **Feature and IDs:** Signed-in landing role-switch dialog, `PublicNav` session-aware actions, 30-minute inactivity timeout with 60-second warning, `"Keep me signed in on this device"` checkbox, and backend token lifetime verification; FR-1, FR-17, FR-22, FR-23, NFR-4, NFR-5.
+- **Built:**
+  - `frontend/src/components/layout/PublicNav.tsx`, `frontend/src/app/page.tsx`, `frontend/src/app/(auth)/register/page.tsx`: Updated `PublicNav` to show `"Dashboard"` and `"Sign out"` when a session exists; added `?role=` preselection on `/register`; added an accessible role-switch `Dialog` on the landing page (`"You're signed in as <name> (<role label>). To join as <chosen role>, sign out first."` with `"Go to my dashboard"` and `"Sign out and continue"`, skipping when `user.role === chosenRole`).
+  - `frontend/src/hooks/useInactivityTimeout.ts`, `frontend/src/components/layout/DashboardLayout.tsx`, `frontend/src/app/(auth)/login/page.tsx`: Added single `useInactivityTimeout` hook (30-minute idle + 60-second warning dialog `"You will be signed out soon"`, cross-tab `storage` sync via `carnet_last_activity`, `"Stay signed in"` / `"Sign out now"`, redirect to `/login?inactivity=1` with toast `"You were signed out after a period of inactivity."`), and updated `/login` checkbox label to `"Keep me signed in on this device"` (default unchecked -> `sessionStorage`, checked -> `localStorage`, consistent with OAuth callback via `authStorage`).
+  - **Backend token lifetime & refresh verification:** Verified `backend/app/config.py` (`access_token_expire_minutes: int = 60 * 24`, 24 hours) and `backend/app/security.py` (`create_access_token` encodes `exp` and `ver` / `token_version`). There is no separate refresh-token endpoint; expired or invalidated tokens return `401` and redirect to `/login`. Left unchanged.
+- **Tested:** Added `frontend/tests/ft-landing-signed-in.spec.ts` and `frontend/tests/ft-session-safety.spec.ts`. Not run per code-only instruction.
+- **Cut or partial:** None.
+- **Differs from the report:** No.
+
+## 2026-12-06: Feedback row overlap, readiness improve card, and topic session scoring (batches 6 and 7)
+
+- **Feature and IDs:** Non-overlapping feedback session rows, structured `"How to improve it"` readiness card, and topic session scoring (`Clarity`, `Specificity`, `Evidence`) with unscored founder-led Q&A; FR-2, FR-3, FR-23, NFR-4, NFR-6.
+- **Built:**
+  - `backend/app/feature_schemas.py`, `backend/app/routes/intelligence.py`, `backend/tests/test_intelligence.py`: Added `TopicScoreResult` (`clarity`, `specificity`, `evidence` 1 to 5 plus summary fields) for topic sessions with 3 or more founder answers, kept `AdvisorSummaryResult` unscored for Startup advisor and General Q&A sessions, added summary fallback without 503 on topic generation failures, kept `PitchTurnResult` unchanged, and added backend tests.
+  - `frontend/src/types/founder.ts`, `frontend/src/app/(dashboard)/founder/feedback/page.tsx`, `PitchFeedback.module.css`, `founder/dashboard/page.tsx`: Rendered topic scores with `"Topic answer score, a practice guide, not a funding probability."`, rendered `"Not scored, founder-led Q&A"` and `"Practice coverage"` for advisor/Q&A sessions, updated `Recent pitch feedback` to show topic averages or `"Not scored"`, and fixed flex spacing (`gap: 12px`, `min-w-0`, `shrink-0 whitespace-nowrap`) in `Progress across sessions` and `Past sessions`.
+  - `frontend/src/app/(dashboard)/founder/readiness/page.tsx`: Filled `"How to improve it"` with intro, 5 numbered steps, and 7-dimension `"What each lowest dimension usually needs"` list.
+- **Tested:** Updated `ft-pitch-readiness-batch3.spec.ts` and added `ft-topic-scoring.spec.ts`. Not run per code-only instruction.
+- **Cut or partial:** None.
+- **Differs from the report:** No.
+
+## 2026-12-06: Bug round 1 after live test (batch 5)
+
+- **Feature and IDs:** Pitch chat header/composer width, topic-specific openers, non-scored advisor/topic summary feedback, feedback toggles and past sessions, dashboard alignment and `"Recommended matches"`, dark profile headers (single avatar) and sidebar guides, settings alignment/cards, unified readiness levels, landing example readiness card, and `/verify-email` hydration fix; FR-1, FR-2, FR-3, FR-6, FR-17, FR-22, FR-23, NFR-4, NFR-6.
+- **Built:**
+  - `backend/app/feature_schemas.py`, `backend/app/routes/intelligence.py`, `backend/tests/test_intelligence.py`: Added topic-specific opening messages (removing `"I am simulating a <topic>"`), `AdvisorSummaryResult` structured non-scored feedback summary (`key_takeaways`, `what_went_well`, `what_to_improve`, `next_steps`) for advisor/Q&A/topic sessions with `>= 3` answers, honest fallback (`"Answer at least 3 questions to get a full summary."`) for `< 3` answers, and updated/added backend tests.
+  - `frontend/src/app/(dashboard)/founder/pitch/page.tsx`: Closed `chatHeader` so the header sits at the top and messages/starter prompts/composer span full card width.
+  - `frontend/src/app/(dashboard)/founder/feedback/page.tsx` & `src/types/founder.ts`: Added collapsible `Session questions` and `Transcript` toggles, `"Session type:"` label for non-investor sessions, `AdvisorSummary` rendering, and `"Past sessions"` selector with `?session=<id>`.
+  - `frontend/src/lib/readiness.ts`, `founder/readiness/page.tsx`, `founder/dashboard/page.tsx`, `LandingSections.tsx`: Unified `READINESS_LEVELS` (`Foundational`, `Emerging`, `Traction ready`, `Scale`, `Institutional`), split readiness guide into 5 equal-height cards, replaced `"7 Vectors Calibrated"` with `"7 dimensions scored"`, aligned `Next actions` and `Recent pitch feedback` cards, showed `"Not scored"` for unscored sessions, renamed matches heading to `"Recommended matches"` with `"How matches work"` side block when `< 3` matches, and added the dark `"Example readiness score"` card on the landing page.
+  - `frontend/src/components/ui/ProfileHeroCard.tsx`, `ProfileSidebarGuides.tsx`, `founder/profile/page.tsx`, `talent/profile/page.tsx`, `mentor/profile/page.tsx`, `investor/profile/page.tsx`: Applied dark readiness-style single-avatar header (no upload button on profile pages) and right-column `Profile completeness`, `What others see`, and `Tips for a strong profile` cards.
+  - `frontend/src/components/account/AccountSettings.tsx`: Equal-height top cards plus `"Sign-in method"` and `"Privacy and data"` cards.
+  - `frontend/src/app/(auth)/verify-email/page.tsx`, `forgot-password/page.tsx`, `reset-password/page.tsx`: Added post-mount `mounted` gate so SSR and initial client render match without hydration errors.
+- **Tested:** Added `frontend/tests/ft-bugfix-batch5.spec.ts` and updated `ft-profile-clean.spec.ts` and `ft-pitch-readiness-batch3.spec.ts`. Not run per code-only instruction.
+- **Cut or partial:** None.
+- **Differs from the report:** No.
+
+## 2026-12-06: Profile photo upload, profile cleanup, dashboard guide, and landing restyle (batch 4)
+
+- **Feature and IDs:** Profile photo upload (JPG, PNG, WebP up to 2 MB), profile header/layout cleanup, dashboard `PlatformGuideCard`, and landing rubric/sample-match layout; FR-1, FR-6, FR-17, FR-22, FR-23, NFR-4, NFR-6.
+- **Built:**
+  - `backend/alembic/versions/0028_user_photo_path.py`, `backend/app/models.py`, `backend/app/schemas.py`, `backend/app/config.py`, `backend/app/services/user_photo.py`, `backend/app/routes/accounts.py`, `docs/data_dictionary.md`: Added `users.photo_path`, `has_photo`/`photo_url` on `UserRead`, magic-byte validated `POST /api/v1/users/me/photo`, authenticated `GET /api/v1/users/me/photo`, and `DELETE /api/v1/users/me/photo`.
+  - `backend/tests/test_user_photo.py`: Added tests for upload, get, replace, delete, unauthenticated access, wrong type/spoofed signature, and oversize limit.
+  - `frontend/src/types/auth.ts`, `frontend/src/lib/auth.ts`, `frontend/src/components/ui/UserAvatar.tsx`, `ProfilePhotoControl.tsx`, `TopNav.tsx`, `MenuOverlay.tsx`, `AccountSettings.tsx`: Added in-memory object-URL avatar loading with initials fallback and upload/remove controls in settings and all 4 role profile pages.
+  - `frontend/src/app/(dashboard)/founder/profile/page.tsx`, `talent/profile/page.tsx`, `mentor/profile/page.tsx`, `investor/profile/page.tsx`: Removed dummy `"Chief Executive"` / `"Verified Account"` text, moved profile summary to full width above the 2-column grid, used solid high-contrast status surfaces, and showed real status chips (`Not submitted`, `Under review`, `Approved`).
+  - `frontend/src/components/ui/PlatformGuideCard.tsx` and role dashboards (`founder`, `talent`, `mentor`, `investor`): Added static honest platform guide and role-specific tips.
+  - `frontend/src/components/landing/LandingSections.tsx`: Restyled `"1 to 5 rubric scale"` as a dark glass card and stretched the sample match card to match the right-column blocks.
+- **Tested:** Added `frontend/tests/ft-profile-photo.spec.ts` and `frontend/tests/ft-profile-clean.spec.ts`. Not run per code-only instruction.
+- **Cut or partial:** None.
+- **Differs from the report:** No.
+
+## 2026-12-06: Pitch practice, advisor behavior, session feedback, and readiness guide (batch 3)
+
+- **Feature and IDs:** Pitch practice layout, session types, advisor concrete-action prompt and no-score rule, two-column session feedback, and structured readiness guide; FR-2, FR-3, FR-23, NFR-4, NFR-6.
+- **Built:**
+  - `backend/app/routes/intelligence.py`: Updated `_is_advisor_persona` and `_build_pitch_turn_system_instruction` so advisor/Q&A sessions instruct 2 to 4 concrete numbered next-step actions after 3 to 5 founder answers (with at most one short follow-up question), and skip rubric scoring on completion (`{"note": ...}` only, no `clarity`/`confidence`/`content` scores).
+  - `backend/tests/test_intelligence.py`: Added tests for advisor concrete-action prompting after 3 answers, 20-turn limit, and no-score completion.
+  - `frontend/src/app/(dashboard)/founder/pitch/page.tsx` & `PitchPractice.module.css`: Reordered layout with top-row `Rubric guidance` (wide, short) and `Session status` (narrower, taller) above full-width `Practice chat` at the bottom; added 12 session types with one-line descriptions, static `Tips for a strong answer`, `Key terms`, and `Common mistakes` blocks, collapsible `Session questions` toggle (`aria-expanded`, `aria-controls`, sequential `Q1`/`Q2`/`Q3`), and consistent `Question N of M` counters.
+  - `frontend/src/app/(dashboard)/founder/feedback/page.tsx`: Fixed advisor feedback header (never `"Investor persona: Startup advisor"`), excluded rubric score bars for advisor sessions, added `"What went well"`, `"What to improve"`, and `"Suggested next steps"` in the right column, and numbered session questions sequentially (`Q1`, `Q2`, `Q3`).
+  - `frontend/src/app/(dashboard)/founder/readiness/page.tsx`: Replaced the short explanation with a structured guide covering what the rubric measures, the 1 to 5 scale levels, stage expectations, how to read results by band, and how to improve, keeping `"A rubric guide, not a funding probability."`.
+- **Tested:** Added `frontend/tests/ft-pitch-readiness-batch3.spec.ts`. Not run per code-only instruction.
+- **Cut or partial:** None.
+- **Differs from the report:** No.
+
+## 2026-12-06: Global design and chrome batch
+
+- **Feature and IDs:** Global navigation, footer, role display helper, toast notifications, `FormMessage` contrast, `ProfileCompletionCard` restyle, shared sectors list, copy/emoji cleanup, and projector readability; FR-1, FR-2, FR-3, FR-5, FR-6, FR-17, FR-22, FR-23, NFR-4, NFR-6.
+- **Built:**
+  - **Tokens & contrast (`frontend/src/app/globals.css`, `FormMessage.tsx`, `FormMessage.module.css`):** Added `--surface-footer`, `--surface-footer-border`, `.glass-footer`, `--surface-message-*`, `--color-message-text`, `--surface-toast`, and `--surface-toast-border` tokens. Updated `FormMessage` to solid high-contrast surfaces with dark text, 4px left accent border, and inline SVG icons.
+  - **Shared helpers & Toast system:** Added `frontend/src/lib/roles.ts` (`getRoleDisplayLabel`), `frontend/src/lib/sectors.ts` (`SECTORS`, `PROFILE_SECTOR_OPTIONS`, `FILTER_SECTOR_OPTIONS`, `getSectorLabel`), `frontend/src/components/ui/Toast.tsx`, `Toast.module.css`, and `frontend/src/context/ToastContext.tsx` (`ToastProvider` mounted in `DashboardLayout.tsx` and `(auth)/layout.tsx`).
+  - **Chrome, navigation, & footer (`PublicFooter.tsx`, `PublicNav.tsx`, `TopNav.tsx`, `MenuOverlay.tsx`, `PageHeader.tsx`):** Centered `PublicFooter` pill (`max-w-[720px]`) with `.glass-footer`; removed date/time chip from `PublicNav` and `TopNav`; removed `"STARTUP FOUNDER"` chip from `TopNav` (role label shown in `MenuOverlay` header, avatar title/aria-label, and `AccountSettings`); kept `Sign out` inside the pill with `hidden xl:flex` desktop nav and mobile `MenuOverlay` below `1280px`; removed `DossierStrip` and `"//"` labels across workspace screens.
+  - **Dashboards, profiles, & feeds:** Restyled `ProfileCompletionCard.tsx` to dark glass matching `docs/design/taha-reference.jpeg`; replaced post-action success banners with `showToast` across `AccountSettings`, profiles, matches/requests feeds, `readiness`, `talent/resume`, and `talent/jobs`; removed HTML entity emojis (`&#9993;`, `&#128274;`) and `✓` from match cards; restricted `ticket_fit` factor tag to investor counterparties; replaced hard-coded `"High thesis alignment..."` template in `founder/dashboard/page.tsx` with factual match fields; moved pitch simulation disclaimer on `founder/pitch` to a muted `14px` caption at bottom of section; raised mono micro-labels from `11px` to `13px` in `MatchFeed.module.css`, `MatchRequestFeed.module.css`, `JobBoard.module.css`, `TalentMatches.module.css`, and `InvestorFounders.module.css`.
+- **Tested:** Added `frontend/tests/ft-toast.spec.ts` and `frontend/tests/ft-global-chrome.spec.ts`. Not run per write-only instruction.
+- **Cut or partial:** None.
+- **Differs from the report:** No.
+
+## 2026-12-06: Hard verification gate, first-time OAuth code verification, provider audit, and 6-digit password reset
+
+- **Feature and IDs:** Verify-first auth gate, OAuth first-time code verification, GitHub/LinkedIn provider audit, 6-digit password reset, `SlideSubmit` across auth forms, and visible SMTP error handling; FR-1, FR-17, FR-22, FR-23, NFR-4, NFR-5, NFR-8.
+- **Built:**
+  - **Hard verification gate & verify-first flow:** Removed the unverified banner from `DashboardLayout.tsx` and gated all dashboard routes to `/verify-email` when `!user.emailVerified` (admin and seeded demo accounts remain verified). Updated `login/page.tsx` to auto-request a fresh code and redirect unverified users to `/verify-email`, and to display `"Email verified. Sign in to continue."` when redirected from `/verify-email`. Email/password users clear their session and return to `/login` after verification; OAuth users go straight to `/${user.role}/dashboard`.
+  - **OAuth first-time verification & provider audit:** Updated `backend/app/routes/oauth.py` so new or unverified OAuth accounts stay `email_verified_at=None` and receive a 6-digit verification code (returning verified or linked verified users skip the code). Updated `backend/app/services/oauth.py` to surface `"GitHub did not share a verified email. Make one public or use another sign-in method."` on unverified GitHub emails, and updated `frontend/src/lib/oauth.ts` (`prompt=select_account` for Google and GitHub, `carnet_auth_method` tracking) and `auth/callback/[provider]/page.tsx` (redirect unverified OAuth users to `/verify-email`).
+  - **6-digit password reset:** Added Alembic migration `0027_password_reset_codes.py`, `PasswordResetCode` in `backend/app/models.py`, schema and data dictionary updates (`docs/database-schema.sql`, `docs/data_dictionary.md`), `PasswordResetCodeWrite` in `backend/app/password_reset_schemas.py`, and `POST /api/v1/auth/reset-password/code` in `backend/app/routes/password_reset.py` (10-minute expiry, 5-attempt lockout, 60-second cooldown, OAuth-only notice email, generic 202/400 responses, `token_version` invalidation).
+  - **SMTP failure visibility & SlideSubmit:** Updated `backend/app/routes/email_verification.py` to return 503 `"We could not send the email. Try again in a moment."` on authenticated resend failures, and applied `SlideSubmit` (preserving Enter key submission) to `forgot-password`, both `reset-password` modes, and `verify-email`.
+- **Tested:** Added `backend/tests/test_password_reset_code.py`, `backend/tests/test_oauth_providers.py`, `frontend/tests/ft-verification-gate.spec.ts`, and `frontend/tests/ft-reset-password-code.spec.ts`; updated `test_migrations.py`, `test_email_verification.py`, `test_email_verification_code.py`, `ft-verify-banner.spec.ts`, `ft-verify-email-code.spec.ts`, `ft-forgot-password.spec.ts`, `ft-reset-password.spec.ts`, `ft-oauth-callback.spec.ts`, and default `/users/me` stubs. Not run per write-only instruction.
+- **Cut or partial:** None.
+- **Differs from the report:** No.
+
 ## 2026-12-05: Remaining frontend/backend polish, profile completion, name validation, OAuth chooser, and 6-digit email verification
 
 - **Feature and IDs:** Profile completion, readiness chronological ordering, display wording, person name validation, visible logout, Google account chooser, 6-digit email verification, and Playwright spec updates; FR-1, FR-2, FR-17, FR-22, FR-23, NFR-4, NFR-5, NFR-6.
@@ -1893,3 +1981,45 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tests:** Classifier test suite: 17 passed. Final lint status is pending the final Ruff run.
 - **Artifacts:** `ml/classifiers/artifacts/{resume_role,startup_outcome,funding_followon}_results.json`. These are offline research results, not product predictions.
 - **Limitations:** Global Crunchbase and international resume data are not representative of Pakistan. Bhawal resume data is an external distribution check only; do not report classifier accuracy from it.
+
+- **Date:** 2026-12-06
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Profile review status banners on empty mentor/investor match and request lists, plus profile status badges across all roles; FR-12, FR-15, FR-16, FR-20, FR-23.
+- **Built:**
+  - Backend: Added `GET /api/v1/users/me/verification-status` in `backend/app/routes/accounts.py` returning `{status, reason, can_appeal}` (`VerificationStatusRead` in `backend/app/account_schemas.py`), reusing `ProfileVerification` and `VerificationAppeal` rules; added `test_get_my_verification_status_reflects_state_and_appeal_eligibility` in `backend/tests/test_verification.py`.
+  - Frontend: Added `VerificationStatusBanner` and `VerificationStatusBadge` in `frontend/src/components/ui/VerificationStatusBanner.tsx` (exported via `src/components/ui/index.ts`, typed in `src/types/verification.ts`), wired `VerificationStatusBanner` above empty states in `MatchRequestFeed.tsx` (`/mentor/requests`, `/investor/requests`) and `investor/founders/page.tsx`, and added `VerificationStatusBadge` near the top of `founder/profile`, `talent/profile`, `mentor/profile`, and `investor/profile`.
+  - Tests: Added `frontend/tests/ft-verification-status-banners.spec.ts` covering pending, rejected (appeal button and appeal-used), and approved states with `email_verified: true` stubs.
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+- **Date:** 2026-12-06
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Task A (readiness ruler, AccountSettings tips/alignment, role ProfileSidebarGuides); Task B (pitch continue later, action_items table, ActionPlanCard); Task C (14-day soft-delete grace period & account restore); FR-1, FR-2, FR-3, FR-23, FR-27, NFR-4, NFR-6, NFR-10, NFR-11.
+- **Built:**
+  - **Task A:** Added `scoreToPercent(score)` (`((score - 1) / 4) * 100`) in `frontend/src/lib/readiness.ts` and aligned ticks at 0/25/50/75/100% in one positioned track across `founder/readiness/page.tsx` (+ `ReadinessScore.module.css`), `founder/dashboard/page.tsx`, and `LandingSections.tsx`. Fixed `AccountSettings` grid top alignment (`align-items: start`, removed `h-full justify-between`) and added `Password tips`. Updated `ProfileSidebarGuides.tsx` and `profileCompletion.ts` with natural-height cards, 5 role-specific tips, and `"Before you submit for review"` field checklists + `"What reviewers check"` across all 4 roles. Added `frontend/tests/ft-readiness-ruler.spec.ts`.
+  - **Task B:** Added `ActionItem` model (`backend/app/feature_models.py`), Alembic migration `0029_action_items.py`, updated `docs/data_dictionary.md` (`31` tables), schemas (`ActionItemRead`, `ActionItemUpdate`), automatic deduplicated action-item sync on session completion (`backend/app/routes/intelligence.py`), and `GET/PATCH /api/v1/founders/me/action-items` + `POST /api/v1/founders/me/sessions/{id}/action-items` (`backend/app/routes/founders.py`). Added `"Save and continue later"` + `"Unfinished sessions"` resume card in `founder/pitch/page.tsx`, and shared `ActionPlanCard.tsx` (`"Action plan"` on `founder/feedback`, `"My action plan"` on `founder/dashboard` with `.txt` export). Added `backend/tests/test_action_items.py` and `frontend/tests/ft-continue-later-action-plan.spec.ts`.
+  - **Task C:** Added `ACCOUNT_DELETION_GRACE_DAYS` (default `14`) in `backend/app/config.py`, `User.deleted_at` in `backend/app/models.py`, Alembic migration `0030_user_deleted_at.py`, updated `docs/data_dictionary.md`, soft-delete & `POST /api/v1/auth/restore` in `backend/app/main.py` and `backend/app/routes/oauth.py`, blocked deleted users in `dependencies.py` / matching / admin queue / admin stats, updated `purge_due_accounts` in `backend/app/tasks.py`, added `ApiError.code`/`data` in `frontend/src/lib/api.ts`, updated 14-day copy in `AccountSettings.tsx`, added restore prompt on `/login`, `/auth/callback/[provider]`, and `/register`. Added `backend/tests/test_account_deletion_grace.py` and `frontend/tests/ft-account-restore.spec.ts`.
+- **Tested:** Code only (no commands run per user instruction).
+- **Cut or partial:** None.
+- **Differs from the report?** Yes: account deletion grace window changed from 30 days to configurable `ACCOUNT_DELETION_GRACE_DAYS` (default 14) with self-service restore; `action_items` table added. Recorded in `docs/data_dictionary.md`.
+
+- **Date:** 2026-12-07
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** UI polish fixes (remove profile PageHeader verification badges, `/talent/jobs` card surfaces/alignment/dates, `/talent/resume` contrast and grid spacing); FR-5, FR-6, NFR-6.
+- **Built:**
+  - Removed `VerificationStatusBadge` from `PageHeader` `action` on `founder/profile`, `talent/profile`, `mentor/profile`, and `investor/profile`, removed the unused `VerificationStatusBadge` export from `VerificationStatusBanner.tsx`, and removed the header-badge test from `frontend/tests/ft-verification-status-banners.spec.ts`.
+  - Updated `frontend/src/app/(dashboard)/talent/jobs/page.tsx` and `JobBoard.module.css`: placed the browse count/sort bar, `"Saved roles"`, and `"My applications"` sections inside `.topBarCard` / `.sectionCard` (`--color-card` surface) for >= 4.5:1 contrast, aligned left filter panel and right cards to the same top edge and `var(--space-6)` gutter, and formatted job/application dates as `dd/mm/yyyy` with `toLocaleDateString('en-PK', { day: '2-digit', month: '2-digit', year: 'numeric' })`. Updated `frontend/tests/ft-talent-jobs.spec.ts`.
+  - Audited `frontend/src/app/(dashboard)/talent/resume/page.tsx` and `TalentResume.module.css`: replaced `--color-text` with `--color-ink`, raised muted labels inside cards to `--color-text-secondary`, aligned `.formCard` and `.sidebarCard` padding to `var(--space-6)`, and formatted dates with `en-PK` `dd/mm/yyyy`.
+- **Tested:** Code only (no commands run).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+- **Date:** 2026-12-07
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** ATS-focused resume optimizer with optional job description tailoring; FR-5, NFR-7, NFR-19.
+- **Built:**
+  - **Backend:** Added `job_description` (Text) and `tailored_result` (JSON) to `ResumeOptimization` (`backend/app/feature_models.py`), Alembic migration `0031_resume_tailored_result.py`, updated `docs/data_dictionary.md` and `backend/tests/test_migrations.py`, added `AtsCheckItem`, `KeywordMatchResult`, `BulletRewrite`, `TailoredResumeResult`, and `ResumeTailorRequest` (`backend/app/resume_schemas.py`), added `read_resume_pdf` (`backend/app/services/resume_optimizer.py`), added `POST /api/v1/talent/resume/optimizations/{id}/tailor` and ATS/no-JD evaluation in `backend/app/routes/resumes.py` (forbidding section reordering/word swaps alone and fabricated facts). Added `backend/tests/test_resume_tailor.py`.
+  - **Frontend:** Updated `frontend/src/types/talent.ts` and `frontend/src/app/(dashboard)/talent/resume/page.tsx` with optional `"Job description"` textarea (max 6000 chars), `"Tailor to this job"` button, and structured cards (`Priority fixes`, `ATS checks`, `Keyword match`, `Bullet rewrites` with copy button, `Summary suggestion`, and honesty caption). Added `frontend/tests/ft-resume-ats-tailor.spec.ts`.
+- **Tested:** Code only (no commands run).
+- **Cut or partial:** None.
+- **Differs from the report?** Yes: `resume_optimizations` adds `job_description` and `tailored_result` columns and `POST /api/v1/talent/resume/optimizations/{id}/tailor` for job-description ATS tailoring. Recorded in `docs/data_dictionary.md`.

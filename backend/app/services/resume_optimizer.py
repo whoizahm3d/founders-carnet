@@ -75,6 +75,16 @@ def store_resume_pdf(content: bytes) -> tuple[str, str]:
     return storage_key, hashlib.sha256(content).hexdigest()
 
 
+def read_resume_pdf(storage_key: str) -> bytes:
+    if not _STORAGE_KEY_PATTERN.fullmatch(storage_key):
+        raise ResumeFileError("Invalid private storage key")
+    root = _private_storage_root()
+    destination = root / f"{storage_key}.pdf"
+    if destination.resolve().parent != root or not destination.is_file():
+        raise ResumeFileError("Stored resume file not found")
+    return destination.read_bytes()
+
+
 def delete_resume_pdf(storage_key: str) -> None:
     if not _STORAGE_KEY_PATTERN.fullmatch(storage_key):
         raise RuntimeError("Invalid private storage key")

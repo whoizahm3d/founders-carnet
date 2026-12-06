@@ -11,12 +11,13 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Card, Spinner, DossierStrip } from '@/components/ui';
+import { Button, Card, Spinner } from '@/components/ui';
 import { CheckIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
-import { computeReadinessAverage, sortReadinessChronologically } from '@/lib/readiness';
+import { computeReadinessAverage, getReadinessLevel, READINESS_LEVELS, scoreToPercent, sortReadinessChronologically } from '@/lib/readiness';
 import type {
   StartupRead,
   ReadinessRead,
@@ -40,6 +41,7 @@ function formatDimensionTitle(dimension: DimensionKey): string {
 }
 
 export default function ReadinessScorePage() {
+  const { showToast } = useToast();
   const [startup, setStartup] = useState<StartupRead | null>(null);
   const [readinessHistory, setReadinessHistory] = useState<ReadinessRead[]>([]);
   const [readiness, setReadiness] = useState<ReadinessRead | null>(null);
@@ -128,7 +130,7 @@ export default function ReadinessScorePage() {
       setReadinessHistory((prev) =>
         sortReadinessChronologically([...prev.filter((item) => item.id !== updated.id), updated])
       );
-      setSuccessMessage('Readiness score updated successfully.');
+      showToast('Readiness score updated successfully.', 'success');
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 429) {
@@ -196,17 +198,11 @@ export default function ReadinessScorePage() {
   const hurdleDim = sortedByScore.length > 1 ? sortedByScore[sortedByScore.length - 1] : null;
 
   const numScore = averageScore ? parseFloat(averageScore) : 0;
-  const tierLabel = numScore >= 4.5 ? 'Institutional' : numScore >= 3.5 ? 'Scale' : numScore >= 2.8 ? 'Traction ready' : numScore >= 2.0 ? 'Emerging' : 'Foundational';
-  const gaugePercent = Math.min(100, Math.max(0, (numScore / 5) * 100));
+  const tierLabel = getReadinessLevel(numScore);
+  const gaugePercent = averageScore ? scoreToPercent(numScore) : 0;
 
   return (
     <div className={styles.container}>
-      {/* 1. Dossier Context Strip */}
-      <DossierStrip
-        label={startup.location ? `Startup founder workspace · ${startup.location} Hub` : 'Startup founder workspace'}
-        context={`${startup.name.toUpperCase()}${startup.stage ? ` · SERIES ${startup.stage.toUpperCase()}` : ''}`}
-      />
-
       <PageHeader
         title="Readiness score"
         subtitle="A rubric-based guide to where your startup stands. It is not a funding probability."
@@ -264,9 +260,7 @@ export default function ReadinessScorePage() {
 
             <div className={styles.monolithHeader}>
               <div className={styles.rubricMeta}>
-                <span>READINESS RUBRIC · UPDATED TODAY</span>
-                <span>{'//'}</span>
-                <span>INSTITUTIONAL BENCHMARK</span>
+                <span>READINESS RUBRIC</span>
               </div>
               <span className={styles.rubricDimensionCount}>Average across 7 dimensions</span>
             </div>
@@ -303,8 +297,8 @@ export default function ReadinessScorePage() {
                   </div>
                 )}
                 <div className={styles.summaryPillCard}>
-                  <span className={styles.summaryPillLabel}>RUBRIC DIAGNOSTIC</span>
-                  <span className={styles.summaryPillValue}>7 Vectors Calibrated</span>
+                  <span className={styles.summaryPillLabel}>RUBRIC SUMMARY</span>
+                  <span className={styles.summaryPillValue}>7 dimensions scored</span>
                 </div>
               </div>
             </div>
@@ -312,29 +306,35 @@ export default function ReadinessScorePage() {
             {/* 1 to 5 Visual Ruler Gauge Bar */}
             <div className={styles.gaugeContainer}>
               <div className={styles.gaugeTrack}>
-                <div className={styles.gaugeBar} style={{ width: `${gaugePercent}%` }} />
+                <div
+                  className={styles.gaugeBar}
+                  style={{ width: `${gaugePercent}%` }}
+                  data-testid="readiness-ruler-fill"
+                />
               </div>
               <div className={styles.rulerTicks}>
-                <div className={styles.rulerTick}>
-                  <span className={styles.tickNumber}>1.0</span>
-                  <span className={styles.tickLabel}>Foundational</span>
-                </div>
-                <div className={styles.rulerTick}>
-                  <span className={styles.tickNumber}>2.0</span>
-                  <span className={styles.tickLabel}>Emerging</span>
-                </div>
-                <div className={styles.rulerTick}>
-                  <span className={styles.tickNumber}>3.0</span>
-                  <span className={styles.tickLabel}>Traction ready</span>
-                </div>
-                <div className={styles.rulerTick}>
-                  <span className={styles.tickNumber}>4.0</span>
-                  <span className={styles.tickLabel}>Scale</span>
-                </div>
-                <div className={styles.rulerTick}>
-                  <span className={styles.tickNumber}>5.0</span>
-                  <span className={styles.tickLabel}>Institutional</span>
-                </div>
+                {READINESS_LEVELS.map((lvl, idx) => {
+                  const pct = idx * 25;
+                  const posClass =
+                    idx === 0
+                      ? styles.rulerTickStart
+                      : idx === READINESS_LEVELS.length - 1
+                        ? styles.rulerTickEnd
+                        : styles.rulerTickCenter;
+                  const posStyle =
+                    idx === READINESS_LEVELS.length - 1 ? undefined : { left: `${pct}%` };
+                  return (
+                    <div
+                      key={lvl.level}
+                      className={`${styles.rulerTick} ${posClass}`}
+                      style={posStyle}
+                    >
+                      <span className={styles.tickMark} aria-hidden="true" />
+                      <span className={styles.tickNumber}>{lvl.level}.0</span>
+                      <span className={styles.tickLabel}>{lvl.label}</span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -395,54 +395,128 @@ export default function ReadinessScorePage() {
             </Card>
           )}
 
-          {/* 2b. How to read your readiness guide */}
-          <Card variant="guide" padding="featured" className="space-y-4">
-            <h2 className="text-2xl font-bold text-ink tracking-tight">
-              How to read your readiness guide
-            </h2>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-base text-text-secondary leading-relaxed">
-              <div className="space-y-2">
-                <h3 className="text-base font-semibold text-ink">The 1 to 5 scale</h3>
-                <ul className="space-y-1 text-base">
-                  <li><span className="font-semibold text-ink">1 Foundational:</span> early concept with limited validation.</li>
-                  <li><span className="font-semibold text-ink">2 Emerging:</span> initial direction with early user feedback.</li>
-                  <li><span className="font-semibold text-ink">3 Developing:</span> working product with early traction and pricing clarity.</li>
-                  <li><span className="font-semibold text-ink">4 Scale:</span> repeatable customer acquisition and growing revenue.</li>
-                  <li><span className="font-semibold text-ink">5 Institutional:</span> strong metrics and team depth ready for diligence.</li>
-                </ul>
-              </div>
-
-              <div className="space-y-3">
-                <div>
-                  <h3 className="text-base font-semibold text-ink">The 7 dimensions and composite average</h3>
-                  <p className="text-base">
-                    Your startup is evaluated across Problem clarity, Market definition, Differentiation, Business model, Traction, Team, and Scalability. The composite score is the unweighted average of all 7 dimensions.
-                  </p>
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-ink">How and when to improve</h3>
-                  <p className="text-base">
-                    Work on the lowest dimension using its suggested next action, update your startup profile, and recalculate after meaningful product, customer, revenue, or team updates.
-                  </p>
-                </div>
-              </div>
+          {/* 2b. How to read your readiness guide (separate equal-height cards) */}
+          <section aria-label="How to read your readiness guide" className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+              <h2 className="text-2xl font-bold text-white tracking-tight">
+                How to read your readiness guide
+              </h2>
+              <p className="text-sm text-white/80">
+                A rubric guide, not a funding probability.
+              </p>
             </div>
 
-            <p className="text-sm text-text-muted pt-1">
-              A rubric guide, not a funding probability.
-            </p>
-          </Card>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
+              <Card variant="white" padding="default" className="h-full flex flex-col justify-between space-y-3">
+                <div className="space-y-2">
+                  <h3 className="text-lg font-semibold text-ink">What the rubric measures</h3>
+                  <ul className="space-y-1.5 text-base text-text-secondary leading-relaxed">
+                    <li><span className="font-semibold text-ink">Problem clarity:</span> whether the customer pain is specific and urgent.</li>
+                    <li><span className="font-semibold text-ink">Market definition:</span> who the target customer is and reachable segment size.</li>
+                    <li><span className="font-semibold text-ink">Differentiation:</span> what makes your approach distinct from alternatives.</li>
+                    <li><span className="font-semibold text-ink">Business model:</span> how you price, deliver value, and cover unit costs.</li>
+                    <li><span className="font-semibold text-ink">Traction:</span> observed active users, pilots, or revenue.</li>
+                    <li><span className="font-semibold text-ink">Team:</span> founder and team capability to build and sell.</li>
+                    <li><span className="font-semibold text-ink">Scalability:</span> whether growth repeats without costs rising as fast.</li>
+                  </ul>
+                </div>
+              </Card>
+
+              <Card variant="white" padding="default" className="h-full flex flex-col justify-between space-y-3">
+                <div className="space-y-2">
+                  <h3 className="text-lg font-semibold text-ink">How the 1 to 5 scale maps to levels</h3>
+                  <ul className="space-y-1.5 text-base text-text-secondary leading-relaxed">
+                    {READINESS_LEVELS.map((lvl) => (
+                      <li key={lvl.level}>
+                        <span className="font-semibold text-ink">
+                          {lvl.level} {lvl.label}:
+                        </span>{' '}
+                        {lvl.description}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </Card>
+
+              <Card variant="white" padding="default" className="h-full flex flex-col justify-between space-y-3">
+                <div className="space-y-2">
+                  <h3 className="text-lg font-semibold text-ink">How stage affects expectations</h3>
+                  <p className="text-base text-text-secondary leading-relaxed">
+                    Idea and MVP startups are not expected to have mature revenue. Early on, problem clarity, target customer, and differentiation carry the most weight. Growth and scaling startups are evaluated more heavily on traction, unit economics, and repeatable acquisition.
+                  </p>
+                </div>
+              </Card>
+
+              <Card variant="white" padding="default" className="h-full flex flex-col justify-between space-y-3">
+                <div className="space-y-2">
+                  <h3 className="text-lg font-semibold text-ink">How to read your result</h3>
+                  <ul className="space-y-1.5 text-base text-text-secondary leading-relaxed">
+                    {READINESS_LEVELS.map((lvl) => (
+                      <li key={lvl.level}>
+                        <span className="font-semibold text-ink">
+                          {lvl.range} ({lvl.label}):
+                        </span>{' '}
+                        {lvl.level === '1'
+                          ? 'focus on customer discovery and problem validation.'
+                          : lvl.level === '2'
+                            ? 'test an MVP with real users and sharpen your value proposition.'
+                            : lvl.level === '3'
+                              ? 'convert early pilots into paying customers and document channels.'
+                              : lvl.level === '4'
+                                ? 'strengthen retention, margins, and key hires.'
+                                : 'maintain metric discipline and prepare diligence materials.'}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </Card>
+
+              <Card variant="white" padding="default" className="h-full lg:col-span-2 flex flex-col justify-between space-y-4">
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <h3 className="text-lg font-semibold text-ink">How to improve it</h3>
+                    <p className="text-base text-text-secondary leading-relaxed">
+                      Use your lowest-scoring dimensions to decide what to strengthen before your next evaluation.
+                    </p>
+                  </div>
+
+                  <ol className="space-y-1.5 list-decimal pl-5 text-base text-text-secondary leading-relaxed">
+                    <li>Find your lowest-scoring dimension and read its suggested next action below.</li>
+                    <li>Add concrete evidence to your startup profile such as pilot counts, revenue in PKR, and customer interviews.</li>
+                    <li>Run an investor-persona pitch practice session to test your story.</li>
+                    <li>Recalculate your score after meaningful changes.</li>
+                    <li>Revisit every few weeks as the product and traction change.</li>
+                  </ol>
+
+                  <div className="space-y-1.5 pt-2 border-t border-row-line">
+                    <h4 className="text-base font-semibold text-ink">What each lowest dimension usually needs</h4>
+                    <ul className="space-y-1 text-base text-text-secondary leading-relaxed">
+                      <li><span className="font-semibold text-ink">Problem clarity:</span> name the exact customer role, the workflow bottleneck, and how often it happens.</li>
+                      <li><span className="font-semibold text-ink">Market definition:</span> narrow down your first reachable customer segment in Pakistan before citing broad totals.</li>
+                      <li><span className="font-semibold text-ink">Differentiation:</span> state what users do today and why your product is meaningfully better or faster.</li>
+                      <li><span className="font-semibold text-ink">Business model:</span> clarify who pays, the price in PKR, and direct unit costs.</li>
+                      <li><span className="font-semibold text-ink">Traction:</span> record observed pilots, active users, repeat usage, or monthly revenue.</li>
+                      <li><span className="font-semibold text-ink">Team:</span> highlight relevant domain execution and how key technical or sales gaps are covered.</li>
+                      <li><span className="font-semibold text-ink">Scalability:</span> explain how onboarding and delivery scale without linear headcount growth.</li>
+                    </ul>
+                  </div>
+                </div>
+                <p className="text-sm text-text-muted pt-2 border-t border-row-line">
+                  A rubric guide, not a funding probability.
+                </p>
+              </Card>
+            </div>
+          </section>
 
           {/* 3. Main White Card: Seven Dimensions Ledger List */}
           <div className={styles.dimensionsCard}>
             <div className={styles.dimensionsCardHeader}>
-              <span className={styles.frameworkLabel}>DIAGNOSTIC FRAMEWORK // SEVEN VECTORS</span>
+              <span className={styles.frameworkLabel}>Diagnostic framework</span>
               <h2 className={styles.dimensionsCardTitle}>
                 Venture evaluation <span className="font-serif italic font-normal text-accent">dimensions</span>
               </h2>
               <p className={styles.dimensionsCardSubtitle}>
-                Detailed diagnostic across seven key institutional underwriting vectors. Rubric criteria guide your preparation.
+                Detailed breakdown across the seven readiness dimensions. Rubric criteria guide your preparation.
               </p>
             </div>
 

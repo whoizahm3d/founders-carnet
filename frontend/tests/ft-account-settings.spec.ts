@@ -135,7 +135,7 @@ for (const fixture of ROLE_FIXTURES) {
       await page.fill('#settings-full-name', fixture.updatedName);
       await page.getByRole('button', { name: 'Save profile' }).click();
 
-      await expect(page.locator('section[aria-label="Profile settings"] [role="status"]')).toContainText(
+      await expect(page.getByRole('status').filter({ hasText: 'Profile details updated.' })).toContainText(
         'Profile details updated.'
       );
       expect(patchPayload).toEqual({ full_name: fixture.updatedName });
@@ -163,7 +163,7 @@ for (const fixture of ROLE_FIXTURES) {
       // Second call returns 200 with fresh access token
       await page.getByRole('button', { name: 'Update password' }).click();
 
-      await expect(page.locator('section[aria-label="Change password"] [role="status"]')).toContainText(
+      await expect(page.getByRole('status').filter({ hasText: 'Your password has been updated.' }).first()).toContainText(
         'Your password has been updated.'
       );
       expect(changePasswordRequests).toBe(2);

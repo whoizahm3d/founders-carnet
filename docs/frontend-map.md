@@ -11,10 +11,10 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 | `/` | `src/app/(public)/page.tsx` |
 | `/login` | `src/app/(auth)/login/page.tsx` |
 | `/register` | `src/app/(auth)/register/page.tsx` |
-| `/forgot-password` | `src/app/(auth)/forgot-password/page.tsx` — password reset request form with `ForgotPassword.module.css`, generic 202 status, 422/429/503 alerts, signed-in redirect |
-| `/reset-password` | `src/app/(auth)/reset-password/page.tsx` — token-based password reset wrapped in `<Suspense>`, strips token from URL via `replaceState`, 8-128 char & match validation, `ResetPassword.module.css` |
-| `/verify-email` | `src/app/(auth)/verify-email/page.tsx` — link-based email verification wrapped in `<Suspense>`, strips token via `replaceState`, supports resend when signed in, `VerifyEmail.module.css` |
-| `/auth/callback/[provider]` | `src/app/auth/callback/[provider]/page.tsx` — public OAuth callback for `google`, `github`, and `linkedin` wrapped in `<Suspense>`, validates state, exchanges code with `X-OAuth-State`, redirects to role dashboard |
+| `/forgot-password` | `src/app/(auth)/forgot-password/page.tsx` — password reset request form with `ForgotPassword.module.css` and `SlideSubmit`, redirects to `/reset-password?email=...` on 202, 422/429/503 alerts, signed-in redirect |
+| `/reset-password` | `src/app/(auth)/reset-password/page.tsx` — 6-digit code reset (`?email=...`) and token link reset (`?token=...`) wrapped in `<Suspense>`, `SlideSubmit`, `PasswordStrength`, 60s resend cooldown, `ResetPassword.module.css` |
+| `/verify-email` | `src/app/(auth)/verify-email/page.tsx` — 6-digit code entry (`SlideSubmit`, 60s resend cooldown, 503 Try again) and link-based verification wrapped in `<Suspense>`, routes email/password users to `/login` and OAuth users to role dashboard |
+| `/auth/callback/[provider]` | `src/app/auth/callback/[provider]/page.tsx` — public OAuth callback for `google`, `github`, and `linkedin` wrapped in `<Suspense>`, validates state, exchanges code with `X-OAuth-State`, redirects unverified users to `/verify-email` and verified users to role dashboard |
 | `/privacy` | `src/app/(public)/privacy/page.tsx` |
 | `/terms` | `src/app/(public)/terms/page.tsx` |
 | `/founder/dashboard` | `src/app/(dashboard)/founder/dashboard/page.tsx` |
@@ -25,7 +25,7 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 | `/founder/matches` | `src/app/(dashboard)/founder/matches/page.tsx` — restyled to Stitch `matches_founder_workspace` reference; dossier context strip, filter bar with role pills and sector dropdown, match cards with similarity score pills and contact disclosure protection |
 | `/talent/dashboard` | `src/app/(dashboard)/talent/dashboard/page.tsx` — wired; unswallowed `profileError` alert with 429/502/503 readable messages |
 | `/talent/profile` | `src/app/(dashboard)/talent/profile/page.tsx` — restyled to Stitch `talent_profile_hamza_iqbal` reference; `TalentProfile.module.css`, DossierStrip, 2-column layout, dynamic experience & education rows, optional `expected_salary_min`/`expected_salary_max`, `preferred_work_mode`, and `employment_type`, all field locators preserved |
-| `/talent/resume` | `src/app/(dashboard)/talent/resume/page.tsx` — restyled to Stitch `talent_resume_hamza_iqbal` reference; `TalentResume.module.css`, DossierStrip, PDF uploader, line-level suggestion diff cards, simulation notice, marketing claims removed |
+| `/talent/resume` | `src/app/(dashboard)/talent/resume/page.tsx` — restyled to Stitch `talent_resume_hamza_iqbal` reference; `TalentResume.module.css`, DossierStrip, PDF uploader, optional Job description input (`Tailor to this job`), ATS cards (`Priority fixes`, `ATS checks`, `Keyword match`, `Bullet rewrites` with copy, `Summary suggestion`), simulation & honesty notices |
 | `/talent/jobs` | `src/app/(dashboard)/talent/jobs/page.tsx` — restyled to Stitch `startup_tech_jobs_internships_the_founder_s_carnet` reference; upgraded `JobBoard.module.css`, DossierStrip, search & filter controls, optimistic save/unsave, application dialog |
 | `/talent/matches` | `src/app/(dashboard)/talent/matches/page.tsx` — restyled to Stitch `talent_matches_hamza_iqbal` reference; `TalentMatches.module.css`, DossierStrip, role/sector filter bar, profile similarity scores, contact privacy guard |
 | `/talent/*` | `src/app/(dashboard)/talent/` (dashboard, profile, resume, jobs, matches wired and restyled — talent slice complete) |
@@ -67,6 +67,8 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 - **ProfileCompletionCard** `ProfileCompletionCard.tsx`: shared role dashboard card using `ProgressBar` and `Button` with loading, empty, and error states, linked to each role's profile/settings page
 - **MatchRequestFeed** `MatchRequestFeed.tsx`: props: `variant` `matches` `fetchError` `actionError` `successMessage` `actionLoadingId` `onRequest` `onAccept` `onDecline` `onBlock`; shared requests feed with report/block modals and contact protection notices
 - **ProfileVerificationCard** `ProfileVerificationCard.tsx`: props: `title` `verification` `verificationError` `onVerificationChange` `className`; SECP and accreditation verification card with status badges and appeal flow
+- **ActionPlanCard** `ActionPlanCard.tsx`: renders `"Action plan"` (session-filtered on `/founder/feedback`) and `"My action plan"` (grouped by session on `/founder/dashboard`) with checkboxes, dates, progress count, `"Completion is self-reported."` caption, and client-side `.txt` download
+- **VerificationStatusBanner** `VerificationStatusBanner.tsx`: fetches `/users/me/verification-status`; renders inline pending/rejected+appeal banners above empty states on `/investor/founders`, `/investor/requests`, and `/mentor/requests`
 - **Logo** `Logo.tsx`: props: `size` `inverted` `showWordmark` `href`
 - **Icons** `icons/index.tsx`: ArrowRight, ArrowLeft, ArrowUpRight, Check, Close, ChevronDown, ChevronUp, ChevronRight, Clock, User, LogOut, Menu, Search, Filter, AlertCircle, Info, Lock, Eye, EyeOff, LinkedIn, Google, GitHub, Document
 
@@ -82,7 +84,7 @@ Generated 2026-11-15. Updated 2026-11-16. Source of truth for routes, components
 - **PageHeader / FormattedHeading** `PageHeader.tsx`: props: `text` `italicWordsCount` `onGradient`
 - **TopNav** `TopNav.tsx`: dashboard top bar; props: `user` `onLogout`; renders ROLE_NAVIGATION items + mobile menu trigger + Karachi time. Nav pills hidden below `xl` (1280 px), mobile hamburger shown below `xl`. Each nav pill and the date pill carry `whitespace-nowrap` to prevent wrapping at any supported viewport.
 - **MenuOverlay** `MenuOverlay.tsx`: full-screen mobile menu; props: `isOpen` `onClose` `items` `user` `onLogout`
-- **DashboardLayout** `DashboardLayout.tsx`: wraps all role routes; reads `useAuth`, guards unauthenticated users and cross-role routes, renders TopNav + PublicFooter compact variant
+- **DashboardLayout** `DashboardLayout.tsx`: wraps all role routes; reads `useAuth`, guards unauthenticated users to `/login`, hard-gates unverified users (except `admin`) to `/verify-email` with no dashboard content rendered, guards cross-role routes, renders TopNav + PublicFooter compact variant
 - **Sidebar** `Sidebar.tsx`: present but unused in current routing; kept for reference
 - **Footer** `Footer.tsx`: reuses PublicFooter compact variant with inverted logo, text-white/70, 48px touch targets and focus-visible rings across all dashboard screens
 
@@ -366,7 +368,7 @@ Desktop dashboard captures (1440px wide) used by `ProductPreview.tsx`:
 
 ## Design Tokens (defined in `globals.css` and `tailwind.config.ts`)
 
-Colors: `ink` `cream` `amber` `fire` `rust` `dark-end` `surface-*` `state-*`
+Colors: `ink` `cream` `amber` `fire` `rust` `dark-end` `surface-*` `state-*` `--surface-footer` `--surface-message-*` `--surface-toast`
 Gradients: `--gradient-artwork` (single shared page gradient token)
 Typography: `font-sans` (Hanken Grotesk) `font-mono` (JetBrains Mono)
 Spacing / radius / shadow: `radius-pill` `shadow-card` `shadow-glass`
@@ -376,6 +378,30 @@ Backdrop: `backdrop-blur-glass`
 
 ## Decisions
 
+- **Signed-in Landing Guard and Session Safety (2026-12-06)**:
+  - `PublicNav.tsx` and `src/app/page.tsx`: Show `"Dashboard"` and `"Sign out"` when signed in; show role-switch confirmation `Dialog` on `"Join as ..."` when signed in as a different role; `/register` reads `?role=` query param.
+  - `hooks/useInactivityTimeout.ts` and `DashboardLayout.tsx`: 30-minute inactivity timeout with 60-second warning dialog and cross-tab `storage` sync; `/login` uses `"Keep me signed in on this device"` (default unchecked).
+- **Batches 6 and 7 (2026-12-06)**:
+  - `founder/feedback`: Added topic session scoring (`Clarity`, `Specificity`, `Evidence`), `"Practice coverage"` block for unscored advisor/Q&A sessions, and non-overlapping `Progress across sessions` / `Past sessions` rows.
+  - `founder/readiness`: Expanded `"How to improve it"` card with 5 numbered steps and 7-dimension guidance.
+- **Bug Round 1 Batch 5 (2026-12-06)**:
+  - Fixed `founder/pitch` `chatHeader` nesting so header sits at top and starter prompts/composer span 100% width.
+  - `founder/feedback`: Collapsible `Session questions` and `Transcript` toggles, `"Session type:"` header for non-investor sessions, `AdvisorSummary` rendering, and `"Past sessions"` selector via `?session=<id>`.
+  - `lib/readiness.ts`: Canonical `READINESS_LEVELS` and `getReadinessLevel` shared across `founder/readiness`, `founder/dashboard`, and landing `Example readiness score` card.
+  - Added `ProfileHeroCard` (dark single-avatar header, no upload control) and `ProfileSidebarGuides` across all 4 profile pages; added `Sign-in method` and `Privacy and data` cards in `AccountSettings`.
+  - Added `mounted` gate in `verify-email`, `forgot-password`, and `reset-password` to eliminate SSR hydration mismatches.
+- **Profile Photo, Profile Cleanup, Dashboard Guide, and Landing Batch 4 (2026-12-06)**:
+  - Added `UserAvatar` (in-memory blob fetch with initials fallback), `ProfilePhotoControl` (JPG/PNG/WebP up to 2 MB, wired in `AccountSettings` and all 4 role profile pages), and `PlatformGuideCard` (static matching/privacy guide and role tips across all 4 role dashboards).
+  - `founder/profile`: Full-width profile summary above the 2-column grid, removed `"Chief Executive"` and unverified `"Verified Account"` chips, real status chips (`Not submitted`, `Under review`, `Approved`), high-contrast status surfaces.
+  - Landing (`LandingSections.tsx`): Dark glass `"1 to 5 rubric scale"` card and equal-height sample match grid.
+- **Pitch Practice, Feedback, and Readiness Batch 3 (2026-12-06)**:
+  - `founder/pitch`: Top row (`Rubric guidance` + `Session status`) above full-width `Practice chat`, 12 session type cards with descriptions, static `Tips for a strong answer`, `Key terms`, `Common mistakes` blocks, collapsible `Session questions` list (`Q1`, `Q2`, `Q3`), and unified `Question N of M` counter.
+  - `founder/feedback`: Two-column layout with `"What went well"`, `"What to improve"`, `"Suggested next steps"`, and `"Practice again"` on the right; advisor sessions hide rubric scores and omit `"Investor persona"`.
+  - `founder/readiness`: Structured rubric explanation (7 dimensions, 1 to 5 levels, stage expectations, score bands, improvement steps).
+- **Global Design and Chrome Batch (2026-12-06)**:
+  - Added `src/lib/roles.ts` (`getRoleDisplayLabel`), `src/lib/sectors.ts` (14 sectors for profile selects and match filters), and `ToastProvider` / `ToastRegion` (`src/context/ToastContext.tsx`, `src/components/ui/Toast.tsx`) mounted in `DashboardLayout` and `(auth)/layout.tsx`.
+  - Centered `PublicFooter` (`max-w-[720px]`, `.glass-footer`); removed date/time chip from `PublicNav` and `TopNav`; removed role chip from `TopNav`; kept `Sign out` inside nav pill with mobile `MenuOverlay` below `xl` (`1280px`).
+  - Removed `DossierStrip` and `"//"` labels across workspace screens; restyled `ProfileCompletionCard` to dark glass; updated `FormMessage` to high-contrast solid surfaces; replaced inline post-action success banners with `showToast`; removed emoji entities from match cards and restricted `ticket_fit` tags to investor counterparties; raised mono micro-labels to `13px` minimum.
 - **Design Batch 3 (Talent Screens & Clean-up)**:
   - Eliminated all remaining cross-page CSS module imports in `src/app`: created isolated `TalentProfile.module.css`, `TalentResume.module.css`, `TalentMatches.module.css`, and upgraded `JobBoard.module.css` with DESIGN.md tokens.
   - Applied shared `DossierStrip` across all 4 talent screens with label "Talent Workspace" and real candidate initials/context.

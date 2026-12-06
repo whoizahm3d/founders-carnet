@@ -66,6 +66,14 @@ class UserLoginRequest(BaseModel):
     password: str
 
 
+class AccountRestoreRequest(BaseModel):
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+    email: EmailStr | None = None
+    password: str | None = None
+    restore_token: str | None = None
+
+
 class UserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -74,6 +82,8 @@ class UserRead(BaseModel):
     full_name: str
     role: str
     email_verified: bool = False
+    has_photo: bool = False
+    photo_url: str | None = None
 
 
 class TokenResponse(BaseModel):

@@ -3,8 +3,10 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { notFound, useParams, useSearchParams } from 'next/navigation';
-import { FormMessage, Logo, Spinner } from '@/components/ui';
+import { Button, FormMessage, Logo, Spinner } from '@/components/ui';
 import { PublicFooter } from '@/components/layout/PublicFooter';
+import { ApiError } from '@/lib/api';
+import { restoreAccountApi } from '@/lib/auth';
 import {
   completeOAuthSignIn,
   oauthErrorMessage,
@@ -29,6 +31,11 @@ function OAuthCallbackContent({ provider }: { provider: OAuthProvider }) {
   }));
 
   const [failureMessage, setFailureMessage] = useState<string>('');
+  const [pendingDeletion, setPendingDeletion] = useState<{
+    scheduledFor: string;
+    restoreToken: string;
+  } | null>(null);
+  const [restoring, setRestoring] = useState(false);
   const completionRef = useRef<Promise<User> | null>(null);
 
   const isCancelled = Boolean(initialParams.error);
@@ -55,13 +62,34 @@ function OAuthCallbackContent({ provider }: { provider: OAuthProvider }) {
     completionRef.current.then(
       (user) => {
         if (active) {
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-          window.location.assign(`/${user.role}/dashboard`);
+          const target =
+            user.role === 'admin' || user.emailVerified
+              ? `/${user.role}/dashboard`
+              : '/verify-email';
+          window.location.assign(target);
         }
       },
       (err: unknown) => {
         if (active) {
-          setFailureMessage(oauthErrorMessage(err, provider));
+          if (
+            err instanceof ApiError &&
+            err.status === 403 &&
+            err.code === 'account_pending_deletion' &&
+            typeof err.data?.restore_token === 'string'
+          ) {
+            const rawDate =
+              typeof err.data?.deletion_scheduled_for === 'string'
+                ? err.data.deletion_scheduled_for
+                : '';
+            setPendingDeletion({
+              scheduledFor: rawDate
+                ? new Date(rawDate).toLocaleDateString()
+                : '14 days from deletion',
+              restoreToken: err.data.restore_token,
+            });
+          } else {
+            setFailureMessage(oauthErrorMessage(err, provider));
+          }
         }
       }
     );
@@ -83,7 +111,46 @@ function OAuthCallbackContent({ provider }: { provider: OAuthProvider }) {
         Completing <span className={styles.titleAccent}>sign-in</span>
       </h1>
 
-      {displayedError ? (
+      {pendingDeletion ? (
+        <div className="space-y-4 my-4">
+          <FormMessage variant="info">
+            {`This account is scheduled for permanent deletion on ${pendingDeletion.scheduledFor}. Restore it?`}
+          </FormMessage>
+          <div className={styles.actions}>
+            <Button
+              type="button"
+              variant="primary"
+              className="min-h-[44px]"
+              loading={restoring}
+              disabled={restoring}
+              onClick={async () => {
+                setRestoring(true);
+                try {
+                  const res = await restoreAccountApi({
+                    restoreToken: pendingDeletion.restoreToken,
+                    authMethod: 'oauth',
+                  });
+                  const target =
+                    res.user.role === 'admin' || res.user.emailVerified
+                      ? `/${res.user.role}/dashboard`
+                      : '/verify-email';
+                  window.location.assign(target);
+                } catch (restoreErr: unknown) {
+                  setPendingDeletion(null);
+                  setFailureMessage(oauthErrorMessage(restoreErr, provider));
+                } finally {
+                  setRestoring(false);
+                }
+              }}
+            >
+              {restoring ? 'Restoring...' : 'Restore account'}
+            </Button>
+            <Link href="/login" className={styles.secondaryLink}>
+              Cancel
+            </Link>
+          </div>
+        </div>
+      ) : displayedError ? (
         <>
           <div className="my-4">
             <FormMessage variant="error">{displayedError}</FormMessage>

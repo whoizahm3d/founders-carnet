@@ -54,6 +54,7 @@ async function measurePasswordLoginDashboardBg(
           email: 'founder@example.com',
           full_name: 'Bilal Ahmed',
           role: 'founder',
+          email_verified: true,
         }),
       });
     });
@@ -102,6 +103,7 @@ test.describe('OAuth callback flow', () => {
               email: 'founder@example.com',
               full_name: 'Bilal Ahmed',
               role: 'founder',
+              email_verified: true,
             },
           }),
         });
@@ -120,6 +122,7 @@ test.describe('OAuth callback flow', () => {
             email: 'founder@example.com',
             full_name: 'Bilal Ahmed',
             role: 'founder',
+            email_verified: true,
           }),
         });
         return;
@@ -168,6 +171,7 @@ test.describe('OAuth callback flow', () => {
               email: 'founder@example.com',
               full_name: 'Bilal Ahmed',
               role: 'founder',
+              email_verified: true,
             },
           }),
         });
@@ -186,6 +190,7 @@ test.describe('OAuth callback flow', () => {
             email: 'founder@example.com',
             full_name: 'Bilal Ahmed',
             role: 'founder',
+            email_verified: true,
           }),
         });
         return;

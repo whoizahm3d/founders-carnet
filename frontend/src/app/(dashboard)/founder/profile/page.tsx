@@ -9,11 +9,16 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Input, Textarea, Select, Button, Spinner, DossierStrip, FormMessage } from '@/components/ui';
+import { Input, Textarea, Select, Button, Spinner, FormMessage } from '@/components/ui';
+import { ProfileHeroCard } from '@/components/ui/ProfileHeroCard';
+import { ProfileSidebarGuides } from '@/components/ui/ProfileSidebarGuides';
+import { computeProfileCompletion } from '@/lib/profileCompletion';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import { clearRegistrationProfileDraft, readRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
+import { PROFILE_SECTOR_OPTIONS } from '@/lib/sectors';
 import type {
   StartupRead,
   StartupStage,
@@ -22,17 +27,6 @@ import type {
   StartupVerificationRead,
 } from '@/types/founder';
 import styles from './FounderProfile.module.css';
-
-const SECTOR_OPTIONS = [
-  { value: '', label: 'Select a sector' },
-  { value: 'fintech', label: 'Fintech' },
-  { value: 'edtech', label: 'Edtech' },
-  { value: 'healthtech', label: 'Healthtech' },
-  { value: 'saas', label: 'SaaS' },
-  { value: 'aiml', label: 'AI/ML' },
-  { value: 'ecommerce', label: 'E-commerce tech' },
-  { value: 'agritech', label: 'Agritech' },
-];
 
 const STAGE_OPTIONS = [
   { value: '', label: 'Select a stage' },
@@ -51,6 +45,7 @@ const WORK_MODE_OPTIONS = [
 
 export default function FounderProfilePage() {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [startup, setStartup] = useState<StartupRead | null>(null);
   const [verification, setVerification] = useState<StartupVerificationRead | null>(null);
 
@@ -312,7 +307,7 @@ export default function FounderProfilePage() {
     try {
       setSubmitting(true);
       await persistProfileAndStartup();
-      setSavedMessage('Profile saved successfully.');
+      showToast('Profile saved successfully.', 'success');
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.fieldErrors?.team_size) {
@@ -372,7 +367,7 @@ export default function FounderProfilePage() {
       );
 
       setVerification(verif);
-      setSavedMessage('Profile submitted for human verification review.');
+      showToast('Profile submitted for human verification review.', 'success');
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.fieldErrors?.team_size) {
@@ -413,45 +408,32 @@ export default function FounderProfilePage() {
         .slice(0, 2)
         .toUpperCase()
     : 'FC';
-  const currentCompany = startupName || startup?.name || 'Your startup';
+  const currentCompany = startupName.trim();
   const currentSector = sector ? sector.charAt(0).toUpperCase() + sector.slice(1) : '-';
   const currentStage = stage ? stage.charAt(0).toUpperCase() + stage.slice(1) : '-';
-  const currentLocation = location || '';
+  const currentLocation = location.trim();
 
   const reviewStatusLabel = verification
     ? verification.status === 'approved'
-      ? 'Verified'
+      ? 'Approved'
       : verification.status === 'rejected'
         ? 'Rejected'
-        : 'Pending review'
+        : 'Under review'
     : 'Not submitted';
+
+  const statusBadgeTone =
+    verification?.status === 'approved'
+      ? 'bg-[var(--surface-message-success)] text-[var(--color-message-text)] border-status-success/40'
+      : verification?.status === 'rejected'
+        ? 'bg-[var(--surface-message-error)] text-[var(--color-message-text)] border-status-error/40'
+        : 'bg-fill text-ink border-hairline';
 
   return (
     <div className={styles.container}>
-      {/* 1. Dossier Context Strip */}
-      <DossierStrip
-        label={currentLocation ? `Startup founder workspace · ${currentLocation} Corridor` : 'Startup founder workspace'}
-        context={currentCompany ? `${currentCompany.toUpperCase()}${sector ? ` · ${sector.toUpperCase()}` : ''}` : undefined}
-        noticeLabel="Mutual Acceptance"
-        noticeText="Contact details stay hidden until both sides accept"
-      />
-
       <PageHeader
         title="Startup profile"
         subtitle="Manage your startup details, traction metrics, and verification status."
-        action={
-          <span
-            className={`${styles.pendingBadge} ${
-              verification?.status === 'approved'
-                ? 'bg-status-success-wash text-status-success border-status-success/20'
-                : verification?.status === 'rejected'
-                  ? 'bg-status-error-wash text-status-error border-status-error/20'
-                  : ''
-            }`}
-          >
-            {reviewStatusLabel}
-          </span>
-        }
+        caption="Contact details stay hidden until both sides accept."
       />
 
       {error && (
@@ -466,46 +448,41 @@ export default function FounderProfilePage() {
         </FormMessage>
       )}
 
-      <div className={styles.twoColumnLayout}>
-        {/* Left Column: Hero identity card + Form */}
-        <div className={styles.leftColumn}>
-          {/* Identity Hero Deck matching Stitch reference */}
-          <div className={styles.heroCard}>
-            <div className={styles.heroGlow} />
-            <div className={styles.heroTopRow}>
-              <div className={styles.avatarContainer}>
-                <span>{initials}</span>
-                <span className={styles.avatarRoleTag}>Startup founder</span>
-              </div>
-              <div className={styles.heroIdentity}>
-                <span className={styles.verifiedLabel}>
-                  Profile Summary • {currentCompany}
-                </span>
-                <h2 className={styles.founderName}>{founderDisplayName}</h2>
-                <p className={styles.executiveTitle}>
-                  Startup founder &amp; Chief Executive <span className={styles.italicAccent}>at</span> {currentCompany}
-                </p>
-                <div className={styles.locationAnchor}>
-                  <span>{currentLocation ? `${currentLocation}, Pakistan` : 'Pakistan'}</span>
-                  <span>{'//'}</span>
-                  <span>Venture Profile</span>
-                </div>
-                <div className={styles.tagsRibbon}>
-                  {sector && <span className={styles.ribbonTag}>{currentSector}</span>}
-                  {stage && <span className={styles.ribbonTag}>{currentStage} Stage</span>}
-                  {currentLocation && <span className={styles.ribbonTag}>{currentLocation} Hub</span>}
-                  <span className={styles.ribbonTag}>Verified Account</span>
-                </div>
-              </div>
-            </div>
-          </div>
+      {/* Full-width Profile Summary (dark readiness-style card, single avatar) */}
+      <ProfileHeroCard
+        roleLabel="Startup founder"
+        fullName={founderDisplayName}
+        hasPhoto={user?.hasPhoto}
+        initials={initials}
+        subtitle={currentCompany || undefined}
+        description={oneLine.trim() || undefined}
+        location={currentLocation || undefined}
+        tags={[
+          sector ? currentSector : '',
+          stage ? `${currentStage} Stage` : '',
+          currentLocation || '',
+        ].filter(Boolean)}
+        statusLabel={reviewStatusLabel}
+        statusVariant={
+          verification?.status === 'approved'
+            ? 'approved'
+            : verification?.status === 'rejected'
+              ? 'rejected'
+              : verification
+                ? 'pending'
+                : 'neutral'
+        }
+      />
 
+      <div className={styles.twoColumnLayout}>
+        {/* Left Column: Form */}
+        <div className={styles.leftColumn}>
           {/* Main Edit Form Card */}
           <form className={styles.formCard} onSubmit={handleSaveDraft} noValidate>
             <div className={styles.formCardHeader}>
-              <h3 className={styles.formCardTitle}>Venture &amp; profile details</h3>
+              <h3 className={styles.formCardTitle}>Startup &amp; profile details</h3>
               <p className={styles.formCardSubtitle}>
-                Update your startup parameters and review notes for ecosystem matchmaking.
+                Update your startup details and review notes for ecosystem matching.
               </p>
             </div>
           <div className={styles.fieldGroup}>
@@ -545,7 +522,7 @@ export default function FounderProfilePage() {
                 id="sector-select"
                 value={sector}
                 onChange={(e) => setSector(e.target.value)}
-                options={SECTOR_OPTIONS}
+                options={PROFILE_SECTOR_OPTIONS}
                 disabled={submitting}
               />
             </div>
@@ -831,20 +808,12 @@ export default function FounderProfilePage() {
         <div className={styles.sidebarColumn}>
           <div className={styles.sidebarCard}>
             <div className={styles.sidebarTitle}>Review status</div>
-            <span
-              className={`${styles.pendingBadge} ${
-                verification?.status === 'approved'
-                  ? 'bg-status-success-wash text-status-success border-status-success/20'
-                  : verification?.status === 'rejected'
-                    ? 'bg-status-error-wash text-status-error border-status-error/20'
-                    : ''
-              }`}
-            >
+            <span className={`${styles.pendingBadge} ${statusBadgeTone}`}>
               {reviewStatusLabel}
             </span>
 
             {verification?.status === 'rejected' && verification.reason && (
-              <div className="p-3 rounded-control bg-status-error-wash border border-status-error/20 text-xs text-status-error leading-relaxed">
+              <div className="p-3 rounded-control bg-[var(--surface-message-error)] border border-status-error/40 text-sm text-[var(--color-message-text)] leading-relaxed">
                 <span className="font-semibold block mb-1">Reviewer reason:</span>
                 {verification.reason}
               </div>
@@ -880,11 +849,11 @@ export default function FounderProfilePage() {
             </p>
           </div>
 
-          {/* Enterprise Summary Card */}
+          {/* Startup Summary Card */}
           <div className={styles.enterpriseCard}>
             <div className={styles.enterpriseHeader}>
-              <span>Venture Entity</span>
-              <span>{currentCompany}</span>
+              <span>Startup summary</span>
+              <span>{currentCompany || 'Not set'}</span>
             </div>
             <div className={styles.enterpriseGrid}>
               <div className={styles.factCell}>
@@ -896,8 +865,8 @@ export default function FounderProfilePage() {
                 <span className={styles.factValue}>{currentStage}</span>
               </div>
               <div className={styles.factCell}>
-                <span className={styles.factLabel}>Hub</span>
-                <span className={styles.factValue}>{currentLocation}</span>
+                <span className={styles.factLabel}>Location</span>
+                <span className={styles.factValue}>{currentLocation || '-'}</span>
               </div>
               <div className={styles.factCell}>
                 <span className={styles.factLabel}>Customers</span>
@@ -905,6 +874,15 @@ export default function FounderProfilePage() {
               </div>
             </div>
           </div>
+
+          <ProfileSidebarGuides
+            role="founder"
+            completion={computeProfileCompletion({
+              role: 'founder',
+              startup,
+              productLink: productLink,
+            })}
+          />
         </div>
       </div>
     </div>

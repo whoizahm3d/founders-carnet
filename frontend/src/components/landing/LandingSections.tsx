@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card } from '@/components/ui/Card';
 import { MatchCard } from '@/components/ui/MatchCard';
-import { ProgressBar } from '@/components/ui/ProgressBar';
+import { READINESS_LEVELS, scoreToPercent } from '@/lib/readiness';
 
 const NOT_STATEMENTS = [
   {
@@ -64,14 +64,6 @@ const READINESS_DIMENSIONS = [
   },
 ];
 
-const SCALE_LEVELS = [
-  { level: '1', label: 'Foundational' },
-  { level: '2', label: 'Emerging' },
-  { level: '3', label: 'Developing' },
-  { level: '4', label: 'Scale' },
-  { level: '5', label: 'Institutional' },
-];
-
 const VERIFICATION_STEPS = [
   {
     step: '01',
@@ -127,28 +119,105 @@ export function ReadinessRubricExplainer() {
           </p>
         </div>
 
-        {/* 1 to 5 Scale in Words */}
-        <Card variant="white" padding="default" className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span className="font-mono text-sm uppercase tracking-wider text-text-secondary font-semibold">
-              1 to 5 rubric scale
+        {/* Example Readiness Score Card (dark readiness card style) */}
+        <div
+          className="rounded-card bg-ink text-white border border-ink-border p-6 sm:p-8 space-y-6 shadow-elevated"
+          data-testid="example-readiness-card"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-ink-border">
+            <span className="font-mono text-sm uppercase tracking-wider text-carnet-yellow font-semibold">
+              Example readiness score
             </span>
-            <span className="text-sm text-text-secondary">
-              Example guide level: Developing (3.0 / 5.0)
+            <span className="text-sm text-white/75">
+              7 dimensions · 1 to 5 rubric scale
             </span>
           </div>
-          <ProgressBar value={60} aria-label="Example rubric scale position" />
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-1">
-            {SCALE_LEVELS.map((item) => (
-              <div key={item.level} className="space-y-0.5">
-                <span className="font-mono text-sm font-semibold text-accent-deep">
-                  {item.level}
+
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="space-y-2">
+              <div className="flex items-baseline gap-3 flex-wrap">
+                <span className="font-sans text-5xl sm:text-6xl font-bold text-white leading-none">
+                  3.2 <span className="text-2xl sm:text-3xl font-normal text-white/60">/ 5</span>
                 </span>
-                <p className="text-sm font-medium text-ink">{item.label}</p>
+                <span className="inline-flex items-center px-3 py-1 rounded-sm bg-accent/30 border border-accent/50 text-carnet-yellow font-mono text-xs font-semibold uppercase tracking-wider">
+                  Traction ready
+                </span>
               </div>
-            ))}
+              <p className="text-base text-white/85">
+                A rubric guide, not a funding probability.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="rounded-md bg-white/5 border border-white/10 px-4 py-3">
+                <span className="block font-mono text-xs uppercase tracking-wider text-white/70">
+                  Lead strength
+                </span>
+                <span className="font-sans text-base font-semibold text-white">
+                  Problem clarity (4 / 5)
+                </span>
+              </div>
+              <div className="rounded-md bg-white/5 border border-white/10 px-4 py-3">
+                <span className="block font-mono text-xs uppercase tracking-wider text-white/70">
+                  Chief hurdle
+                </span>
+                <span className="font-sans text-base font-semibold text-carnet-yellow">
+                  Traction (2 / 5)
+                </span>
+              </div>
+            </div>
           </div>
-        </Card>
+
+          <div className="space-y-3">
+            <div className="relative w-full">
+              <div
+                className="w-full h-2 rounded-pill bg-ink-border overflow-hidden relative"
+                role="progressbar"
+                aria-valuenow={Math.round(scoreToPercent(3.2))}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Example readiness score position"
+                data-testid="example-readiness-ruler"
+              >
+                <div
+                  className="h-full bg-accent rounded-pill"
+                  style={{ width: `${scoreToPercent(3.2)}%` }}
+                />
+              </div>
+              <div className="relative w-full h-14 mt-2 border-t border-white/10">
+                {READINESS_LEVELS.map((item, idx) => {
+                  const pct = idx * 25;
+                  const alignClass =
+                    idx === 0
+                      ? 'left-0 items-start text-left'
+                      : idx === READINESS_LEVELS.length - 1
+                        ? 'right-0 items-end text-right'
+                        : '-translate-x-1/2 items-center text-center';
+                  const posStyle =
+                    idx === READINESS_LEVELS.length - 1 ? undefined : { left: `${pct}%` };
+                  return (
+                    <div
+                      key={item.level}
+                      className={`absolute top-0 flex flex-col pt-1.5 ${alignClass}`}
+                      style={posStyle}
+                    >
+                      <span
+                        className="w-px h-2 bg-white/30 mb-1"
+                        aria-hidden="true"
+                      />
+                      <span className="font-mono text-sm font-semibold text-carnet-yellow leading-none">
+                        {item.level}.0
+                      </span>
+                      <p className="text-xs sm:text-sm font-medium text-white whitespace-nowrap mt-0.5">
+                        {item.label}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
 
         {/* 7 Dimensions Numbered Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -195,8 +264,8 @@ export function SampleMatchSection() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-7">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+          <div className="lg:col-span-7 flex">
             <MatchCard
               id="sample-match-card"
               name="Zayd Tariq · Karachi Logistics"
@@ -205,12 +274,13 @@ export function SampleMatchSection() {
               scoreLabel="profile similarity"
               badgeLabel="Sample"
               tags={['Logistics', 'Pre-seed', 'Karachi', 'PKR 2.5M - 10M']}
-              explanation="Strong alignment on domestic supply-chain sector, pre-seed stage, and PKR ticket range in Karachi."
+              explanation="Matched on logistics sector, pre-seed stage, Karachi location, and PKR ticket range."
               footerNote="Contact details after mutual acceptance"
+              className="w-full h-full flex flex-col justify-between"
             />
           </div>
 
-          <div className="lg:col-span-5 space-y-4">
+          <div className="lg:col-span-5 flex flex-col justify-between gap-4">
             <Card variant="white" padding="compact" className="space-y-1">
               <p className="font-mono text-sm uppercase tracking-wider text-accent-deep font-semibold">
                 01 · Profile similarity

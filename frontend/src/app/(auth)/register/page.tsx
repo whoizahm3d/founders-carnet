@@ -9,6 +9,7 @@ import { ConsentBox, FormMessage, Input, PasswordStrength, Select, SlideSubmit, 
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError } from '@/lib/api';
 import { saveRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
+import { PROFILE_SECTOR_OPTIONS } from '@/lib/sectors';
 import { validatePersonName } from '@/lib/validation';
 import {
   startOAuthSignIn,
@@ -38,17 +39,6 @@ const ROLE_HINTS: Record<UserRole, string> = {
   investor: 'Angel, syndicate, or venture fund allocating capital',
   admin: '',
 };
-
-const SECTOR_OPTIONS = [
-  { value: '', label: 'Select a sector' },
-  { value: 'fintech', label: 'Fintech' },
-  { value: 'healthtech', label: 'Healthtech' },
-  { value: 'edtech', label: 'Edtech' },
-  { value: 'saas', label: 'SaaS' },
-  { value: 'aiml', label: 'AI/ML' },
-  { value: 'ecommerce', label: 'E-commerce tech' },
-  { value: 'agritech', label: 'Agritech' },
-];
 
 const STAGE_OPTIONS = [
   { value: '', label: 'Select a stage' },
@@ -81,6 +71,19 @@ export default function RegisterPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [oauthLoading, setOauthLoading] = useState<OAuthProvider | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const paramRole = new URLSearchParams(window.location.search).get('role');
+    if (
+      paramRole === 'founder' ||
+      paramRole === 'talent' ||
+      paramRole === 'mentor' ||
+      paramRole === 'investor'
+    ) {
+      void Promise.resolve().then(() => setRole(paramRole));
+    }
+  }, []);
 
   const canStartOAuth = Boolean(role) && agreedToTerms && !submitting && oauthLoading === null;
 
@@ -149,7 +152,13 @@ export default function RegisterPage() {
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         if (err.status === 409) {
-          setError('An account with this email address already exists. Please sign in instead.');
+          if (err.code === 'account_pending_deletion') {
+            setError(
+              'An account with this email already exists and is scheduled for deletion. Sign in to restore your account.'
+            );
+          } else {
+            setError('An account with this email address already exists. Please sign in instead.');
+          }
         } else if (err.status === 400) {
           setError('You must agree to the terms and privacy policy before registering.');
         } else if (err.status === 403) {
@@ -317,7 +326,7 @@ export default function RegisterPage() {
                 label={role === 'founder' ? 'Startup sector' : 'Sector of interest'}
                 value={matchingSector}
                 onChange={(e) => setMatchingSector(e.target.value)}
-                options={SECTOR_OPTIONS}
+                options={PROFILE_SECTOR_OPTIONS}
                 disabled={submitting}
               />
               <Select

@@ -26,6 +26,27 @@ def create_access_token(*, subject: str, role: str, token_version: int = 0) -> s
     return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
 
 
+def create_restore_token(*, subject: str, token_version: int = 0) -> str:
+    expire = datetime.now(UTC) + timedelta(minutes=15)
+    to_encode = {
+        "sub": subject,
+        "ver": token_version,
+        "purpose": "account_restore",
+        "exp": expire,
+    }
+    return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
+
+
+def decode_restore_token(token: str) -> dict:
+    payload = decode_access_token(token)
+    if payload.get("purpose") != "account_restore":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid restore token",
+        )
+    return payload
+
+
 def decode_access_token(token: str) -> dict:
     try:
         payload = jwt.decode(

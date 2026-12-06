@@ -203,3 +203,27 @@ def test_verify_code_rate_limit(monkeypatch):
         assert 429 in statuses
     finally:
         limiter.enabled = False
+
+
+def test_resend_returns_503_when_smtp_fails(monkeypatch):
+    import app.routes.email_verification as ev_routes
+
+    access, _sent = _register_and_login_with_capture(monkeypatch, "code-smtp-fail@example.com")
+
+    with TestSessionLocal() as session:
+        row = session.scalar(select(EmailVerificationCode))
+        assert row is not None
+        row.created_at = datetime.now(UTC).replace(tzinfo=None) - timedelta(seconds=61)
+        session.commit()
+
+    def boom(_email, _token, _code=None):
+        raise OSError("SMTP connection refused")
+
+    monkeypatch.setattr(ev_routes, "_send_verification_email", boom)
+
+    res = client.post(
+        "/api/v1/auth/verify-email/code/resend",
+        headers={"Authorization": f"Bearer {access}"},
+    )
+    assert res.status_code == 503
+    assert res.json()["detail"] == "We could not send the email. Try again in a moment."

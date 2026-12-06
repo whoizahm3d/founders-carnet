@@ -198,7 +198,7 @@ test.describe('Stage 2 authentication UX', () => {
     expect(publicStyles.backdrop).toContain('blur(');
 
     await page.goto('/login');
-    const footerNav = page.locator('footer .glass-nav').first();
+    const footerNav = page.locator('footer .glass-footer').first();
     await expect(footerNav).toBeVisible();
 
     const glassStyles = await footerNav.evaluate((el) => {

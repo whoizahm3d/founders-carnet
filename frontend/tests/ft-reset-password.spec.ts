@@ -46,7 +46,7 @@ test.describe('Reset password flow', () => {
 
     await page.locator('#reset-new-password').fill('NewPassword123!');
     await page.locator('#reset-confirm-password').fill('NewPassword123!');
-    await page.getByRole('button', { name: 'Update password' }).click();
+    await page.locator('#reset-confirm-password').press('Enter');
 
     await expect.poll(() => captured).toBe(true);
     expect(capturedPayload).toEqual({
@@ -79,7 +79,7 @@ test.describe('Reset password flow', () => {
 
     await page.locator('#reset-new-password').fill('NewPassword123!');
     await page.locator('#reset-confirm-password').fill('DifferentPassword123!');
-    await page.getByRole('button', { name: 'Update password' }).click();
+    await page.locator('#reset-confirm-password').press('Enter');
 
     await expect(page.locator('[role="alert"]').filter({ hasText: /\S/ }).first()).toContainText(
       'Passwords do not match.'
@@ -107,7 +107,7 @@ test.describe('Reset password flow', () => {
 
     await page.locator('#reset-new-password').fill('NewPassword123!');
     await page.locator('#reset-confirm-password').fill('NewPassword123!');
-    await page.getByRole('button', { name: 'Update password' }).click();
+    await page.locator('#reset-confirm-password').press('Enter');
 
     await expect.poll(() => captured).toBe(true);
     await expect(page.locator('[role="alert"]').filter({ hasText: /\S/ }).first()).toContainText(

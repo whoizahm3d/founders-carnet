@@ -26,6 +26,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FormMessage } from '@/components/ui/FormMessage';
 import { ProfileCompletionCard } from '@/components/ui/ProfileCompletionCard';
+import { PlatformGuideCard } from '@/components/ui/PlatformGuideCard';
 import { ArrowRightIcon, LockIcon, CheckIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -844,6 +845,7 @@ export default function InvestorDashboardPage() {
           </div>
         </section>
       )}
+      <PlatformGuideCard role="investor" />
     </div>
   );
 }

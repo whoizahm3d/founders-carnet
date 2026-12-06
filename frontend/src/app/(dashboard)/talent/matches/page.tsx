@@ -13,12 +13,33 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Spinner, DossierStrip, FormMessage } from '@/components/ui';
+import { Button, Spinner, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
+import { getRoleDisplayLabel } from '@/lib/roles';
+import { FILTER_SECTOR_OPTIONS } from '@/lib/sectors';
 import type { MatchRead } from '@/types/founder';
 import styles from './TalentMatches.module.css';
+
+function LockIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </svg>
+  );
+}
+
+function MailIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect width="20" height="16" x="2" y="4" rx="2" />
+      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+    </svg>
+  );
+}
 
 function getCounterpartyDisplayName(match: MatchRead): string {
   if (match.startup_name) {
@@ -28,7 +49,7 @@ function getCounterpartyDisplayName(match: MatchRead): string {
     return parts.join(', ');
   }
   const roleName = match.candidate_role
-    ? match.candidate_role.charAt(0).toUpperCase() + match.candidate_role.slice(1)
+    ? getRoleDisplayLabel(match.candidate_role)
     : 'Startup Partner';
   const parts = [roleName];
   if (match.sector) parts.push(match.sector);
@@ -63,13 +84,13 @@ function formatApiError(err: unknown, fallback: string): string {
 }
 
 export default function TalentMatchesPage() {
-  const { user, isLoading: authLoading } = useAuth();
+  const { isLoading: authLoading } = useAuth();
+  const { showToast } = useToast();
 
   const [matches, setMatches] = useState<MatchRead[] | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [fetchError, setFetchError] = useState('');
   const [actionError, setActionError] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
   const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
 
   // Client-side filters
@@ -114,7 +135,6 @@ export default function TalentMatchesPage() {
   // ---------------------------------------------------------------------------
   const handleRequestMatch = async (matchId: number) => {
     setActionError('');
-    setSuccessMessage('');
     setActionLoadingId(matchId);
 
     try {
@@ -125,7 +145,7 @@ export default function TalentMatchesPage() {
         { token }
       );
       setMatches((prev) => (prev ? prev.map((m) => (m.id === matchId ? updated : m)) : null));
-      setSuccessMessage('Match request sent successfully.');
+      showToast('Match request sent successfully.', 'success');
     } catch (err) {
       setActionError(formatApiError(err, 'Failed to request match.'));
     } finally {
@@ -135,7 +155,6 @@ export default function TalentMatchesPage() {
 
   const handleAcceptMatch = async (matchId: number) => {
     setActionError('');
-    setSuccessMessage('');
     setActionLoadingId(matchId);
 
     try {
@@ -146,7 +165,7 @@ export default function TalentMatchesPage() {
         { token }
       );
       setMatches((prev) => (prev ? prev.map((m) => (m.id === matchId ? updated : m)) : null));
-      setSuccessMessage('Match accepted. Contact details are now shared.');
+      showToast('Match accepted. Contact details are now shared.', 'success');
     } catch (err) {
       setActionError(formatApiError(err, 'Failed to accept match.'));
     } finally {
@@ -156,7 +175,6 @@ export default function TalentMatchesPage() {
 
   const handleDeclineMatch = async (matchId: number) => {
     setActionError('');
-    setSuccessMessage('');
     setActionLoadingId(matchId);
 
     try {
@@ -167,7 +185,7 @@ export default function TalentMatchesPage() {
         { token }
       );
       setMatches((prev) => (prev ? prev.map((m) => (m.id === matchId ? updated : m)) : null));
-      setSuccessMessage('Match declined.');
+      showToast('Match declined.', 'info');
     } catch (err) {
       setActionError(formatApiError(err, 'Failed to decline match.'));
     } finally {
@@ -178,14 +196,10 @@ export default function TalentMatchesPage() {
   // ---------------------------------------------------------------------------
   // Filtering
   // ---------------------------------------------------------------------------
-  const sectors = useMemo(() => {
-    if (!matches) return [];
-    const set = new Set<string>();
-    matches.forEach((m) => {
-      if (m.sector) set.add(m.sector);
-    });
-    return Array.from(set).sort();
-  }, [matches]);
+  const selectedSectorOption = useMemo(
+    () => FILTER_SECTOR_OPTIONS.find((opt) => opt.value === sectorFilter),
+    [sectorFilter]
+  );
 
   const filteredMatches = useMemo(() => {
     if (!matches) return [];
@@ -200,13 +214,18 @@ export default function TalentMatchesPage() {
       }
 
       // Sector filter
-      if (sectorFilter !== 'All' && m.sector !== sectorFilter) {
-        return false;
+      if (sectorFilter !== 'All') {
+        const matchSector = m.sector?.toLowerCase() ?? '';
+        const targetVal = sectorFilter.toLowerCase();
+        const targetLabel = selectedSectorOption?.label.toLowerCase() ?? '';
+        if (matchSector !== targetVal && matchSector !== targetLabel) {
+          return false;
+        }
       }
 
       return true;
     });
-  }, [matches, filterType, sectorFilter]);
+  }, [matches, filterType, sectorFilter, selectedSectorOption]);
 
   if (isLoading) {
     return (
@@ -216,22 +235,8 @@ export default function TalentMatchesPage() {
     );
   }
 
-  const userInitials = user?.fullName
-    ? user.fullName
-        .split(' ')
-        .map((n: string) => n[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase()
-    : 'TC';
-
   return (
     <div className={styles.container}>
-      <DossierStrip
-        label="Job seeker workspace"
-        context="Curated startup matches"
-        initials={userInitials}
-      />
       <PageHeader
         title="Matches"
         subtitle="Ecosystem introductions based on verified profile alignment and thesis fit."
@@ -249,12 +254,6 @@ export default function TalentMatchesPage() {
         </FormMessage>
       )}
 
-      {successMessage && (
-        <FormMessage variant="success">
-          {successMessage}
-        </FormMessage>
-      )}
-
       {/* Filter Row */}
       {matches && matches.length > 0 && (
         <div className={styles.filtersRow}>
@@ -269,21 +268,19 @@ export default function TalentMatchesPage() {
             </button>
           ))}
 
-          {sectors.length > 0 && (
-            <select
-              value={sectorFilter}
-              onChange={(e) => setSectorFilter(e.target.value)}
-              className={styles.filterDropdown}
-              aria-label="Filter by sector"
-            >
-              <option value="All">All Sectors</option>
-              {sectors.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          )}
+          <select
+            value={sectorFilter}
+            onChange={(e) => setSectorFilter(e.target.value)}
+            className={styles.filterDropdown}
+            aria-label="Filter by sector"
+          >
+            <option value="All">All sectors</option>
+            {FILTER_SECTOR_OPTIONS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
         </div>
       )}
 
@@ -313,9 +310,11 @@ export default function TalentMatchesPage() {
               Math.max(0, Math.round((m.score > 1 ? m.score : m.score * 100)))
             );
 
+            const isInvestor = m.candidate_role?.toLowerCase() === 'investor';
             const factorList: string[] = [];
             if (m.factors && typeof m.factors === 'object') {
               Object.entries(m.factors).forEach(([k]) => {
+                if (k === 'ticket_fit' && !isInvestor) return;
                 const clean = k.replace(/_/g, ' ');
                 factorList.push(clean.charAt(0).toUpperCase() + clean.slice(1));
               });
@@ -364,7 +363,7 @@ export default function TalentMatchesPage() {
                   {isMutual ? (
                     <>
                       <div className={styles.revealedContact}>
-                        <span>&#9993;</span> {m.contact_email || 'Contact details shared'}
+                        <MailIcon /> {m.contact_email || 'Contact details shared'}
                       </div>
                       <Button variant="secondary" size="sm" disabled>
                         Connected
@@ -373,7 +372,7 @@ export default function TalentMatchesPage() {
                   ) : isDeclined ? (
                     <>
                       <div className={styles.contactNote}>
-                        <span>&#128274;</span> Contact details hidden
+                        <LockIcon /> Contact details hidden
                       </div>
                       <Button variant="secondary" size="sm" disabled>
                         Declined
@@ -382,7 +381,7 @@ export default function TalentMatchesPage() {
                   ) : isPendingIncoming ? (
                     <>
                       <div className={styles.contactNote}>
-                        <span>&#128274;</span> Introduction requested
+                        <LockIcon /> Introduction requested
                       </div>
                       <div className="flex items-center gap-2">
                         <Button
@@ -406,7 +405,7 @@ export default function TalentMatchesPage() {
                   ) : isPendingOutgoing ? (
                     <>
                       <div className={styles.contactNote}>
-                        <span>&#128274;</span> Contact details stay hidden until both sides accept
+                        <LockIcon /> Contact details stay hidden until both sides accept
                       </div>
                       <Button variant="secondary" size="sm" disabled>
                         Requested
@@ -415,7 +414,7 @@ export default function TalentMatchesPage() {
                   ) : (
                     <>
                       <div className={styles.contactNote}>
-                        <span>&#128274;</span> Contact details stay hidden until both sides accept
+                        <LockIcon /> Contact details stay hidden until both sides accept
                       </div>
                       <Button
                         variant="primary"

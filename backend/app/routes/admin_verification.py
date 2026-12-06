@@ -60,7 +60,11 @@ def read_review_queue(
     rows = session.execute(
         select(ProfileVerification, User.role)
         .join(User, User.id == ProfileVerification.user_id)
-        .where(ProfileVerification.status.in_(("pending_review", "appeal_pending")))
+        .where(
+            ProfileVerification.status.in_(("pending_review", "appeal_pending")),
+            User.is_active.is_(True),
+            User.deleted_at.is_(None),
+        )
         .order_by(ProfileVerification.created_at.asc(), ProfileVerification.id.asc())
     ).all()
     items = []

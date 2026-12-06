@@ -51,3 +51,9 @@ export interface ProfileReportRead {
   id: number;
   status?: string;
 }
+
+export interface VerificationStatusRead {
+  status: ProfileVerificationStatus | null;
+  reason: string | null;
+  can_appeal: boolean;
+}

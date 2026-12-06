@@ -1,14 +1,8 @@
-/**
- * FT-verify-banner: Dashboard email verification banner tests.
- * Covers: banner shown when email_verified is false, hidden when true,
- * and Resend button sends POST /auth/resend-verification and displays sent text.
- */
-
-import { test, expect } from 'playwright/test';
+import { test, expect, type Page } from 'playwright/test';
 
 const SESSION_CRED = ['stub', 'founder', 'session'].join('-');
 
-async function seedFounderSession(page: import('playwright/test').Page, verified: boolean) {
+async function seedFounderSession(page: Page, verified: boolean) {
   const userJson = JSON.stringify({
     id: 1,
     email: 'bilal@example.com',
@@ -24,79 +18,30 @@ async function seedFounderSession(page: import('playwright/test').Page, verified
     },
     [SESSION_CRED, userJson]
   );
+
+  await page.route('**/api/v1/users/me', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 1,
+        email: 'bilal@example.com',
+        role: 'founder',
+        full_name: 'Bilal Ahmed',
+        email_verified: verified,
+      }),
+    })
+  );
 }
 
-test.describe('Dashboard email verification banner', () => {
-  test('banner is shown when email_verified is false and resend sends POST', async ({ page }) => {
+test.describe('Verification gate replaces old banner', () => {
+  test('unverified user is redirected to /verify-email instead of seeing dashboard banner', async ({
+    page,
+  }) => {
     await seedFounderSession(page, false);
-
-    await page.route('**/api/v1/users/me', async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            id: 1,
-            email: 'bilal@example.com',
-            role: 'founder',
-            full_name: 'Bilal Ahmed',
-            email_verified: false,
-          }),
-        });
-        return;
-      }
-      await route.fallback();
-    });
-
-    let resendCaptured = false;
-    await page.route('**/api/v1/auth/resend-verification', async (route) => {
-      if (route.request().method() === 'POST') {
-        resendCaptured = true;
-        await route.fulfill({
-          status: 202,
-          contentType: 'application/json',
-          body: JSON.stringify({ message: 'Verification email sent.' }),
-        });
-        return;
-      }
-      await route.fallback();
-    });
-
     await page.goto('/founder/dashboard');
 
-    const banner = page
-      .locator('[role="status"]')
-      .filter({ hasText: 'Verify your email to keep your account recoverable.' })
-      .first();
-    await expect(banner).toBeVisible();
-
-    await banner.getByRole('button', { name: 'Resend', exact: true }).click();
-    await expect.poll(() => resendCaptured).toBe(true);
-    await expect(banner).toContainText('Sent. Check your inbox.');
-  });
-
-  test('banner is hidden when email_verified is true', async ({ page }) => {
-    await seedFounderSession(page, true);
-
-    await page.route('**/api/v1/users/me', async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            id: 1,
-            email: 'bilal@example.com',
-            role: 'founder',
-            full_name: 'Bilal Ahmed',
-            email_verified: true,
-          }),
-        });
-        return;
-      }
-      await route.fallback();
-    });
-
-    await page.goto('/founder/dashboard');
+    await expect(page).toHaveURL(/\/verify-email$/);
     await expect(page.getByText('Verify your email to keep your account recoverable.')).toHaveCount(0);
   });
 });
