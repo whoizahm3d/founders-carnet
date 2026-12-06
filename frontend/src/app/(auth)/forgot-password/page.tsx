@@ -16,6 +16,11 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function ForgotPasswordPage() {
   const router = useRouter();
   const { user, isLoading } = useAuth();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => setMounted(true));
+  }, []);
 
   useEffect(() => {
     if (!isLoading && user) {
@@ -71,7 +76,7 @@ export default function ForgotPasswordPage() {
     }
   };
 
-  if (isLoading || user) {
+  if (!mounted || isLoading || user) {
     return (
       <div className="w-full flex items-center justify-center py-20">
         <Spinner variant="white" size="large" />

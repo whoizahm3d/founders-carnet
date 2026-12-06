@@ -14,7 +14,9 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Input, Textarea, Select, Button, Spinner, ConsentBox, ProfileVerificationCard, FormMessage } from '@/components/ui';
-import { ProfilePhotoControl } from '@/components/ui/ProfilePhotoControl';
+import { ProfileHeroCard } from '@/components/ui/ProfileHeroCard';
+import { ProfileSidebarGuides } from '@/components/ui/ProfileSidebarGuides';
+import { computeProfileCompletion } from '@/lib/profileCompletion';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import { clearRegistrationProfileDraft, readRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
@@ -298,9 +300,42 @@ export default function InvestorProfilePage() {
         </FormMessage>
       )}
 
-      <div className={styles.formCard}>
-        <ProfilePhotoControl compact />
-      </div>
+      <ProfileHeroCard
+        roleLabel="Investor"
+        fullName={user?.fullName || 'Investor'}
+        hasPhoto={user?.hasPhoto}
+        initials={(user?.fullName || user?.email || 'IN')
+          .split(' ')
+          .filter(Boolean)
+          .map((n) => n[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase()}
+        description={summary.trim() || undefined}
+        location={location.trim() || undefined}
+        tags={[
+          sector ? sector : '',
+          availability ? `Availability: ${availability}` : '',
+        ].filter(Boolean)}
+        statusLabel={
+          verification?.status === 'verified' || verification?.status === 'auto_verified'
+            ? 'Approved'
+            : verification?.status === 'rejected' || verification?.status === 'auto_rejected'
+              ? 'Rejected'
+              : verification
+                ? 'Under review'
+                : 'Not submitted'
+        }
+        statusVariant={
+          verification?.status === 'verified' || verification?.status === 'auto_verified'
+            ? 'approved'
+            : verification?.status === 'rejected' || verification?.status === 'auto_rejected'
+              ? 'rejected'
+              : verification
+                ? 'pending'
+                : 'neutral'
+        }
+      />
 
       <div className={styles.twoColumnLayout}>
         {/* Main form */}
@@ -554,6 +589,11 @@ export default function InvestorProfilePage() {
               referenced in your investment thesis above.
             </p>
           </div>
+
+          <ProfileSidebarGuides
+            role="investor"
+            completion={computeProfileCompletion({ role: 'investor', ecosystemProfile })}
+          />
         </aside>
       </div>
     </div>

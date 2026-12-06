@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge, Button, FormMessage, Input, PasswordStrength, Spinner } from '@/components/ui';
@@ -13,6 +14,7 @@ import { getRoleDisplayLabel } from '@/lib/roles';
 import { validatePersonName } from '@/lib/validation';
 import {
   changePasswordApi,
+  getAuthMethod,
   requestAccountDeletionApi,
   resendVerificationApi,
   updateProfileNameApi,
@@ -185,7 +187,7 @@ export function AccountSettings() {
 
       <div className={styles.grid}>
         {/* Profile Section */}
-        <section aria-label="Profile settings" className={styles.card}>
+        <section aria-label="Profile settings" className={`${styles.card} h-full justify-between`}>
           <div>
             <h2 className={styles.cardTitle}>Profile</h2>
             <p className={styles.cardSubtitle}>
@@ -292,7 +294,7 @@ export function AccountSettings() {
         </section>
 
         {/* Change Password Section */}
-        <section aria-label="Change password" className={styles.card}>
+        <section aria-label="Change password" className={`${styles.card} h-full justify-between`}>
           <div>
             <h2 className={styles.cardTitle}>Change password</h2>
             <p className={styles.cardSubtitle}>
@@ -399,6 +401,55 @@ export function AccountSettings() {
               </Button>
             </div>
           </form>
+        </section>
+      </div>
+
+      {/* Sign-in method and Privacy & data */}
+      <div className={styles.grid}>
+        <section aria-label="Sign-in method" className={`${styles.card} h-full justify-between`}>
+          <div>
+            <h2 className={styles.cardTitle}>Sign-in method</h2>
+            <p className={styles.cardSubtitle}>
+              How you currently authenticate to this account.
+            </p>
+          </div>
+          <div className={styles.readOnlyRow}>
+            <span className={styles.label}>Current session</span>
+            <span className={styles.readOnlyValue}>
+              {getAuthMethod() === 'oauth'
+                ? 'Connected provider (Google, GitHub, or LinkedIn)'
+                : 'Email and password'}
+            </span>
+          </div>
+          <p className="text-sm text-text-muted">
+            Signed in as {user.email}.
+          </p>
+        </section>
+
+        <section aria-label="Privacy and data" className={`${styles.card} h-full justify-between`}>
+          <div>
+            <h2 className={styles.cardTitle}>Privacy and data</h2>
+            <p className={styles.cardSubtitle}>
+              How your profile details and contact information are shared.
+            </p>
+          </div>
+          <p className="text-base text-text-secondary leading-relaxed">
+            Contact details stay hidden until both sides accept an introduction request.
+          </p>
+          <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-row-line">
+            <Link
+              href="/privacy"
+              className="text-sm font-semibold text-accent-deep hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm"
+            >
+              Privacy policy
+            </Link>
+            <Link
+              href="/terms"
+              className="text-sm font-semibold text-accent-deep hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm"
+            >
+              Terms of service
+            </Link>
+          </div>
         </section>
       </div>
 

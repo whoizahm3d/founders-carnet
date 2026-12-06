@@ -46,6 +46,7 @@ function VerifyEmailContent() {
   const searchParams = useSearchParams();
   const { user } = useAuth();
 
+  const [mounted, setMounted] = useState(false);
   const [initialToken] = useState<string>(() => searchParams.get('token') ?? '');
   const [verifyState, setVerifyState] = useState<'pending' | 'success' | 'error'>('pending');
   const [errorMessage, setErrorMessage] = useState('');
@@ -62,6 +63,10 @@ function VerifyEmailContent() {
 
   const hasTokenParam = Boolean(initialToken);
   const isMissingToken = !initialToken || initialToken.trim().length < 20;
+
+  useEffect(() => {
+    void Promise.resolve().then(() => setMounted(true));
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -85,6 +90,10 @@ function VerifyEmailContent() {
     } catch {
       /* ignore storage errors */
     }
+  }, []);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => setMounted(true));
   }, []);
 
   useEffect(() => {
@@ -119,6 +128,10 @@ function VerifyEmailContent() {
       active = false;
     };
   }, [initialToken, isMissingToken]);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => setMounted(true));
+  }, []);
 
   useEffect(() => {
     if (cooldownSeconds <= 0) return;
@@ -201,7 +214,7 @@ function VerifyEmailContent() {
             </h1>
           </div>
 
-          {!isMissingToken && verifyState === 'pending' ? (
+          {!mounted || (!isMissingToken && verifyState === 'pending') ? (
             <div className={styles.loadingBox}>
               <Spinner size="normal" label="Verifying your email..." />
             </div>

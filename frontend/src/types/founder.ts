@@ -169,11 +169,19 @@ export interface PitchScoreDetail {
   reasoning: string;
 }
 
+export interface AdvisorSummary {
+  key_takeaways: string[];
+  what_went_well: string[];
+  what_to_improve: string[];
+  next_steps: string[];
+}
+
 export interface PitchScores {
   clarity?: PitchScoreDetail;
   confidence?: PitchScoreDetail;
   content?: PitchScoreDetail;
   note?: string;
+  summary?: AdvisorSummary;
 }
 
 export type PitchSessionStatus = 'active' | 'incomplete' | 'completed';

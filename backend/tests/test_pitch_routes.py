@@ -222,7 +222,7 @@ def test_advisor_persona_general_question_and_feedback_ignores_general_questions
         assert completed.status_code == 200, completed.text
         body = completed.json()
         assert body["status"] == "completed"
-        assert "excluded from rubric scoring" in body["scores"]["note"]
+        assert "Answer at least 3 questions" in body["scores"]["note"]
         assert len(gateway.calls) == 1
     finally:
         app.dependency_overrides.pop(get_gateway, None)

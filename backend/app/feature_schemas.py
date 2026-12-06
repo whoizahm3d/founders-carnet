@@ -278,6 +278,13 @@ class PitchTurnResult(BaseModel):
         return self
 
 
+class AdvisorSummaryResult(BaseModel):
+    key_takeaways: list[str] = Field(min_length=1, max_length=6)
+    what_went_well: list[str] = Field(min_length=1, max_length=5)
+    what_to_improve: list[str] = Field(min_length=1, max_length=5)
+    next_steps: list[str] = Field(min_length=2, max_length=4)
+
+
 class PitchStart(BaseModel):
     startup_id: int
     persona: str = Field(min_length=1, max_length=100)

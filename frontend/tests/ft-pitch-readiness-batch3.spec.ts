@@ -176,7 +176,8 @@ test.describe('Batch 3: Pitch practice, advisor feedback, and readiness guide', 
     await page.goto('/founder/feedback?session_id=88');
 
     await expect(page.getByText(/Investor persona/i)).toHaveCount(0);
-    await expect(page.getByText('Excluded from rubric scoring', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Session type: Startup advisor, general questions/i)).toBeVisible();
+    await expect(page.getByText('Not scored').first()).toBeVisible();
     await expect(page.getByText('A rubric guide, not a funding probability.')).toBeVisible();
     await expect(page.getByText('What went well')).toBeVisible();
     await expect(page.getByText('What to improve')).toBeVisible();

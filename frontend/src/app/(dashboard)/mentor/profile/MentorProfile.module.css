@@ -16,7 +16,7 @@
   grid-template-columns: 1fr;
   gap: var(--space-6);
   width: 100%;
-  align-items: start;
+  align-items: stretch;
 }
 
 @media (min-width: 1024px) {

@@ -2,6 +2,21 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-06: Bug round 1 after live test (batch 5)
+
+- **Feature and IDs:** Pitch chat header/composer width, topic-specific openers, non-scored advisor/topic summary feedback, feedback toggles and past sessions, dashboard alignment and `"Recommended matches"`, dark profile headers (single avatar) and sidebar guides, settings alignment/cards, unified readiness levels, landing example readiness card, and `/verify-email` hydration fix; FR-1, FR-2, FR-3, FR-6, FR-17, FR-22, FR-23, NFR-4, NFR-6.
+- **Built:**
+  - `backend/app/feature_schemas.py`, `backend/app/routes/intelligence.py`, `backend/tests/test_intelligence.py`: Added topic-specific opening messages (removing `"I am simulating a <topic>"`), `AdvisorSummaryResult` structured non-scored feedback summary (`key_takeaways`, `what_went_well`, `what_to_improve`, `next_steps`) for advisor/Q&A/topic sessions with `>= 3` answers, honest fallback (`"Answer at least 3 questions to get a full summary."`) for `< 3` answers, and updated/added backend tests.
+  - `frontend/src/app/(dashboard)/founder/pitch/page.tsx`: Closed `chatHeader` so the header sits at the top and messages/starter prompts/composer span full card width.
+  - `frontend/src/app/(dashboard)/founder/feedback/page.tsx` & `src/types/founder.ts`: Added collapsible `Session questions` and `Transcript` toggles, `"Session type:"` label for non-investor sessions, `AdvisorSummary` rendering, and `"Past sessions"` selector with `?session=<id>`.
+  - `frontend/src/lib/readiness.ts`, `founder/readiness/page.tsx`, `founder/dashboard/page.tsx`, `LandingSections.tsx`: Unified `READINESS_LEVELS` (`Foundational`, `Emerging`, `Traction ready`, `Scale`, `Institutional`), split readiness guide into 5 equal-height cards, replaced `"7 Vectors Calibrated"` with `"7 dimensions scored"`, aligned `Next actions` and `Recent pitch feedback` cards, showed `"Not scored"` for unscored sessions, renamed matches heading to `"Recommended matches"` with `"How matches work"` side block when `< 3` matches, and added the dark `"Example readiness score"` card on the landing page.
+  - `frontend/src/components/ui/ProfileHeroCard.tsx`, `ProfileSidebarGuides.tsx`, `founder/profile/page.tsx`, `talent/profile/page.tsx`, `mentor/profile/page.tsx`, `investor/profile/page.tsx`: Applied dark readiness-style single-avatar header (no upload button on profile pages) and right-column `Profile completeness`, `What others see`, and `Tips for a strong profile` cards.
+  - `frontend/src/components/account/AccountSettings.tsx`: Equal-height top cards plus `"Sign-in method"` and `"Privacy and data"` cards.
+  - `frontend/src/app/(auth)/verify-email/page.tsx`, `forgot-password/page.tsx`, `reset-password/page.tsx`: Added post-mount `mounted` gate so SSR and initial client render match without hydration errors.
+- **Tested:** Added `frontend/tests/ft-bugfix-batch5.spec.ts` and updated `ft-profile-clean.spec.ts` and `ft-pitch-readiness-batch3.spec.ts`. Not run per code-only instruction.
+- **Cut or partial:** None.
+- **Differs from the report:** No.
+
 ## 2026-12-06: Profile photo upload, profile cleanup, dashboard guide, and landing restyle (batch 4)
 
 - **Feature and IDs:** Profile photo upload (JPG, PNG, WebP up to 2 MB), profile header/layout cleanup, dashboard `PlatformGuideCard`, and landing rubric/sample-match layout; FR-1, FR-6, FR-17, FR-22, FR-23, NFR-4, NFR-6.

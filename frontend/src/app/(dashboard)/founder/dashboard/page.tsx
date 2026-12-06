@@ -26,7 +26,7 @@ import { useToast } from '@/context/ToastContext';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import { computeProfileCompletion } from '@/lib/profileCompletion';
-import { computeReadinessAverage, sortReadinessChronologically } from '@/lib/readiness';
+import { computeReadinessAverage, getReadinessLevel, sortReadinessChronologically } from '@/lib/readiness';
 import { getRoleDisplayLabel } from '@/lib/roles';
 import { Dialog } from '@/components/ui/Dialog';
 import { Badge } from '@/components/ui/Badge';
@@ -354,13 +354,7 @@ export default function FounderDashboardPage() {
     return parseFloat((sum / dims.length).toFixed(1));
   }, [readiness]);
 
-  const getTier = (score: number): string => {
-    if (score < 1.5) return 'Foundational';
-    if (score < 2.5) return 'Emerging';
-    if (score < 3.8) return 'Traction ready';
-    if (score < 4.5) return 'Scale';
-    return 'Institutional';
-  };
+  const getTier = (score: number): string => getReadinessLevel(score);
 
   const getProgressPercent = (score: number): number => {
     const normalized = Math.max(0, Math.min(100, ((score - 1.0) / 4.0) * 100));
@@ -812,7 +806,7 @@ export default function FounderDashboardPage() {
           </section>
 
           {/* 4. Two-Column Content Grid: Next Actions (7 cols) and Recent Feedback (5 cols) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
             {/* Next Actions Column (7 cols) */}
             <section
               aria-label="Next Actions"
@@ -891,7 +885,7 @@ export default function FounderDashboardPage() {
             {/* Recent Pitch Feedback Column (5 cols) */}
             <section
               aria-label="Recent Pitch Feedback"
-              className="lg:col-span-5 bg-white rounded-card p-6 sm:p-8 shadow-card border border-row-line flex flex-col justify-between space-y-6"
+              className="lg:col-span-5 h-full bg-white rounded-card p-6 sm:p-8 shadow-card border border-row-line flex flex-col justify-between space-y-6"
             >
               <div className="flex items-center justify-between">
                 <div className="space-y-1">
@@ -940,10 +934,25 @@ export default function FounderDashboardPage() {
               ) : (
                 <div className="space-y-3">
                   {pitchSessions.slice(0, 3).map((session, idx) => {
-                    const sessionScore = session.scores
-                      ? Object.values(session.scores).reduce((acc, curr) => acc + (curr?.score ?? 0), 0) /
-                        Math.max(1, Object.keys(session.scores).length)
-                      : 3.0;
+                    const isAdvisor =
+                      session.persona &&
+                      !(
+                        session.persona.toLowerCase().includes('investor') ||
+                        session.persona.toLowerCase().includes('vc')
+                      );
+                    const hasNumericScores =
+                      !isAdvisor &&
+                      typeof session.scores?.clarity?.score === 'number' &&
+                      typeof session.scores?.confidence?.score === 'number' &&
+                      typeof session.scores?.content?.score === 'number';
+                    const sessionScore = hasNumericScores
+                      ? (
+                          (session.scores!.clarity!.score +
+                            session.scores!.confidence!.score +
+                            session.scores!.content!.score) /
+                          3
+                        )
+                      : null;
                     const sessionDate = session.created_at
                       ? new Date(session.created_at).toLocaleDateString('en-PK', {
                           day: '2-digit',
@@ -962,19 +971,27 @@ export default function FounderDashboardPage() {
                             {sessionDate}
                           </span>
                           <h4 className="font-sans text-sm font-semibold text-ink">
-                            {session.persona || 'Investor practice'}
+                            {session.persona || 'Practice session'}
                           </h4>
                           <p className="font-sans text-xs text-accent font-medium">
                             {session.status === 'completed'
                               ? 'Practice session completed'
-                              : 'Diagnostic benchmark recorded'}
+                              : 'Session recorded'}
                           </p>
                         </div>
                         <div className="text-right shrink-0">
-                          <span className="font-sans text-lg font-bold text-ink">
-                            {sessionScore.toFixed(1)}
-                          </span>
-                          <span className="font-sans text-xs text-text-muted"> / 5</span>
+                          {sessionScore !== null ? (
+                            <>
+                              <span className="font-sans text-lg font-bold text-ink">
+                                {sessionScore.toFixed(1)}
+                              </span>
+                              <span className="font-sans text-xs text-text-muted"> / 5</span>
+                            </>
+                          ) : (
+                            <span className="font-mono text-xs font-semibold text-text-secondary">
+                              Not scored
+                            </span>
+                          )}
                         </div>
                       </div>
                     );
@@ -993,17 +1010,17 @@ export default function FounderDashboardPage() {
           </div>
 
           {/* 5. Match Preview Section */}
-          <section aria-label="Investor and Mentor Matches" className="space-y-6 pt-4">
+          <section aria-label="Recommended matches" className="space-y-6 pt-4">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
               <div className="space-y-1">
                 <h2 className="font-sans text-2xl font-bold text-white">
-                  Investor and Mentor{' '}
+                  Recommended{' '}
                   <span className="font-serif italic font-normal text-[#F5C842]">
                     matches
                   </span>
                 </h2>
                 <p className="font-sans text-sm text-white/80">
-                  Ranked by thesis fit and profile similarity. Contact details stay hidden until both sides accept.
+                  Ranked by profile similarity. Contact details stay hidden until both sides accept.
                 </p>
               </div>
               <Link
@@ -1232,6 +1249,38 @@ export default function FounderDashboardPage() {
                     </article>
                   );
                 })}
+                {matches.length < 3 && (
+                  <aside
+                    className={`${
+                      matches.length === 1 ? 'lg:col-span-6' : 'lg:col-span-3'
+                    } bg-white rounded-card p-6 shadow-card border border-row-line flex flex-col justify-between space-y-4`}
+                    aria-label="How matches work"
+                  >
+                    <div className="space-y-3">
+                      <h3 className="font-sans text-lg font-semibold text-ink">
+                        How matches work
+                      </h3>
+                      <ul className="space-y-2 text-sm text-text-secondary leading-relaxed list-disc pl-4">
+                        <li>
+                          <strong className="text-ink">Profile similarity:</strong> percentage reflects how closely two profiles match on paper, not a funding or hiring prediction.
+                        </li>
+                        <li>
+                          <strong className="text-ink">Factors compared:</strong> sector, stage, city, and skills (plus PKR ticket range for investors).
+                        </li>
+                        <li>
+                          <strong className="text-ink">Contact privacy:</strong> email details appear only after both sides accept.
+                        </li>
+                      </ul>
+                    </div>
+                    <Link
+                      href="/founder/matches"
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent-deep hover:underline"
+                    >
+                      <span>View all matches</span>
+                      <ArrowRightIcon size={14} />
+                    </Link>
+                  </aside>
+                )}
               </div>
             )}
           </section>

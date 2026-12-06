@@ -1,6 +1,7 @@
 import React from 'react';
 import { Card } from '@/components/ui/Card';
 import { MatchCard } from '@/components/ui/MatchCard';
+import { READINESS_LEVELS } from '@/lib/readiness';
 
 const NOT_STATEMENTS = [
   {
@@ -63,14 +64,6 @@ const READINESS_DIMENSIONS = [
   },
 ];
 
-const SCALE_LEVELS = [
-  { level: '1', label: 'Foundational' },
-  { level: '2', label: 'Emerging' },
-  { level: '3', label: 'Developing' },
-  { level: '4', label: 'Scale' },
-  { level: '5', label: 'Institutional' },
-];
-
 const VERIFICATION_STEPS = [
   {
     step: '01',
@@ -126,35 +119,76 @@ export function ReadinessRubricExplainer() {
           </p>
         </div>
 
-        {/* 1 to 5 Scale in Words (dark readiness-style glass card) */}
-        <div className="rounded-card bg-ink/90 text-white border border-white/20 p-6 sm:p-7 space-y-4 backdrop-blur-md shadow-card">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        {/* Example Readiness Score Card (dark readiness card style) */}
+        <div
+          className="rounded-card bg-ink text-white border border-ink-border p-6 sm:p-8 space-y-6 shadow-elevated"
+          data-testid="example-readiness-card"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-ink-border">
             <span className="font-mono text-sm uppercase tracking-wider text-carnet-yellow font-semibold">
-              1 to 5 rubric scale
+              Example readiness score
             </span>
-            <span className="text-sm text-white/80">
-              Example guide level: Developing (3.0 / 5.0)
+            <span className="text-sm text-white/75">
+              7 dimensions · 1 to 5 rubric scale
             </span>
           </div>
-          <div
-            className="w-full h-2 rounded-pill bg-white/15 overflow-hidden"
-            role="progressbar"
-            aria-valuenow={60}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Example rubric scale position"
-          >
-            <div className="h-full bg-carnet-yellow rounded-pill" style={{ width: '60%' }} />
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-1">
-            {SCALE_LEVELS.map((item) => (
-              <div key={item.level} className="space-y-0.5">
-                <span className="font-mono text-sm font-semibold text-carnet-yellow">
-                  {item.level}
+
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="space-y-2">
+              <div className="flex items-baseline gap-3 flex-wrap">
+                <span className="font-sans text-5xl sm:text-6xl font-bold text-white leading-none">
+                  3.2 <span className="text-2xl sm:text-3xl font-normal text-white/60">/ 5</span>
                 </span>
-                <p className="text-sm font-medium text-white">{item.label}</p>
+                <span className="inline-flex items-center px-3 py-1 rounded-sm bg-accent/30 border border-accent/50 text-carnet-yellow font-mono text-xs font-semibold uppercase tracking-wider">
+                  Traction ready
+                </span>
               </div>
-            ))}
+              <p className="text-base text-white/85">
+                A rubric guide, not a funding probability.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="rounded-md bg-white/5 border border-white/10 px-4 py-3">
+                <span className="block font-mono text-xs uppercase tracking-wider text-white/70">
+                  Lead strength
+                </span>
+                <span className="font-sans text-base font-semibold text-white">
+                  Problem clarity (4 / 5)
+                </span>
+              </div>
+              <div className="rounded-md bg-white/5 border border-white/10 px-4 py-3">
+                <span className="block font-mono text-xs uppercase tracking-wider text-white/70">
+                  Chief hurdle
+                </span>
+                <span className="font-sans text-base font-semibold text-carnet-yellow">
+                  Traction (2 / 5)
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div
+              className="w-full h-2 rounded-pill bg-ink-border overflow-hidden"
+              role="progressbar"
+              aria-valuenow={64}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Example readiness score position"
+            >
+              <div className="h-full bg-accent rounded-pill" style={{ width: '64%' }} />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-white/10">
+              {READINESS_LEVELS.map((item) => (
+                <div key={item.level} className="space-y-0.5">
+                  <span className="font-mono text-sm font-semibold text-carnet-yellow">
+                    {item.level}.0
+                  </span>
+                  <p className="text-sm font-medium text-white">{item.label}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 

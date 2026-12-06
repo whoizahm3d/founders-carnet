@@ -12,8 +12,9 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Input, Textarea, Select, Button, Spinner, FormMessage } from '@/components/ui';
-import { ProfilePhotoControl } from '@/components/ui/ProfilePhotoControl';
-import { UserAvatar } from '@/components/ui/UserAvatar';
+import { ProfileHeroCard } from '@/components/ui/ProfileHeroCard';
+import { ProfileSidebarGuides } from '@/components/ui/ProfileSidebarGuides';
+import { computeProfileCompletion } from '@/lib/profileCompletion';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import { clearRegistrationProfileDraft, readRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
@@ -452,42 +453,31 @@ export default function FounderProfilePage() {
         </FormMessage>
       )}
 
-      {/* Full-width Profile Summary */}
-      <div className={styles.heroCard}>
-        <div className={styles.heroGlow} />
-        <div className={styles.heroTopRow}>
-          <UserAvatar
-            hasPhoto={user?.hasPhoto}
-            initials={initials}
-            alt={`${founderDisplayName} profile photo`}
-            size="lg"
-          />
-          <div className={styles.heroIdentity}>
-            <span className={styles.verifiedLabel}>Startup founder</span>
-            <h2 className={styles.founderName}>{founderDisplayName}</h2>
-            {currentCompany && (
-              <p className={styles.executiveTitle}>{currentCompany}</p>
-            )}
-            {oneLine.trim() && (
-              <p className="text-base text-text-secondary mt-1">{oneLine.trim()}</p>
-            )}
-            {currentLocation && (
-              <div className={styles.locationAnchor}>
-                <span>{currentLocation}, Pakistan</span>
-              </div>
-            )}
-            <div className={styles.tagsRibbon}>
-              {sector && <span className={styles.ribbonTag}>{currentSector}</span>}
-              {stage && <span className={styles.ribbonTag}>{currentStage} Stage</span>}
-              {currentLocation && <span className={styles.ribbonTag}>{currentLocation}</span>}
-              <span className={`${styles.ribbonTag} ${statusBadgeTone}`}>{reviewStatusLabel}</span>
-            </div>
-          </div>
-        </div>
-        <div className="pt-4 border-t border-row-line">
-          <ProfilePhotoControl compact />
-        </div>
-      </div>
+      {/* Full-width Profile Summary (dark readiness-style card, single avatar) */}
+      <ProfileHeroCard
+        roleLabel="Startup founder"
+        fullName={founderDisplayName}
+        hasPhoto={user?.hasPhoto}
+        initials={initials}
+        subtitle={currentCompany || undefined}
+        description={oneLine.trim() || undefined}
+        location={currentLocation || undefined}
+        tags={[
+          sector ? currentSector : '',
+          stage ? `${currentStage} Stage` : '',
+          currentLocation || '',
+        ].filter(Boolean)}
+        statusLabel={reviewStatusLabel}
+        statusVariant={
+          verification?.status === 'approved'
+            ? 'approved'
+            : verification?.status === 'rejected'
+              ? 'rejected'
+              : verification
+                ? 'pending'
+                : 'neutral'
+        }
+      />
 
       <div className={styles.twoColumnLayout}>
         {/* Left Column: Form */}
@@ -889,6 +879,11 @@ export default function FounderProfilePage() {
               </div>
             </div>
           </div>
+
+          <ProfileSidebarGuides
+            role="founder"
+            completion={computeProfileCompletion({ role: 'founder', startup })}
+          />
         </div>
       </div>
     </div>

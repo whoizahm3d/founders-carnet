@@ -267,7 +267,7 @@ test.describe('FT-12: Pitch Simulation Notices and Match Privacy Guard (FR-7, NF
     await expect(sparkles).toHaveCount(0);
 
     // 2. Match cards contact privacy check (FR-7, NFR-6)
-    const matchSection = page.locator('section[aria-label="Investor and Mentor Matches"]');
+    const matchSection = page.locator('section[aria-label="Recommended matches"]');
     await expect(matchSection).toBeVisible();
 
     // Verify candidate cards are rendered
@@ -318,7 +318,7 @@ test.describe('FT-12: Pitch Simulation Notices and Match Privacy Guard (FR-7, NF
     await expect(page.getByRole('heading', { name: 'Next actions' })).toBeVisible();
 
     // Matches section still renders candidates
-    const matchSection = page.locator('section[aria-label="Investor and Mentor Matches"]');
+    const matchSection = page.locator('section[aria-label="Recommended matches"]');
     await expect(matchSection).toBeVisible();
     await expect(matchSection.locator('text=Ayesha Qureshi')).toBeVisible();
   });

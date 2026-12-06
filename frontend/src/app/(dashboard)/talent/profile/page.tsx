@@ -13,7 +13,9 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Input, Textarea, Select, Button, Spinner, ConsentBox, FormMessage } from '@/components/ui';
-import { ProfilePhotoControl } from '@/components/ui/ProfilePhotoControl';
+import { ProfileHeroCard } from '@/components/ui/ProfileHeroCard';
+import { ProfileSidebarGuides } from '@/components/ui/ProfileSidebarGuides';
+import { computeProfileCompletion } from '@/lib/profileCompletion';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import { clearRegistrationProfileDraft, readRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
@@ -624,9 +626,28 @@ export default function TalentProfilePage() {
         </FormMessage>
       )}
 
-      <div className={styles.formCard}>
-        <ProfilePhotoControl compact />
-      </div>
+      <ProfileHeroCard
+        roleLabel="Job seeker"
+        fullName={user?.fullName || 'Job seeker'}
+        hasPhoto={user?.hasPhoto}
+        initials={(user?.fullName || user?.email || 'JS')
+          .split(' ')
+          .filter(Boolean)
+          .map((n) => n[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase()}
+        subtitle={headline.trim() || undefined}
+        description={summary.trim() || undefined}
+        location={location.trim() || undefined}
+        tags={[
+          sector ? sector : '',
+          preferredWorkMode || '',
+          employmentType ? employmentType.replace('_', ' ') : '',
+        ].filter(Boolean)}
+        statusLabel={talentProfile ? 'Profile active' : 'Not saved'}
+        statusVariant={talentProfile ? 'approved' : 'neutral'}
+      />
 
       <div className={styles.twoColumnLayout}>
         {/* Main form */}
@@ -1023,6 +1044,7 @@ export default function TalentProfilePage() {
         </form>
 
         {/* Sidebar status card */}
+        <aside className="flex flex-col gap-6">
         <div className={styles.sidebarCard}>
           <div className={styles.sidebarTitle}>Profile status</div>
 
@@ -1070,6 +1092,16 @@ export default function TalentProfilePage() {
             </p>
           </div>
         </div>
+
+        <ProfileSidebarGuides
+          role="talent"
+          completion={computeProfileCompletion({
+            role: 'talent',
+            talentProfile,
+            ecosystemProfile,
+          })}
+        />
+        </aside>
       </div>
     </div>
   );

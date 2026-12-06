@@ -57,16 +57,18 @@ test.describe('Profile cleanup, landing scale, and dashboard guide', () => {
     expect(bodyText).not.toContain('Venture Profile');
 
     await expect(page.getByText('Not submitted').first()).toBeVisible();
-    await expect(page.getByTestId('profile-photo-control')).toBeVisible();
+    await expect(page.getByTestId('profile-photo-control')).toHaveCount(0);
+    await expect(page.locator('section[aria-label="Profile summary"]')).toBeVisible();
   });
 
-  test('landing page renders dark rubric scale and equal-height sample match section', async ({
+  test('landing page renders example readiness score card and equal-height sample match section', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
 
-    await expect(page.getByText('1 to 5 rubric scale')).toBeVisible();
+    await expect(page.getByTestId('example-readiness-card')).toBeVisible();
+    await expect(page.getByText('Example readiness score')).toBeVisible();
     await page.locator('#sample-match').scrollIntoViewIfNeeded();
     await expect(page.locator('#sample-match').getByText('Zayd Tariq')).toBeVisible();
   });

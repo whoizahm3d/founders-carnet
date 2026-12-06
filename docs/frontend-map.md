@@ -376,6 +376,12 @@ Backdrop: `backdrop-blur-glass`
 
 ## Decisions
 
+- **Bug Round 1 Batch 5 (2026-12-06)**:
+  - Fixed `founder/pitch` `chatHeader` nesting so header sits at top and starter prompts/composer span 100% width.
+  - `founder/feedback`: Collapsible `Session questions` and `Transcript` toggles, `"Session type:"` header for non-investor sessions, `AdvisorSummary` rendering, and `"Past sessions"` selector via `?session=<id>`.
+  - `lib/readiness.ts`: Canonical `READINESS_LEVELS` and `getReadinessLevel` shared across `founder/readiness`, `founder/dashboard`, and landing `Example readiness score` card.
+  - Added `ProfileHeroCard` (dark single-avatar header, no upload control) and `ProfileSidebarGuides` across all 4 profile pages; added `Sign-in method` and `Privacy and data` cards in `AccountSettings`.
+  - Added `mounted` gate in `verify-email`, `forgot-password`, and `reset-password` to eliminate SSR hydration mismatches.
 - **Profile Photo, Profile Cleanup, Dashboard Guide, and Landing Batch 4 (2026-12-06)**:
   - Added `UserAvatar` (in-memory blob fetch with initials fallback), `ProfilePhotoControl` (JPG/PNG/WebP up to 2 MB, wired in `AccountSettings` and all 4 role profile pages), and `PlatformGuideCard` (static matching/privacy guide and role tips across all 4 role dashboards).
   - `founder/profile`: Full-width profile summary above the 2-column grid, removed `"Chief Executive"` and unverified `"Verified Account"` chips, real status chips (`Not submitted`, `Under review`, `Approved`), high-contrast status surfaces.

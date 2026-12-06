@@ -1,5 +1,59 @@
 import type { ReadinessRead } from '@/types/founder';
 
+export interface ReadinessLevelInfo {
+  level: string;
+  label: string;
+  range: string;
+  minScore: number;
+  description: string;
+}
+
+export const READINESS_LEVELS: ReadinessLevelInfo[] = [
+  {
+    level: '1',
+    label: 'Foundational',
+    range: '1.0 to 1.9',
+    minScore: 1.0,
+    description: 'Early concept where the problem, customer, or solution is still largely untested.',
+  },
+  {
+    level: '2',
+    label: 'Emerging',
+    range: '2.0 to 2.7',
+    minScore: 2.0,
+    description: 'Initial direction supported by early customer conversations or a prototype.',
+  },
+  {
+    level: '3',
+    label: 'Traction ready',
+    range: '2.8 to 3.4',
+    minScore: 2.8,
+    description: 'Working product with early usage, clearer pricing, and initial validation.',
+  },
+  {
+    level: '4',
+    label: 'Scale',
+    range: '3.5 to 4.4',
+    minScore: 3.5,
+    description: 'Repeatable customer acquisition and growing revenue with stronger unit economics.',
+  },
+  {
+    level: '5',
+    label: 'Institutional',
+    range: '4.5 to 5.0',
+    minScore: 4.5,
+    description: 'Consistent metrics, defensible positioning, and team depth ready for formal diligence.',
+  },
+];
+
+export function getReadinessLevel(score: number): string {
+  if (score >= 4.5) return 'Institutional';
+  if (score >= 3.5) return 'Scale';
+  if (score >= 2.8) return 'Traction ready';
+  if (score >= 2.0) return 'Emerging';
+  return 'Foundational';
+}
+
 export function computeReadinessAverage(item: ReadinessRead): number {
   const dims = item.result?.dimensions ?? [];
   if (dims.length === 0) return 0;

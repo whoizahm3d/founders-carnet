@@ -798,8 +798,9 @@ export default function PitchPracticePage() {
               {statusLabels.headerLabel}
             </span>
           </div>
+        </div>
 
-          <div
+        <div
             ref={chatScrollRef}
             onScroll={handleChatScroll}
             className={styles.chatMessages}
@@ -1036,8 +1037,6 @@ export default function PitchPracticePage() {
               </div>
             </div>
           )}
-        </div>
-
       </div>
 
       <p className="flex items-center gap-1.5 text-[14px] text-text-muted mt-4">
