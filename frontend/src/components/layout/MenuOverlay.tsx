@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Logo } from '@/components/ui/Logo';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { CloseIcon, LogOutIcon } from '@/components/ui/icons';
 import { getRoleDisplayLabel } from '@/lib/roles';
 import type { NavItem } from '@/lib/navigation';
@@ -121,9 +122,13 @@ export function MenuOverlay({
             aria-label="Account settings"
             className="min-h-[44px] flex items-center gap-3 rounded-control px-2 py-1 hover:bg-ink-raised transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <div className="w-10 h-10 rounded-full bg-ink-raised border border-ink-border flex items-center justify-center font-mono text-xs font-semibold text-accent">
-              {initials}
-            </div>
+            <UserAvatar
+              hasPhoto={user.hasPhoto}
+              initials={initials}
+              alt={`${displayName} profile photo`}
+              size="md"
+              inverted
+            />
             <div>
               <p className="font-sans text-sm font-semibold text-white">{displayName}</p>
               <p className="font-mono text-xs uppercase tracking-wider text-white/70">

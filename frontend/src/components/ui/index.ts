@@ -20,4 +20,7 @@ export * from './FormMessage';
 export * from './PasswordStrength';
 export * from './ProfileCompletionCard';
 export * from './Toast';
+export * from './UserAvatar';
+export * from './ProfilePhotoControl';
+export * from './PlatformGuideCard';
 export * from './icons';

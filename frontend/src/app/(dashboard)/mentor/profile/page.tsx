@@ -13,6 +13,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Input, Textarea, Select, Button, Spinner, ConsentBox, ProfileVerificationCard, FormMessage } from '@/components/ui';
+import { ProfilePhotoControl } from '@/components/ui/ProfilePhotoControl';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import { clearRegistrationProfileDraft, readRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
@@ -260,6 +261,10 @@ export default function MentorProfilePage() {
           {fetchError}
         </FormMessage>
       )}
+
+      <div className={styles.formCard}>
+        <ProfilePhotoControl compact />
+      </div>
 
       <div className={styles.twoColumnLayout}>
         {/* Main form */}

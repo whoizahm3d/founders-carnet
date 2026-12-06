@@ -376,6 +376,10 @@ Backdrop: `backdrop-blur-glass`
 
 ## Decisions
 
+- **Profile Photo, Profile Cleanup, Dashboard Guide, and Landing Batch 4 (2026-12-06)**:
+  - Added `UserAvatar` (in-memory blob fetch with initials fallback), `ProfilePhotoControl` (JPG/PNG/WebP up to 2 MB, wired in `AccountSettings` and all 4 role profile pages), and `PlatformGuideCard` (static matching/privacy guide and role tips across all 4 role dashboards).
+  - `founder/profile`: Full-width profile summary above the 2-column grid, removed `"Chief Executive"` and unverified `"Verified Account"` chips, real status chips (`Not submitted`, `Under review`, `Approved`), high-contrast status surfaces.
+  - Landing (`LandingSections.tsx`): Dark glass `"1 to 5 rubric scale"` card and equal-height sample match grid.
 - **Pitch Practice, Feedback, and Readiness Batch 3 (2026-12-06)**:
   - `founder/pitch`: Top row (`Rubric guidance` + `Session status`) above full-width `Practice chat`, 12 session type cards with descriptions, static `Tips for a strong answer`, `Key terms`, `Common mistakes` blocks, collapsible `Session questions` list (`Q1`, `Q2`, `Q3`), and unified `Question N of M` counter.
   - `founder/feedback`: Two-column layout with `"What went well"`, `"What to improve"`, `"Suggested next steps"`, and `"Practice again"` on the right; advisor sessions hide rubric scores and omit `"Investor persona"`.

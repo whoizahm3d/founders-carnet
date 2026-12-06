@@ -122,6 +122,10 @@ class Settings(BaseSettings):
         default=_REPOSITORY_ROOT / "backend" / ".private" / "resumes",
         validation_alias="RESUME_STORAGE_DIR",
     )
+    photo_storage_dir: Path = Field(
+        default=_REPOSITORY_ROOT / "backend" / ".private" / "user_photos",
+        validation_alias="PHOTO_STORAGE_DIR",
+    )
     llm_cache_dir: Path = Field(
         default=_REPOSITORY_ROOT / "backend" / ".private" / "llm-cache",
         validation_alias="LLM_CACHE_DIR",

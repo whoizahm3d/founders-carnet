@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Logo } from '@/components/ui/Logo';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { MenuIcon, LogOutIcon } from '@/components/ui/icons';
 import { MenuOverlay } from '@/components/layout/MenuOverlay';
 import { ROLE_NAVIGATION } from '@/lib/navigation';
@@ -75,9 +76,12 @@ export function TopNav({ user, onLogout }: TopNavProps) {
                   title={`Account settings · ${displayName} (${roleLabel})`}
                   className="min-w-[44px] min-h-[44px] px-1.5 rounded-full inline-flex items-center justify-center hover:bg-fill transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent shrink-0"
                 >
-                  <span className="w-8 h-8 rounded-full bg-fill border border-hairline flex items-center justify-center font-mono text-xs font-semibold text-ink">
-                    {initials}
-                  </span>
+                  <UserAvatar
+                    hasPhoto={user.hasPhoto}
+                    initials={initials}
+                    alt={`${displayName} profile photo`}
+                    size="sm"
+                  />
                 </Link>
                 <button
                   type="button"

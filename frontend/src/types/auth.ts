@@ -6,6 +6,8 @@ export interface User {
   role: UserRole;
   fullName: string;
   emailVerified: boolean;
+  hasPhoto?: boolean;
+  photoUrl?: string | null;
 }
 
 export interface AuthSession {
@@ -35,6 +37,8 @@ export interface BackendUserRead {
   full_name: string;
   role: string;
   email_verified?: boolean;
+  has_photo?: boolean;
+  photo_url?: string | null;
 }
 
 export interface BackendTokenResponse {

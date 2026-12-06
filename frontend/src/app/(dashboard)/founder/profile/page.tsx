@@ -12,6 +12,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Input, Textarea, Select, Button, Spinner, FormMessage } from '@/components/ui';
+import { ProfilePhotoControl } from '@/components/ui/ProfilePhotoControl';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import { clearRegistrationProfileDraft, readRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
@@ -405,18 +407,25 @@ export default function FounderProfilePage() {
         .slice(0, 2)
         .toUpperCase()
     : 'FC';
-  const currentCompany = startupName || startup?.name || 'Your startup';
+  const currentCompany = startupName.trim();
   const currentSector = sector ? sector.charAt(0).toUpperCase() + sector.slice(1) : '-';
   const currentStage = stage ? stage.charAt(0).toUpperCase() + stage.slice(1) : '-';
-  const currentLocation = location || '';
+  const currentLocation = location.trim();
 
   const reviewStatusLabel = verification
     ? verification.status === 'approved'
-      ? 'Verified'
+      ? 'Approved'
       : verification.status === 'rejected'
         ? 'Rejected'
-        : 'Pending review'
+        : 'Under review'
     : 'Not submitted';
+
+  const statusBadgeTone =
+    verification?.status === 'approved'
+      ? 'bg-[var(--surface-message-success)] text-[var(--color-message-text)] border-status-success/40'
+      : verification?.status === 'rejected'
+        ? 'bg-[var(--surface-message-error)] text-[var(--color-message-text)] border-status-error/40'
+        : 'bg-fill text-ink border-hairline';
 
   return (
     <div className={styles.container}>
@@ -425,15 +434,7 @@ export default function FounderProfilePage() {
         subtitle="Manage your startup details, traction metrics, and verification status."
         caption="Contact details stay hidden until both sides accept."
         action={
-          <span
-            className={`${styles.pendingBadge} ${
-              verification?.status === 'approved'
-                ? 'bg-status-success-wash text-status-success border-status-success/20'
-                : verification?.status === 'rejected'
-                  ? 'bg-status-error-wash text-status-error border-status-error/20'
-                  : ''
-            }`}
-          >
+          <span className={`${styles.pendingBadge} ${statusBadgeTone}`}>
             {reviewStatusLabel}
           </span>
         }
@@ -451,44 +452,52 @@ export default function FounderProfilePage() {
         </FormMessage>
       )}
 
-      <div className={styles.twoColumnLayout}>
-        {/* Left Column: Hero identity card + Form */}
-        <div className={styles.leftColumn}>
-          {/* Identity Hero Deck matching Stitch reference */}
-          <div className={styles.heroCard}>
-            <div className={styles.heroGlow} />
-            <div className={styles.heroTopRow}>
-              <div className={styles.avatarContainer}>
-                <span>{initials}</span>
-                <span className={styles.avatarRoleTag}>Startup founder</span>
+      {/* Full-width Profile Summary */}
+      <div className={styles.heroCard}>
+        <div className={styles.heroGlow} />
+        <div className={styles.heroTopRow}>
+          <UserAvatar
+            hasPhoto={user?.hasPhoto}
+            initials={initials}
+            alt={`${founderDisplayName} profile photo`}
+            size="lg"
+          />
+          <div className={styles.heroIdentity}>
+            <span className={styles.verifiedLabel}>Startup founder</span>
+            <h2 className={styles.founderName}>{founderDisplayName}</h2>
+            {currentCompany && (
+              <p className={styles.executiveTitle}>{currentCompany}</p>
+            )}
+            {oneLine.trim() && (
+              <p className="text-base text-text-secondary mt-1">{oneLine.trim()}</p>
+            )}
+            {currentLocation && (
+              <div className={styles.locationAnchor}>
+                <span>{currentLocation}, Pakistan</span>
               </div>
-              <div className={styles.heroIdentity}>
-                <span className={styles.verifiedLabel}>
-                  Profile Summary • {currentCompany}
-                </span>
-                <h2 className={styles.founderName}>{founderDisplayName}</h2>
-                <p className={styles.executiveTitle}>
-                  Startup founder &amp; Chief Executive <span className={styles.italicAccent}>at</span> {currentCompany}
-                </p>
-                <div className={styles.locationAnchor}>
-                  <span>{currentLocation ? `${currentLocation}, Pakistan` : 'Pakistan'}</span>
-                </div>
-                <div className={styles.tagsRibbon}>
-                  {sector && <span className={styles.ribbonTag}>{currentSector}</span>}
-                  {stage && <span className={styles.ribbonTag}>{currentStage} Stage</span>}
-                  {currentLocation && <span className={styles.ribbonTag}>{currentLocation} Hub</span>}
-                  <span className={styles.ribbonTag}>Verified Account</span>
-                </div>
-              </div>
+            )}
+            <div className={styles.tagsRibbon}>
+              {sector && <span className={styles.ribbonTag}>{currentSector}</span>}
+              {stage && <span className={styles.ribbonTag}>{currentStage} Stage</span>}
+              {currentLocation && <span className={styles.ribbonTag}>{currentLocation}</span>}
+              <span className={`${styles.ribbonTag} ${statusBadgeTone}`}>{reviewStatusLabel}</span>
             </div>
           </div>
+        </div>
+        <div className="pt-4 border-t border-row-line">
+          <ProfilePhotoControl compact />
+        </div>
+      </div>
 
+      <div className={styles.twoColumnLayout}>
+        {/* Left Column: Form */}
+        <div className={styles.leftColumn}>
           {/* Main Edit Form Card */}
           <form className={styles.formCard} onSubmit={handleSaveDraft} noValidate>
             <div className={styles.formCardHeader}>
-              <h3 className={styles.formCardTitle}>Venture &amp; profile details</h3>
+              <h3 className={styles.formCardTitle}>Startup &amp; profile details</h3>
               <p className={styles.formCardSubtitle}>
-                Update your startup parameters and review notes for ecosystem matchmaking.
+                Update your startup details and review notes for ecosystem matching.
               </p>
             </div>
           <div className={styles.fieldGroup}>
@@ -814,20 +823,12 @@ export default function FounderProfilePage() {
         <div className={styles.sidebarColumn}>
           <div className={styles.sidebarCard}>
             <div className={styles.sidebarTitle}>Review status</div>
-            <span
-              className={`${styles.pendingBadge} ${
-                verification?.status === 'approved'
-                  ? 'bg-status-success-wash text-status-success border-status-success/20'
-                  : verification?.status === 'rejected'
-                    ? 'bg-status-error-wash text-status-error border-status-error/20'
-                    : ''
-              }`}
-            >
+            <span className={`${styles.pendingBadge} ${statusBadgeTone}`}>
               {reviewStatusLabel}
             </span>
 
             {verification?.status === 'rejected' && verification.reason && (
-              <div className="p-3 rounded-control bg-status-error-wash border border-status-error/20 text-xs text-status-error leading-relaxed">
+              <div className="p-3 rounded-control bg-[var(--surface-message-error)] border border-status-error/40 text-sm text-[var(--color-message-text)] leading-relaxed">
                 <span className="font-semibold block mb-1">Reviewer reason:</span>
                 {verification.reason}
               </div>
@@ -863,11 +864,11 @@ export default function FounderProfilePage() {
             </p>
           </div>
 
-          {/* Enterprise Summary Card */}
+          {/* Startup Summary Card */}
           <div className={styles.enterpriseCard}>
             <div className={styles.enterpriseHeader}>
-              <span>Venture Entity</span>
-              <span>{currentCompany}</span>
+              <span>Startup summary</span>
+              <span>{currentCompany || 'Not set'}</span>
             </div>
             <div className={styles.enterpriseGrid}>
               <div className={styles.factCell}>
@@ -879,8 +880,8 @@ export default function FounderProfilePage() {
                 <span className={styles.factValue}>{currentStage}</span>
               </div>
               <div className={styles.factCell}>
-                <span className={styles.factLabel}>Hub</span>
-                <span className={styles.factValue}>{currentLocation}</span>
+                <span className={styles.factLabel}>Location</span>
+                <span className={styles.factValue}>{currentLocation || '-'}</span>
               </div>
               <div className={styles.factCell}>
                 <span className={styles.factLabel}>Customers</span>

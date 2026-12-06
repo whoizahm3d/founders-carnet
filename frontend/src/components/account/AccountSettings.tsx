@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge, Button, FormMessage, Input, PasswordStrength, Spinner } from '@/components/ui';
+import { ProfilePhotoControl } from '@/components/ui/ProfilePhotoControl';
 import { EyeIcon, EyeOffIcon } from '@/components/ui/icons';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -199,6 +200,8 @@ export function AccountSettings() {
           {profileSuccess && (
             <FormMessage variant="success">{profileSuccess}</FormMessage>
           )}
+
+          <ProfilePhotoControl />
 
           <form onSubmit={handleProfileSubmit} noValidate className="space-y-4">
             <Input

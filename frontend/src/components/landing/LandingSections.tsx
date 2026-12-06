@@ -1,7 +1,6 @@
 import React from 'react';
 import { Card } from '@/components/ui/Card';
 import { MatchCard } from '@/components/ui/MatchCard';
-import { ProgressBar } from '@/components/ui/ProgressBar';
 
 const NOT_STATEMENTS = [
   {
@@ -127,28 +126,37 @@ export function ReadinessRubricExplainer() {
           </p>
         </div>
 
-        {/* 1 to 5 Scale in Words */}
-        <Card variant="white" padding="default" className="space-y-4">
+        {/* 1 to 5 Scale in Words (dark readiness-style glass card) */}
+        <div className="rounded-card bg-ink/90 text-white border border-white/20 p-6 sm:p-7 space-y-4 backdrop-blur-md shadow-card">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span className="font-mono text-sm uppercase tracking-wider text-text-secondary font-semibold">
+            <span className="font-mono text-sm uppercase tracking-wider text-carnet-yellow font-semibold">
               1 to 5 rubric scale
             </span>
-            <span className="text-sm text-text-secondary">
+            <span className="text-sm text-white/80">
               Example guide level: Developing (3.0 / 5.0)
             </span>
           </div>
-          <ProgressBar value={60} aria-label="Example rubric scale position" />
+          <div
+            className="w-full h-2 rounded-pill bg-white/15 overflow-hidden"
+            role="progressbar"
+            aria-valuenow={60}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Example rubric scale position"
+          >
+            <div className="h-full bg-carnet-yellow rounded-pill" style={{ width: '60%' }} />
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-1">
             {SCALE_LEVELS.map((item) => (
               <div key={item.level} className="space-y-0.5">
-                <span className="font-mono text-sm font-semibold text-accent-deep">
+                <span className="font-mono text-sm font-semibold text-carnet-yellow">
                   {item.level}
                 </span>
-                <p className="text-sm font-medium text-ink">{item.label}</p>
+                <p className="text-sm font-medium text-white">{item.label}</p>
               </div>
             ))}
           </div>
-        </Card>
+        </div>
 
         {/* 7 Dimensions Numbered Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -195,8 +203,8 @@ export function SampleMatchSection() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-7">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+          <div className="lg:col-span-7 flex">
             <MatchCard
               id="sample-match-card"
               name="Zayd Tariq · Karachi Logistics"
@@ -205,12 +213,13 @@ export function SampleMatchSection() {
               scoreLabel="profile similarity"
               badgeLabel="Sample"
               tags={['Logistics', 'Pre-seed', 'Karachi', 'PKR 2.5M - 10M']}
-              explanation="Strong alignment on domestic supply-chain sector, pre-seed stage, and PKR ticket range in Karachi."
+              explanation="Matched on logistics sector, pre-seed stage, Karachi location, and PKR ticket range."
               footerNote="Contact details after mutual acceptance"
+              className="w-full h-full flex flex-col justify-between"
             />
           </div>
 
-          <div className="lg:col-span-5 space-y-4">
+          <div className="lg:col-span-5 flex flex-col justify-between gap-4">
             <Card variant="white" padding="compact" className="space-y-1">
               <p className="font-mono text-sm uppercase tracking-wider text-accent-deep font-semibold">
                 01 · Profile similarity

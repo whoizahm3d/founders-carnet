@@ -81,6 +81,13 @@ export const authStorage = {
             : typeof parsed.email_verified === 'boolean'
               ? parsed.email_verified
               : true,
+        hasPhoto:
+          typeof parsed.hasPhoto === 'boolean'
+            ? parsed.hasPhoto
+            : typeof parsed.has_photo === 'boolean'
+              ? parsed.has_photo
+              : false,
+        photoUrl: parsed.photoUrl ?? parsed.photo_url ?? null,
       };
     } catch {
       return null;
@@ -130,6 +137,8 @@ export function mapBackendUser(backendUser: BackendUserRead): User {
     role: backendUser.role as UserRole,
     fullName: backendUser.full_name,
     emailVerified: backendUser.email_verified ?? true,
+    hasPhoto: backendUser.has_photo ?? false,
+    photoUrl: backendUser.photo_url ?? null,
   };
 }
 
@@ -327,6 +336,50 @@ export async function updateProfileNameApi(fullName: string): Promise<User> {
     }
   }
   return mapped;
+}
+
+export async function uploadProfilePhotoApi(file: File): Promise<User> {
+  const token = authStorage.getToken();
+  const updated = await api.post<BackendUserRead>(
+    '/users/me/photo',
+    file,
+    {
+      token,
+      headers: {
+        'Content-Type': file.type,
+      },
+      skipAuthRedirect: true,
+    }
+  );
+  const mapped = mapBackendUser(updated);
+  if (token) {
+    authStorage.setSession(token, mapped, authStorage.isRemembered());
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('carnet:auth-updated'));
+      window.dispatchEvent(new CustomEvent('carnet:photo-updated'));
+    }
+  }
+  return mapped;
+}
+
+export async function deleteProfilePhotoApi(): Promise<User | null> {
+  const token = authStorage.getToken();
+  await api.delete('/users/me/photo', { token, skipAuthRedirect: true });
+  const current = authStorage.getUser();
+  if (current && token) {
+    const updated: User = {
+      ...current,
+      hasPhoto: false,
+      photoUrl: null,
+    };
+    authStorage.setSession(token, updated, authStorage.isRemembered());
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('carnet:auth-updated'));
+      window.dispatchEvent(new CustomEvent('carnet:photo-updated'));
+    }
+    return updated;
+  }
+  return null;
 }
 
 export async function changePasswordApi(

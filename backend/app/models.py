@@ -40,6 +40,7 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
     token_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    photo_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
     deletion_requested_at: Mapped[datetime | None] = mapped_column(DateTime)
     deletion_scheduled_for: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(default=func.now(), nullable=False)
@@ -47,6 +48,14 @@ class User(Base):
     @property
     def email_verified(self) -> bool:
         return self.email_verified_at is not None
+
+    @property
+    def has_photo(self) -> bool:
+        return bool(self.photo_path)
+
+    @property
+    def photo_url(self) -> str | None:
+        return "/api/v1/users/me/photo" if self.photo_path else None
 
     consent_records: Mapped[list[ConsentRecord]] = relationship(
         back_populates="user",

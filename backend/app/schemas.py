@@ -74,6 +74,8 @@ class UserRead(BaseModel):
     full_name: str
     role: str
     email_verified: bool = False
+    has_photo: bool = False
+    photo_url: str | None = None
 
 
 class TokenResponse(BaseModel):

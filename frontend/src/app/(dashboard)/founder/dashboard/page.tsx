@@ -33,6 +33,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
 import { FormMessage } from '@/components/ui/FormMessage';
 import { ProfileCompletionCard } from '@/components/ui/ProfileCompletionCard';
+import { PlatformGuideCard } from '@/components/ui/PlatformGuideCard';
 import {
   ArrowRightIcon,
   LockIcon,
@@ -1224,7 +1225,7 @@ export default function FounderDashboardPage() {
                         >
                           <span>{isRequested ? 'Requested' : 'Request match'}</span>
                         </button>
-                        <p className="text-[11px] text-center font-sans text-text-muted">
+                        <p className="text-xs text-center font-sans text-text-muted">
                           {contactPolicy}
                         </p>
                       </div>
@@ -1234,10 +1235,9 @@ export default function FounderDashboardPage() {
               </div>
             )}
           </section>
+          <PlatformGuideCard role="founder" />
         </div>
       )}
-
-      {/* VIEW B: FIRST-TIME ONBOARDING / EMPTY STATE */}
       {viewMode === 'onboarding' && (
         <div className="flex flex-col space-y-8 w-full transition-opacity duration-300">
           <section

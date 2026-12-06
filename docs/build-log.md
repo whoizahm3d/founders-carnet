@@ -2,6 +2,20 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-06: Profile photo upload, profile cleanup, dashboard guide, and landing restyle (batch 4)
+
+- **Feature and IDs:** Profile photo upload (JPG, PNG, WebP up to 2 MB), profile header/layout cleanup, dashboard `PlatformGuideCard`, and landing rubric/sample-match layout; FR-1, FR-6, FR-17, FR-22, FR-23, NFR-4, NFR-6.
+- **Built:**
+  - `backend/alembic/versions/0028_user_photo_path.py`, `backend/app/models.py`, `backend/app/schemas.py`, `backend/app/config.py`, `backend/app/services/user_photo.py`, `backend/app/routes/accounts.py`, `docs/data_dictionary.md`: Added `users.photo_path`, `has_photo`/`photo_url` on `UserRead`, magic-byte validated `POST /api/v1/users/me/photo`, authenticated `GET /api/v1/users/me/photo`, and `DELETE /api/v1/users/me/photo`.
+  - `backend/tests/test_user_photo.py`: Added tests for upload, get, replace, delete, unauthenticated access, wrong type/spoofed signature, and oversize limit.
+  - `frontend/src/types/auth.ts`, `frontend/src/lib/auth.ts`, `frontend/src/components/ui/UserAvatar.tsx`, `ProfilePhotoControl.tsx`, `TopNav.tsx`, `MenuOverlay.tsx`, `AccountSettings.tsx`: Added in-memory object-URL avatar loading with initials fallback and upload/remove controls in settings and all 4 role profile pages.
+  - `frontend/src/app/(dashboard)/founder/profile/page.tsx`, `talent/profile/page.tsx`, `mentor/profile/page.tsx`, `investor/profile/page.tsx`: Removed dummy `"Chief Executive"` / `"Verified Account"` text, moved profile summary to full width above the 2-column grid, used solid high-contrast status surfaces, and showed real status chips (`Not submitted`, `Under review`, `Approved`).
+  - `frontend/src/components/ui/PlatformGuideCard.tsx` and role dashboards (`founder`, `talent`, `mentor`, `investor`): Added static honest platform guide and role-specific tips.
+  - `frontend/src/components/landing/LandingSections.tsx`: Restyled `"1 to 5 rubric scale"` as a dark glass card and stretched the sample match card to match the right-column blocks.
+- **Tested:** Added `frontend/tests/ft-profile-photo.spec.ts` and `frontend/tests/ft-profile-clean.spec.ts`. Not run per code-only instruction.
+- **Cut or partial:** None.
+- **Differs from the report:** No.
+
 ## 2026-12-06: Pitch practice, advisor behavior, session feedback, and readiness guide (batch 3)
 
 - **Feature and IDs:** Pitch practice layout, session types, advisor concrete-action prompt and no-score rule, two-column session feedback, and structured readiness guide; FR-2, FR-3, FR-23, NFR-4, NFR-6.
