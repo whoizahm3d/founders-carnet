@@ -472,8 +472,6 @@ export default function FounderProfilePage() {
                 </p>
                 <div className={styles.locationAnchor}>
                   <span>{currentLocation ? `${currentLocation}, Pakistan` : 'Pakistan'}</span>
-                  <span>{'//'}</span>
-                  <span>Venture Profile</span>
                 </div>
                 <div className={styles.tagsRibbon}>
                   {sector && <span className={styles.ribbonTag}>{currentSector}</span>}

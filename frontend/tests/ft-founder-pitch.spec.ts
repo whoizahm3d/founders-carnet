@@ -179,7 +179,7 @@ test.describe('FT-founder-pitch: Pitch simulation and feedback', () => {
     const toggle = page.getByRole('button', { name: 'How pitch practice works' });
     await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByText('Choose a persona and your startup.')).toBeVisible();
+    await expect(page.getByText('Pick a persona or session topic below, then start a session.')).toBeVisible();
 
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -290,7 +290,7 @@ test.describe('FT-founder-pitch: Pitch simulation and feedback', () => {
     await page.goto('/founder/pitch');
 
     await page.getByRole('button', { name: 'Start a new session' }).first().click();
-    await expect(page.getByText('Question 1 of 8')).toBeVisible();
+    await expect(page.getByText('Question 1 of 8').first()).toBeVisible();
 
     // Starter chip fills box
     const chip = page.getByRole('button', { name: 'Explain your startup in two sentences' });
@@ -307,13 +307,13 @@ test.describe('FT-founder-pitch: Pitch simulation and feedback', () => {
 
     await expect.poll(() => turnCount).toBe(1);
     expect(sentAnswers[0]).toBe('Line one\nLine two');
-    await expect(page.getByText('Question 2 of 8')).toBeVisible();
+    await expect(page.getByText('Question 2 of 8').first()).toBeVisible();
 
     // Second answer: session must stay open and not navigate
     await textarea.fill('Merchants pay PKR 5,000 per month.');
     await textarea.press('Enter');
     await expect.poll(() => turnCount).toBe(2);
-    await expect(page.getByText('Question 3 of 8')).toBeVisible();
+    await expect(page.getByText('Question 3 of 8').first()).toBeVisible();
     expect(page.url()).toContain('/founder/pitch');
 
     // End session and get feedback with confirm step

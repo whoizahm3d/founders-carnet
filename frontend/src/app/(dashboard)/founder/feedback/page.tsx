@@ -11,6 +11,17 @@ import { authStorage } from '@/lib/auth';
 import type { PitchSessionRead, StartupRead } from '@/types/founder';
 import styles from './PitchFeedback.module.css';
 
+function isAdvisorSessionPersona(persona?: string | null): boolean {
+  if (!persona) return false;
+  const normalized = persona.trim().toLowerCase();
+  return (
+    normalized.startsWith('startup advisor') ||
+    normalized.startsWith('general q&a') ||
+    normalized.startsWith('generic q&a') ||
+    normalized.includes('secp and pseb')
+  );
+}
+
 function PitchFeedbackContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -178,11 +189,17 @@ function PitchFeedbackContent() {
     );
   }
 
-  const scores = selectedSession.scores;
+  const isAdvisorSession = isAdvisorSessionPersona(selectedSession.persona);
+  const scores = isAdvisorSession ? null : selectedSession.scores;
   const clarityScore = scores?.clarity?.score ?? null;
   const confidenceScore = scores?.confidence?.score ?? null;
   const contentScore = scores?.content?.score ?? null;
-  const sessionNote = typeof scores?.note === 'string' ? scores.note : null;
+  const sessionNote =
+    typeof selectedSession.scores?.note === 'string'
+      ? selectedSession.scores.note
+      : isAdvisorSession
+        ? 'Advisor and general Q&A sessions are excluded from rubric scoring.'
+        : null;
 
   const validScores = [clarityScore, confidenceScore, contentScore].filter(
     (s): s is number => typeof s === 'number'
@@ -191,6 +208,23 @@ function PitchFeedbackContent() {
     validScores.length > 0
       ? (validScores.reduce((acc, curr) => acc + curr, 0) / validScores.length).toFixed(1)
       : null;
+
+  const scoredDimensions = [
+    { key: 'clarity', label: 'Clarity', entry: scores?.clarity },
+    { key: 'confidence', label: 'Confidence', entry: scores?.confidence },
+    { key: 'content', label: 'Content', entry: scores?.content },
+  ].filter(
+    (item): item is { key: string; label: string; entry: { score: number; reasoning: string } } =>
+      Boolean(item.entry && typeof item.entry.score === 'number')
+  );
+
+  const wentWellItems = scoredDimensions.filter((d) => d.entry.score >= 4);
+  const fallbackBest =
+    wentWellItems.length === 0 && scoredDimensions.length > 0
+      ? [[...scoredDimensions].sort((a, b) => b.entry.score - a.entry.score)[0]]
+      : wentWellItems;
+
+  const toImproveItems = scoredDimensions.filter((d) => d.entry.score < 4);
 
   // Next steps derived from score reasoning or honest empty state
   const derivedSteps: { id: string; text: string }[] = [];
@@ -217,14 +251,26 @@ function PitchFeedbackContent() {
   const turns = selectedSession.turns ?? [];
   const questionTurns = turns.filter((t) => t.speaker === 'investor');
 
-  // Completed sessions for progress across sessions
-  const completedSessions = history.filter((s) => s.status === 'completed');
+  // Completed sessions for progress across sessions (scored sessions only)
+  const completedSessions = history.filter(
+    (s) =>
+      s.status === 'completed' &&
+      !isAdvisorSessionPersona(s.persona) &&
+      typeof s.scores?.clarity?.score === 'number' &&
+      typeof s.scores?.confidence?.score === 'number' &&
+      typeof s.scores?.content?.score === 'number'
+  );
+
+  const headerSubtitle = isAdvisorSession
+    ? `${selectedSession.persona || 'Startup advisor'} | Session status: ${selectedSession.status}`
+    : `Investor persona: ${selectedSession.persona} | Session status: ${selectedSession.status}`;
 
   return (
     <div className={styles.container}>
       <PageHeader
         title="Session feedback"
-        subtitle={`Investor persona: ${selectedSession.persona} | Session status: ${selectedSession.status}`}
+        subtitle={headerSubtitle}
+        caption="A rubric guide, not a funding probability."
       />
 
       {/* Honest simulation disclaimer */}
@@ -244,17 +290,17 @@ function PitchFeedbackContent() {
                   <>
                     Session average <span className={styles.averageScore}>{averageScore} / 5</span>
                   </>
-                ) : sessionNote ? (
-                  <span>General session</span>
+                ) : isAdvisorSession || sessionNote ? (
+                  <span>Excluded from rubric scoring</span>
                 ) : (
                   <span>Scores pending</span>
                 )}
               </span>
             </div>
 
-            {sessionNote && validScores.length === 0 ? (
+            {isAdvisorSession || (sessionNote && validScores.length === 0) ? (
               <p className="text-base text-text-secondary leading-relaxed">
-                {sessionNote}
+                {sessionNote || 'Advisor and general Q&A sessions are excluded from rubric scoring.'}
               </p>
             ) : (
             <div className={styles.rubricList}>
@@ -329,7 +375,7 @@ function PitchFeedbackContent() {
               <div className={styles.struggledList}>
                 {questionTurns.map((turn, idx) => (
                   <div key={`question-${turn.turn_number}-${idx}`} className={styles.struggledItem}>
-                    <span className={styles.struggledIcon}>Q{turn.turn_number}</span>
+                    <span className={styles.struggledIcon}>Q{idx + 1}</span>
                     <div className={styles.struggledContent}>
                       <span className={styles.questionText}>{turn.content}</span>
                     </div>
@@ -371,7 +417,9 @@ function PitchFeedbackContent() {
                   turns.map((turn, idx) => {
                     const speakerLabel =
                       turn.speaker === 'investor'
-                        ? 'Simulated Investor'
+                        ? isAdvisorSession
+                          ? 'Startup advisor'
+                          : 'Simulated investor'
                         : turn.speaker === 'founder'
                         ? 'You'
                         : turn.speaker;
@@ -394,6 +442,92 @@ function PitchFeedbackContent() {
 
         {/* Right column */}
         <div className={styles.rightCol}>
+          {/* What went well */}
+          <div className={styles.card}>
+            <div className={styles.cardTitle}>What went well</div>
+            {isAdvisorSession ? (
+              <p className="text-base text-text-secondary leading-relaxed">
+                {questionTurns.length > 0
+                  ? questionTurns[questionTurns.length - 1].content
+                  : 'Review your conversation transcript on the left for advisor guidance.'}
+              </p>
+            ) : fallbackBest.length === 0 ? (
+              <p className="text-base text-text-secondary leading-relaxed">
+                Complete a scored pitch session to see strengths highlighted from your answers.
+              </p>
+            ) : (
+              <ul className="space-y-3 text-base text-text-secondary leading-relaxed">
+                {fallbackBest.map((item) => (
+                  <li key={item.key}>
+                    <strong className="text-ink">{item.label} ({item.entry.score} / 5):</strong>{' '}
+                    {item.entry.reasoning}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* What to improve */}
+          <div className={styles.card}>
+            <div className={styles.cardTitle}>What to improve</div>
+            {isAdvisorSession ? (
+              <p className="text-base text-text-secondary leading-relaxed">
+                Advisor sessions do not assign rubric scores. Switch to an investor persona when you are ready for scored pitch practice.
+              </p>
+            ) : toImproveItems.length === 0 ? (
+              <p className="text-base text-text-secondary leading-relaxed">
+                {scoredDimensions.length > 0
+                  ? 'All scored rubric dimensions reached 4 or above in this session.'
+                  : 'No improvement notes recorded for this session yet.'}
+              </p>
+            ) : (
+              <ul className="space-y-3 text-base text-text-secondary leading-relaxed">
+                {toImproveItems.map((item) => (
+                  <li key={item.key}>
+                    <strong className="text-ink">{item.label} ({item.entry.score} / 5):</strong>{' '}
+                    {item.entry.reasoning}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Suggested next steps */}
+          <div className={styles.card}>
+            <div className={styles.cardTitle}>Suggested next steps</div>
+            {derivedSteps.length === 0 ? (
+              <p className="text-base text-text-secondary leading-relaxed">
+                {isAdvisorSession
+                  ? 'Apply the numbered actions from your advisor transcript and update your startup profile.'
+                  : 'No specific next steps provided for this session.'}
+              </p>
+            ) : (
+              <div className={styles.checklist}>
+                {derivedSteps.map((step) => {
+                  const isChecked = !!completedSteps[step.id];
+                  return (
+                    <label key={step.id} className={styles.checklistItem}>
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() => toggleStep(step.id)}
+                        className={styles.checkboxInput}
+                      />
+                      <span
+                        style={{
+                          textDecoration: isChecked ? 'line-through' : 'none',
+                          opacity: isChecked ? 0.6 : 1,
+                        }}
+                      >
+                        {step.text}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* Progress across sessions */}
           <div className={styles.card}>
             <div className={styles.cardTitle}>Progress across sessions</div>
@@ -427,40 +561,6 @@ function PitchFeedbackContent() {
                   </div>
                 );
               })
-            )}
-          </div>
-
-          {/* Next steps */}
-          <div className={styles.card}>
-            <div className={styles.cardTitle}>Next steps</div>
-            {derivedSteps.length === 0 ? (
-              <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
-                No specific next steps provided for this session.
-              </p>
-            ) : (
-              <div className={styles.checklist}>
-                {derivedSteps.map((step) => {
-                  const isChecked = !!completedSteps[step.id];
-                  return (
-                    <label key={step.id} className={styles.checklistItem}>
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => toggleStep(step.id)}
-                        className={styles.checkboxInput}
-                      />
-                      <span
-                        style={{
-                          textDecoration: isChecked ? 'line-through' : 'none',
-                          opacity: isChecked ? 0.6 : 1,
-                        }}
-                      >
-                        {step.text}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
             )}
           </div>
 

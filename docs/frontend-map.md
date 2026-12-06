@@ -376,6 +376,10 @@ Backdrop: `backdrop-blur-glass`
 
 ## Decisions
 
+- **Pitch Practice, Feedback, and Readiness Batch 3 (2026-12-06)**:
+  - `founder/pitch`: Top row (`Rubric guidance` + `Session status`) above full-width `Practice chat`, 12 session type cards with descriptions, static `Tips for a strong answer`, `Key terms`, `Common mistakes` blocks, collapsible `Session questions` list (`Q1`, `Q2`, `Q3`), and unified `Question N of M` counter.
+  - `founder/feedback`: Two-column layout with `"What went well"`, `"What to improve"`, `"Suggested next steps"`, and `"Practice again"` on the right; advisor sessions hide rubric scores and omit `"Investor persona"`.
+  - `founder/readiness`: Structured rubric explanation (7 dimensions, 1 to 5 levels, stage expectations, score bands, improvement steps).
 - **Global Design and Chrome Batch (2026-12-06)**:
   - Added `src/lib/roles.ts` (`getRoleDisplayLabel`), `src/lib/sectors.ts` (14 sectors for profile selects and match filters), and `ToastProvider` / `ToastRegion` (`src/context/ToastContext.tsx`, `src/components/ui/Toast.tsx`) mounted in `DashboardLayout` and `(auth)/layout.tsx`.
   - Centered `PublicFooter` (`max-w-[720px]`, `.glass-footer`); removed date/time chip from `PublicNav` and `TopNav`; removed role chip from `TopNav`; kept `Sign out` inside nav pill with mobile `MenuOverlay` below `xl` (`1280px`).

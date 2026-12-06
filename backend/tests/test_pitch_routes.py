@@ -222,9 +222,8 @@ def test_advisor_persona_general_question_and_feedback_ignores_general_questions
         assert completed.status_code == 200, completed.text
         body = completed.json()
         assert body["status"] == "completed"
-        assert "No pitch was practised" in body["scores"]["note"]
-        feedback_prompt = gateway.calls[1]["system_instruction"]
-        assert "Evaluate only the founder's pitch answers and ignore general questions and advisor replies" in feedback_prompt
+        assert "excluded from rubric scoring" in body["scores"]["note"]
+        assert len(gateway.calls) == 1
     finally:
         app.dependency_overrides.pop(get_gateway, None)
 

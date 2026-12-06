@@ -868,3 +868,82 @@ def test_pitch_can_be_marked_incomplete_without_a_final_score():
     assert abandoned.json()["status"] == "incomplete"
     assert abandoned.json()["scores"] is None
     assert len(abandoned.json()["turns"]) == 1
+
+
+def test_advisor_session_prompts_concrete_actions_after_three_answers_and_skips_rubric_scores():
+    founder = create_user("founder-advisor@example.com", "founder")
+    startup = create_startup(founder)
+    started = client.post(
+        "/api/v1/pitch/sessions",
+        headers=founder,
+        json={
+            "startup_id": startup["id"],
+            "persona": "Startup advisor, general questions",
+        },
+    )
+    assert started.status_code == 201, started.text
+    session_id = started.json()["id"]
+    assert started.json()["max_turns"] == 20
+
+    for i in range(1, 4):
+        fake_gateway.pitch_call = 0
+        turn_resp = client.post(
+            f"/api/v1/pitch/sessions/{session_id}/turns",
+            headers=founder,
+            json={"answer": f"Founder answer {i} about our customer workflow."},
+        )
+        assert turn_resp.status_code == 200, turn_resp.text
+        assert turn_resp.json()["status"] == "active"
+
+    last_request = fake_gateway.pitch_requests[-1]
+    assert "3 or more answers" in last_request["output_instruction"]
+    assert "numbered actions" in last_request["output_instruction"]
+    assert "concrete solution or next step" in last_request["system_instruction"]
+
+    completed = client.post(
+        f"/api/v1/pitch/sessions/{session_id}/complete",
+        headers=founder,
+    )
+    assert completed.status_code == 200, completed.text
+    body = completed.json()
+    assert body["status"] == "completed"
+    assert "clarity" not in body["scores"]
+    assert "confidence" not in body["scores"]
+    assert "content" not in body["scores"]
+    assert "excluded from rubric scoring" in body["scores"]["note"]
+
+
+def test_advisor_session_enforces_twenty_turn_limit_without_scores():
+    founder = create_user("founder-advisor-limit@example.com", "founder")
+    startup = create_startup(founder)
+    started = client.post(
+        "/api/v1/pitch/sessions",
+        headers=founder,
+        json={
+            "startup_id": startup["id"],
+            "persona": "Startup advisor, general questions",
+        },
+    )
+    session_id = started.json()["id"]
+
+    for i in range(1, 21):
+        fake_gateway.pitch_call = 0
+        resp = client.post(
+            f"/api/v1/pitch/sessions/{session_id}/turns",
+            headers=founder,
+            json={"answer": f"Advisor question {i}"},
+        )
+        assert resp.status_code == 200, resp.text
+        if i < 20:
+            assert resp.json()["status"] == "active"
+        else:
+            assert resp.json()["status"] == "completed"
+            assert "clarity" not in resp.json()["scores"]
+            assert "excluded from rubric scoring" in resp.json()["scores"]["note"]
+
+    extra = client.post(
+        f"/api/v1/pitch/sessions/{session_id}/turns",
+        headers=founder,
+        json={"answer": "Turn 21 should be rejected"},
+    )
+    assert extra.status_code == 409

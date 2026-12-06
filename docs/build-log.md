@@ -2,6 +2,19 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-06: Pitch practice, advisor behavior, session feedback, and readiness guide (batch 3)
+
+- **Feature and IDs:** Pitch practice layout, session types, advisor concrete-action prompt and no-score rule, two-column session feedback, and structured readiness guide; FR-2, FR-3, FR-23, NFR-4, NFR-6.
+- **Built:**
+  - `backend/app/routes/intelligence.py`: Updated `_is_advisor_persona` and `_build_pitch_turn_system_instruction` so advisor/Q&A sessions instruct 2 to 4 concrete numbered next-step actions after 3 to 5 founder answers (with at most one short follow-up question), and skip rubric scoring on completion (`{"note": ...}` only, no `clarity`/`confidence`/`content` scores).
+  - `backend/tests/test_intelligence.py`: Added tests for advisor concrete-action prompting after 3 answers, 20-turn limit, and no-score completion.
+  - `frontend/src/app/(dashboard)/founder/pitch/page.tsx` & `PitchPractice.module.css`: Reordered layout with top-row `Rubric guidance` (wide, short) and `Session status` (narrower, taller) above full-width `Practice chat` at the bottom; added 12 session types with one-line descriptions, static `Tips for a strong answer`, `Key terms`, and `Common mistakes` blocks, collapsible `Session questions` toggle (`aria-expanded`, `aria-controls`, sequential `Q1`/`Q2`/`Q3`), and consistent `Question N of M` counters.
+  - `frontend/src/app/(dashboard)/founder/feedback/page.tsx`: Fixed advisor feedback header (never `"Investor persona: Startup advisor"`), excluded rubric score bars for advisor sessions, added `"What went well"`, `"What to improve"`, and `"Suggested next steps"` in the right column, and numbered session questions sequentially (`Q1`, `Q2`, `Q3`).
+  - `frontend/src/app/(dashboard)/founder/readiness/page.tsx`: Replaced the short explanation with a structured guide covering what the rubric measures, the 1 to 5 scale levels, stage expectations, how to read results by band, and how to improve, keeping `"A rubric guide, not a funding probability."`.
+- **Tested:** Added `frontend/tests/ft-pitch-readiness-batch3.spec.ts`. Not run per code-only instruction.
+- **Cut or partial:** None.
+- **Differs from the report:** No.
+
 ## 2026-12-06: Global design and chrome batch
 
 - **Feature and IDs:** Global navigation, footer, role display helper, toast notifications, `FormMessage` contrast, `ProfileCompletionCard` restyle, shared sectors list, copy/emoji cleanup, and projector readability; FR-1, FR-2, FR-3, FR-5, FR-6, FR-17, FR-22, FR-23, NFR-4, NFR-6.
