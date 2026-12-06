@@ -2,15 +2,23 @@ import type { User, UserRole } from '@/types/auth';
 import type { StartupRead } from '@/types/founder';
 import type { EcosystemProfileRead, TalentProfileRead } from '@/types/talent';
 
+export interface ProfileCompletionCheck {
+  label: string;
+  filled: boolean;
+}
+
 export interface ProfileCompletionResult {
   percent: number;
   missing: string[];
+  checks: ProfileCompletionCheck[];
+  reviewChecklist: ProfileCompletionCheck[];
 }
 
 export interface ProfileCompletionInput {
   role: UserRole;
   user?: User | null;
   startup?: StartupRead | null;
+  productLink?: string | null;
   talentProfile?: TalentProfileRead | null;
   ecosystemProfile?: EcosystemProfileRead | null;
 }
@@ -89,13 +97,27 @@ export function computeProfileCompletion(
   input: ProfileCompletionInput
 ): ProfileCompletionResult {
   const checks = getChecksForRole(input);
+  const reviewChecklist: ProfileCompletionCheck[] =
+    input.role === 'founder'
+      ? [
+          { label: 'Startup name', filled: hasText(input.startup?.name) },
+          { label: 'One-line description', filled: hasText(input.startup?.description) },
+          { label: 'Sector', filled: hasText(input.startup?.sector) },
+          { label: 'Stage', filled: hasText(input.startup?.stage) },
+          { label: 'Hub location', filled: hasText(input.startup?.location) },
+          { label: 'Business model', filled: hasText(input.startup?.business_model) },
+          { label: 'Traction summary', filled: hasText(input.startup?.traction_summary) },
+          { label: 'Website or product link', filled: hasText(input.productLink) },
+        ]
+      : checks;
+
   if (checks.length === 0) {
-    return { percent: 0, missing: [] };
+    return { percent: 0, missing: [], checks: [], reviewChecklist };
   }
 
   const filledCount = checks.filter((item) => item.filled).length;
   const missing = checks.filter((item) => !item.filled).map((item) => item.label);
   const percent = Math.round((filledCount / checks.length) * 100);
 
-  return { percent, missing };
+  return { percent, missing, checks, reviewChecklist };
 }

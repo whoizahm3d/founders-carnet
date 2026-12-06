@@ -15,7 +15,7 @@ import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore }
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Spinner, Select } from '@/components/ui';
+import { Button, Spinner, Select, Card } from '@/components/ui';
 import { ChevronDownIcon, ChevronUpIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -217,6 +217,7 @@ export default function PitchPracticePage() {
 
   const [startup, setStartup] = useState<StartupRead | null>(null);
   const [session, setSession] = useState<PitchSessionRead | null>(null);
+  const [sessionHistory, setSessionHistory] = useState<PitchSessionRead[]>([]);
   const [persona, setPersona] = useState(PERSONA_OPTIONS[0]);
   const [inputText, setInputText] = useState('');
 
@@ -322,7 +323,10 @@ export default function PitchPracticePage() {
 
         let latestSession: PitchSessionRead | null = null;
         try {
-          const history = await api.get<PitchSessionRead[]>('/pitch/history?limit=5', { token });
+          const history = await api.get<PitchSessionRead[]>('/pitch/history?limit=20', { token });
+          if (!cancelled) {
+            setSessionHistory(Array.isArray(history) ? history : []);
+          }
           latestSession =
             history.find((item) => item.startup_id === activeStartup.id) ?? null;
         } catch {
@@ -389,6 +393,66 @@ export default function PitchPracticePage() {
     };
   }, [router]);
 
+  const handleResumeSession = async (target: PitchSessionRead) => {
+    setError('');
+    setRetryableTurn(null);
+    setConfirmEndOpen(false);
+    isNearBottomRef.current = true;
+    setSession(target);
+    if (PERSONA_OPTIONS.includes(target.persona)) {
+      setPersona(target.persona);
+    }
+
+    const lastTurn = target.turns[target.turns.length - 1];
+    if (target.status === 'active' && lastTurn && lastTurn.speaker === 'founder') {
+      const token = authStorage.getToken();
+      try {
+        setIsSending(true);
+        const resumed = await api.post<PitchSessionRead>(
+          `/pitch/sessions/${target.id}/turns`,
+          { answer: lastTurn.content },
+          { token }
+        );
+        setSession(resumed);
+        setSessionHistory((prev) =>
+          prev.map((item) => (item.id === resumed.id ? resumed : item))
+        );
+        if (resumed.status === 'completed') {
+          router.push(`/founder/feedback?session_id=${resumed.id}`);
+        }
+      } catch (resumeErr) {
+        const info = describePitchError(
+          resumeErr,
+          'Could not load the next response. Your message is kept.'
+        );
+        setRetryableTurn(lastTurn.content);
+        setError(info.message);
+      } finally {
+        setIsSending(false);
+      }
+    }
+  };
+
+  const handleSaveAndContinueLater = async () => {
+    setConfirmEndOpen(false);
+    setError('');
+    setRetryableTurn(null);
+    setSession(null);
+
+    const token = authStorage.getToken();
+    if (token) {
+      try {
+        const history = await api.get<PitchSessionRead[]>('/pitch/history?limit=20', { token });
+        if (Array.isArray(history)) {
+          setSessionHistory(history);
+        }
+      } catch {
+        // Keep existing history if refresh fails
+      }
+    }
+    triggerSavedQuietly();
+  };
+
   const handleStartSession = async () => {
     if (!startup) return;
     setError('');
@@ -410,6 +474,7 @@ export default function PitchPracticePage() {
       );
       isNearBottomRef.current = true;
       setSession(newSession);
+      setSessionHistory((prev) => [newSession, ...prev.filter((item) => item.id !== newSession.id)]);
       triggerSavedQuietly();
     } catch (err) {
       const info = describePitchError(err, 'Could not start a new session.');
@@ -570,6 +635,52 @@ export default function PitchPracticePage() {
         title="Pitch practice"
         subtitle="Practice your investor pitch or ask general startup questions in a simulated conversation."
       />
+
+      {(() => {
+        const unfinished = sessionHistory.filter(
+          (item) => item.startup_id === startup?.id && item.status === 'active'
+        );
+        if (unfinished.length === 0) return null;
+        return (
+          <Card variant="white" padding="default" className="space-y-3" data-testid="unfinished-sessions-card">
+            <h2 className="font-sans text-lg font-bold text-ink">Unfinished sessions</h2>
+            <ul className="divide-y divide-row-line">
+              {unfinished.map((item) => {
+                const answersCount =
+                  item.turns_used ?? item.turns.filter((t) => t.speaker === 'founder').length;
+                const startedDate = item.created_at
+                  ? new Date(item.created_at).toLocaleDateString()
+                  : '';
+                const isCurrent = session?.id === item.id;
+                return (
+                  <li
+                    key={item.id}
+                    className="py-2.5 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-base font-semibold text-ink">{item.persona}</div>
+                      <div className="text-sm text-text-secondary">
+                        Started {startedDate || 'recently'} · {answersCount} answer
+                        {answersCount === 1 ? '' : 's'} so far
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant={isCurrent ? 'ghost' : 'secondary'}
+                      size="sm"
+                      className="min-h-[44px]"
+                      disabled={isCurrent || isSending || isCompleting}
+                      onClick={() => void handleResumeSession(item)}
+                    >
+                      {isCurrent ? 'Open now' : 'Resume'}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        );
+      })()}
 
       {/* 2. Top Row: Rubric guidance (wide, short) + Session status (narrower, taller) */}
       <div className={styles.topRow}>
@@ -978,6 +1089,14 @@ export default function PitchPracticePage() {
                 </div>
 
                 <div className={styles.composerActions}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void handleSaveAndContinueLater()}
+                    disabled={isCompleting || isSending}
+                  >
+                    Save and continue later
+                  </Button>
                   {turnsUsed >= 1 && !confirmEndOpen && (
                     <Button
                       type="button"

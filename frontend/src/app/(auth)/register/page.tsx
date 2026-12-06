@@ -152,7 +152,13 @@ export default function RegisterPage() {
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         if (err.status === 409) {
-          setError('An account with this email address already exists. Please sign in instead.');
+          if (err.code === 'account_pending_deletion') {
+            setError(
+              'An account with this email already exists and is scheduled for deletion. Sign in to restore your account.'
+            );
+          } else {
+            setError('An account with this email address already exists. Please sign in instead.');
+          }
         } else if (err.status === 400) {
           setError('You must agree to the terms and privacy policy before registering.');
         } else if (err.status === 403) {

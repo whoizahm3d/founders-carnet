@@ -288,6 +288,24 @@ class AdvisorSummaryResult(BaseModel):
     next_steps: list[str] = Field(min_length=2, max_length=4)
 
 
+class ActionItemRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    startup_id: int
+    session_id: int | None = None
+    session_persona: str | None = None
+    text: str
+    status: Literal["todo", "done"]
+    created_at: datetime
+    completed_at: datetime | None = None
+
+
+class ActionItemUpdate(BaseModel):
+    status: Literal["todo", "done"]
+
+
 class TopicScoreResult(BaseModel):
     clarity: ReadinessScore
     specificity: ReadinessScore

@@ -187,7 +187,7 @@ export function AccountSettings() {
 
       <div className={styles.grid}>
         {/* Profile Section */}
-        <section aria-label="Profile settings" className={`${styles.card} h-full justify-between`}>
+        <section aria-label="Profile settings" className={styles.card}>
           <div>
             <h2 className={styles.cardTitle}>Profile</h2>
             <p className={styles.cardSubtitle}>
@@ -294,7 +294,7 @@ export function AccountSettings() {
         </section>
 
         {/* Change Password Section */}
-        <section aria-label="Change password" className={`${styles.card} h-full justify-between`}>
+        <section aria-label="Change password" className={styles.card}>
           <div>
             <h2 className={styles.cardTitle}>Change password</h2>
             <p className={styles.cardSubtitle}>
@@ -401,6 +401,15 @@ export function AccountSettings() {
               </Button>
             </div>
           </form>
+
+          <div className="pt-4 border-t border-row-line space-y-2">
+            <h3 className="text-sm font-semibold text-ink">Password tips</h3>
+            <ul className="space-y-1.5 text-sm text-text-secondary list-disc pl-5">
+              <li>Use at least 8 characters with a mix of letters, numbers, and symbols.</li>
+              <li>Avoid reusing passwords you use on other websites or accounts.</li>
+              <li>Changing your password signs out your other active sessions.</li>
+            </ul>
+          </div>
         </section>
       </div>
 
@@ -459,7 +468,7 @@ export function AccountSettings() {
           <div>
             <h2 className={styles.cardTitle}>Request account deletion</h2>
             <p className={styles.cardSubtitle}>
-              Submitting a deletion request disables your account immediately and schedules data removal after 30 days.
+              Submitting a deletion request disables your account immediately. You have a 14 day window to restore it by signing in; afterwards your account and data are permanently deleted.
             </p>
           </div>
 
@@ -481,7 +490,7 @@ export function AccountSettings() {
           ) : (
             <div className={styles.dangerBox}>
               <p className="text-sm text-ink font-medium">
-                Confirm that you want to disable this account and schedule it for deletion. You will be signed out immediately.
+                Confirm that you want to disable this account. You have 14 days to restore it by signing in, and your data will be permanently deleted afterwards. You will be signed out immediately.
               </p>
               <div className={styles.actionsRow}>
                 <Button

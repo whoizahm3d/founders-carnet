@@ -56,6 +56,7 @@ def get_current_user(
     if (
         user is None
         or not user.is_active
+        or user.deleted_at is not None
         or payload.get("ver") != user.token_version
         or payload.get("role") != user.role
     ):

@@ -18,7 +18,7 @@ from app.oauth_schemas import OAuthStateRead
 from app.rate_limiter import AUTH_LIMIT, limiter
 from app.routes.email_verification import issue_and_send_verification
 from app.schemas import AuthSessionResponse, LinkedInSignInRequest, UserRead, UserRole
-from app.security import create_access_token, hash_password
+from app.security import create_access_token, create_restore_token, hash_password
 from app.services.oauth import (
     OAuthAuthenticationError,
     OAuthProvider,
@@ -176,6 +176,27 @@ def _sign_in(
     )
     if identity is not None:
         user = identity.user
+        if user.deleted_at is not None:
+            grace_days = get_settings().account_deletion_grace_days
+            scheduled_for = user.deletion_scheduled_for or (
+                user.deleted_at + timedelta(days=grace_days)
+            )
+            if datetime.now(UTC).replace(tzinfo=None) >= scheduled_for:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Account deletion grace period has expired",
+                )
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "code": "account_pending_deletion",
+                    "message": "This account is scheduled for permanent deletion.",
+                    "deletion_scheduled_for": scheduled_for.isoformat(),
+                    "restore_token": create_restore_token(
+                        subject=str(user.id), token_version=user.token_version
+                    ),
+                },
+            )
         if not user.is_active or user.role != role:
             raise HTTPException(status_code=409, detail="OAuth identity cannot be used for this role")
         if user.email_verified_at is None:
@@ -189,6 +210,27 @@ def _sign_in(
             raise HTTPException(
                 status_code=409,
                 detail="Google email is not authoritative for account linking",
+            )
+        if existing.deleted_at is not None:
+            grace_days = get_settings().account_deletion_grace_days
+            scheduled_for = existing.deletion_scheduled_for or (
+                existing.deleted_at + timedelta(days=grace_days)
+            )
+            if datetime.now(UTC).replace(tzinfo=None) >= scheduled_for:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Account deletion grace period has expired",
+                )
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "code": "account_pending_deletion",
+                    "message": "This account is scheduled for permanent deletion.",
+                    "deletion_scheduled_for": scheduled_for.isoformat(),
+                    "restore_token": create_restore_token(
+                        subject=str(existing.id), token_version=existing.token_version
+                    ),
+                },
             )
         if not existing.is_active:
             raise HTTPException(status_code=409, detail="OAuth identity cannot be linked")

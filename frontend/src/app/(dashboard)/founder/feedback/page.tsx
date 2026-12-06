@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button } from '@/components/ui';
+import { ActionPlanCard, Button } from '@/components/ui';
 import { ChevronDownIcon, ChevronUpIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -627,6 +627,9 @@ function PitchFeedbackContent() {
               </ul>
             )}
           </div>
+
+          {/* Action plan */}
+          <ActionPlanCard sessionId={selectedSession.id} title="Action plan" />
 
           {/* Suggested next steps */}
           <div className={styles.card}>

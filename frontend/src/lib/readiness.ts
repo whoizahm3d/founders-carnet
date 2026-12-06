@@ -54,6 +54,12 @@ export function getReadinessLevel(score: number): string {
   return 'Foundational';
 }
 
+export function scoreToPercent(score: number): number {
+  if (!Number.isFinite(score)) return 0;
+  const clamped = Math.max(1, Math.min(5, score));
+  return ((clamped - 1) / 4) * 100;
+}
+
 export function computeReadinessAverage(item: ReadinessRead): number {
   const dims = item.result?.dimensions ?? [];
   if (dims.length === 0) return 0;

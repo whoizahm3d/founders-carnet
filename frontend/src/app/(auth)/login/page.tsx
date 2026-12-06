@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
-import { Button, ConsentBox, FormMessage, Select, SlideSubmit, Spinner } from '@/components/ui';
+import { Button, ConsentBox, Dialog, FormMessage, Select, SlideSubmit, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError } from '@/lib/api';
-import { resendVerificationCodeApi } from '@/lib/auth';
+import { resendVerificationCodeApi, restoreAccountApi } from '@/lib/auth';
 import {
   startOAuthSignIn,
   oauthErrorMessage,
@@ -88,6 +88,11 @@ export default function LoginPage() {
   const [oauthRole, setOauthRole] = useState<OAuthRole>('founder');
   const [oauthConsent, setOauthConsent] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
+  const [pendingDeletion, setPendingDeletion] = useState<{
+    scheduledFor: string;
+    restoreToken?: string;
+  } | null>(null);
+  const [restoring, setRestoring] = useState(false);
 
   useEffect(() => {
     if (!oauthPanelProvider) return;
@@ -159,7 +164,18 @@ export default function LoginPage() {
       router.push(`/${loggedInUser.role}/dashboard`);
     } catch (err: unknown) {
       if (err instanceof ApiError) {
-        if (err.status === 401) {
+        if (err.status === 403 && err.code === 'account_pending_deletion') {
+          const rawDate =
+            typeof err.data?.deletion_scheduled_for === 'string'
+              ? err.data.deletion_scheduled_for
+              : '';
+          const formattedDate = rawDate
+            ? new Date(rawDate).toLocaleDateString()
+            : '14 days from deletion';
+          const restoreToken =
+            typeof err.data?.restore_token === 'string' ? err.data.restore_token : undefined;
+          setPendingDeletion({ scheduledFor: formattedDate, restoreToken });
+        } else if (err.status === 401) {
           setError('We could not sign you in. Check your email and password and try again.');
         } else if (err.status === 429) {
           setError('Too many attempts. Wait a minute and try again.');
@@ -447,6 +463,68 @@ export default function LoginPage() {
               </div>
             )}
           </div>
+
+          <Dialog
+            open={pendingDeletion !== null}
+            onOpenChange={(open) => {
+              if (!open && !restoring) setPendingDeletion(null);
+            }}
+            title="Restore your account"
+            description={
+              pendingDeletion
+                ? `This account is scheduled for permanent deletion on ${pendingDeletion.scheduledFor}. Restore it?`
+                : undefined
+            }
+          >
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+              <Button
+                type="button"
+                variant="secondary"
+                className="min-h-[44px]"
+                disabled={restoring}
+                onClick={() => setPendingDeletion(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                className="min-h-[44px]"
+                loading={restoring}
+                disabled={restoring}
+                onClick={async () => {
+                  if (!pendingDeletion) return;
+                  setRestoring(true);
+                  setError('');
+                  try {
+                    const res = await restoreAccountApi({
+                      restoreToken: pendingDeletion.restoreToken,
+                      email,
+                      password,
+                      rememberMe,
+                    });
+                    setPendingDeletion(null);
+                    if (!res.user.emailVerified && res.user.role !== 'admin') {
+                      router.push('/verify-email');
+                    } else {
+                      router.push(`/${res.user.role}/dashboard`);
+                    }
+                  } catch (restoreErr: unknown) {
+                    setPendingDeletion(null);
+                    setError(
+                      restoreErr instanceof ApiError
+                        ? restoreErr.detail
+                        : 'Could not restore your account.'
+                    );
+                  } finally {
+                    setRestoring(false);
+                  }
+                }}
+              >
+                {restoring ? 'Restoring...' : 'Restore account'}
+              </Button>
+            </div>
+          </Dialog>
 
           {/* Switch to Register */}
           <div className="mt-6 text-center text-sm text-text-secondary">

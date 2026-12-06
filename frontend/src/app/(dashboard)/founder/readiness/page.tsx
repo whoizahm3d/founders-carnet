@@ -17,7 +17,7 @@ import { Button, Card, Spinner } from '@/components/ui';
 import { CheckIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
-import { computeReadinessAverage, getReadinessLevel, READINESS_LEVELS, sortReadinessChronologically } from '@/lib/readiness';
+import { computeReadinessAverage, getReadinessLevel, READINESS_LEVELS, scoreToPercent, sortReadinessChronologically } from '@/lib/readiness';
 import type {
   StartupRead,
   ReadinessRead,
@@ -199,7 +199,7 @@ export default function ReadinessScorePage() {
 
   const numScore = averageScore ? parseFloat(averageScore) : 0;
   const tierLabel = getReadinessLevel(numScore);
-  const gaugePercent = Math.min(100, Math.max(0, (numScore / 5) * 100));
+  const gaugePercent = averageScore ? scoreToPercent(numScore) : 0;
 
   return (
     <div className={styles.container}>
@@ -306,29 +306,35 @@ export default function ReadinessScorePage() {
             {/* 1 to 5 Visual Ruler Gauge Bar */}
             <div className={styles.gaugeContainer}>
               <div className={styles.gaugeTrack}>
-                <div className={styles.gaugeBar} style={{ width: `${gaugePercent}%` }} />
+                <div
+                  className={styles.gaugeBar}
+                  style={{ width: `${gaugePercent}%` }}
+                  data-testid="readiness-ruler-fill"
+                />
               </div>
               <div className={styles.rulerTicks}>
-                <div className={styles.rulerTick}>
-                  <span className={styles.tickNumber}>1.0</span>
-                  <span className={styles.tickLabel}>Foundational</span>
-                </div>
-                <div className={styles.rulerTick}>
-                  <span className={styles.tickNumber}>2.0</span>
-                  <span className={styles.tickLabel}>Emerging</span>
-                </div>
-                <div className={styles.rulerTick}>
-                  <span className={styles.tickNumber}>3.0</span>
-                  <span className={styles.tickLabel}>Traction ready</span>
-                </div>
-                <div className={styles.rulerTick}>
-                  <span className={styles.tickNumber}>4.0</span>
-                  <span className={styles.tickLabel}>Scale</span>
-                </div>
-                <div className={styles.rulerTick}>
-                  <span className={styles.tickNumber}>5.0</span>
-                  <span className={styles.tickLabel}>Institutional</span>
-                </div>
+                {READINESS_LEVELS.map((lvl, idx) => {
+                  const pct = idx * 25;
+                  const posClass =
+                    idx === 0
+                      ? styles.rulerTickStart
+                      : idx === READINESS_LEVELS.length - 1
+                        ? styles.rulerTickEnd
+                        : styles.rulerTickCenter;
+                  const posStyle =
+                    idx === READINESS_LEVELS.length - 1 ? undefined : { left: `${pct}%` };
+                  return (
+                    <div
+                      key={lvl.level}
+                      className={`${styles.rulerTick} ${posClass}`}
+                      style={posStyle}
+                    >
+                      <span className={styles.tickMark} aria-hidden="true" />
+                      <span className={styles.tickNumber}>{lvl.level}.0</span>
+                      <span className={styles.tickLabel}>{lvl.label}</span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 

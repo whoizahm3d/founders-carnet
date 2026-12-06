@@ -11,13 +11,23 @@ export class ApiError extends Error {
   status: number;
   detail: string;
   fieldErrors?: Record<string, string>;
+  code?: string;
+  data?: Record<string, unknown>;
 
-  constructor(status: number, detail: string, fieldErrors?: Record<string, string>) {
+  constructor(
+    status: number,
+    detail: string,
+    fieldErrors?: Record<string, string>,
+    code?: string,
+    data?: Record<string, unknown>
+  ) {
     super(detail);
     this.name = 'ApiError';
     this.status = status;
     this.detail = detail;
     this.fieldErrors = fieldErrors;
+    this.code = code;
+    this.data = data;
   }
 }
 
@@ -50,7 +60,12 @@ export function formatValidationMessage(msg: string, field: string): string {
   return cleanMsg;
 }
 
-function parseFastApiDetail(data: unknown): { message: string; fieldErrors?: Record<string, string> } {
+function parseFastApiDetail(data: unknown): {
+  message: string;
+  fieldErrors?: Record<string, string>;
+  code?: string;
+  detailData?: Record<string, unknown>;
+} {
   if (!data || typeof data !== 'object') {
     return { message: 'An unexpected error occurred.' };
   }
@@ -59,6 +74,14 @@ function parseFastApiDetail(data: unknown): { message: string; fieldErrors?: Rec
 
   if (typeof payload.detail === 'string') {
     return { message: payload.detail };
+  }
+
+  if (payload.detail && typeof payload.detail === 'object' && !Array.isArray(payload.detail)) {
+    const obj = payload.detail as Record<string, unknown>;
+    const message =
+      typeof obj.message === 'string' ? obj.message : 'An unexpected error occurred.';
+    const code = typeof obj.code === 'string' ? obj.code : undefined;
+    return { message, code, detailData: obj };
   }
 
   if (typeof payload.message === 'string') {
@@ -138,12 +161,16 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
   if (!res.ok) {
     let errorDetail = 'Request failed.';
     let fieldErrors: Record<string, string> | undefined;
+    let errorCode: string | undefined;
+    let detailData: Record<string, unknown> | undefined;
 
     try {
       const errJson = await res.json();
       const parsed = parseFastApiDetail(errJson);
       errorDetail = parsed.message;
       fieldErrors = parsed.fieldErrors;
+      errorCode = parsed.code;
+      detailData = parsed.detailData;
     } catch {
       errorDetail = res.statusText || `Request failed with status ${res.status}`;
     }
@@ -155,7 +182,7 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
       window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
     }
 
-    throw new ApiError(res.status, errorDetail, fieldErrors);
+    throw new ApiError(res.status, errorDetail, fieldErrors, errorCode, detailData);
   }
 
   // 204 No Content

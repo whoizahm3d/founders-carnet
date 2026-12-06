@@ -201,3 +201,17 @@ export interface PitchSessionRead {
   max_turns?: number;
   turns: PitchTurnRead[];
 }
+
+export type ActionItemStatus = 'todo' | 'done';
+
+export interface ActionItemRead {
+  id: number;
+  user_id: number;
+  startup_id: number;
+  session_id: number | null;
+  session_persona: string | null;
+  text: string;
+  status: ActionItemStatus;
+  created_at: string;
+  completed_at: string | null;
+}

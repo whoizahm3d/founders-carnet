@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card } from '@/components/ui/Card';
 import { MatchCard } from '@/components/ui/MatchCard';
-import { READINESS_LEVELS } from '@/lib/readiness';
+import { READINESS_LEVELS, scoreToPercent } from '@/lib/readiness';
 
 const NOT_STATEMENTS = [
   {
@@ -169,25 +169,52 @@ export function ReadinessRubricExplainer() {
           </div>
 
           <div className="space-y-3">
-            <div
-              className="w-full h-2 rounded-pill bg-ink-border overflow-hidden"
-              role="progressbar"
-              aria-valuenow={64}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="Example readiness score position"
-            >
-              <div className="h-full bg-accent rounded-pill" style={{ width: '64%' }} />
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-white/10">
-              {READINESS_LEVELS.map((item) => (
-                <div key={item.level} className="space-y-0.5">
-                  <span className="font-mono text-sm font-semibold text-carnet-yellow">
-                    {item.level}.0
-                  </span>
-                  <p className="text-sm font-medium text-white">{item.label}</p>
-                </div>
-              ))}
+            <div className="relative w-full">
+              <div
+                className="w-full h-2 rounded-pill bg-ink-border overflow-hidden relative"
+                role="progressbar"
+                aria-valuenow={Math.round(scoreToPercent(3.2))}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Example readiness score position"
+                data-testid="example-readiness-ruler"
+              >
+                <div
+                  className="h-full bg-accent rounded-pill"
+                  style={{ width: `${scoreToPercent(3.2)}%` }}
+                />
+              </div>
+              <div className="relative w-full h-14 mt-2 border-t border-white/10">
+                {READINESS_LEVELS.map((item, idx) => {
+                  const pct = idx * 25;
+                  const alignClass =
+                    idx === 0
+                      ? 'left-0 items-start text-left'
+                      : idx === READINESS_LEVELS.length - 1
+                        ? 'right-0 items-end text-right'
+                        : '-translate-x-1/2 items-center text-center';
+                  const posStyle =
+                    idx === READINESS_LEVELS.length - 1 ? undefined : { left: `${pct}%` };
+                  return (
+                    <div
+                      key={item.level}
+                      className={`absolute top-0 flex flex-col pt-1.5 ${alignClass}`}
+                      style={posStyle}
+                    >
+                      <span
+                        className="w-px h-2 bg-white/30 mb-1"
+                        aria-hidden="true"
+                      />
+                      <span className="font-mono text-sm font-semibold text-carnet-yellow leading-none">
+                        {item.level}.0
+                      </span>
+                      <p className="text-xs sm:text-sm font-medium text-white whitespace-nowrap mt-0.5">
+                        {item.label}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>

@@ -26,12 +26,13 @@ import { useToast } from '@/context/ToastContext';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import { computeProfileCompletion } from '@/lib/profileCompletion';
-import { computeReadinessAverage, getReadinessLevel, sortReadinessChronologically } from '@/lib/readiness';
+import { computeReadinessAverage, getReadinessLevel, READINESS_LEVELS, scoreToPercent, sortReadinessChronologically } from '@/lib/readiness';
 import { getRoleDisplayLabel } from '@/lib/roles';
 import { Dialog } from '@/components/ui/Dialog';
 import { Badge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
 import { FormMessage } from '@/components/ui/FormMessage';
+import { ActionPlanCard } from '@/components/ui/ActionPlanCard';
 import { ProfileCompletionCard } from '@/components/ui/ProfileCompletionCard';
 import { PlatformGuideCard } from '@/components/ui/PlatformGuideCard';
 import {
@@ -357,8 +358,7 @@ export default function FounderDashboardPage() {
   const getTier = (score: number): string => getReadinessLevel(score);
 
   const getProgressPercent = (score: number): number => {
-    const normalized = Math.max(0, Math.min(100, ((score - 1.0) / 4.0) * 100));
-    return parseFloat(normalized.toFixed(1));
+    return parseFloat(scoreToPercent(score).toFixed(1));
   };
 
   // Derived next actions based on live system state
@@ -697,37 +697,33 @@ export default function FounderDashboardPage() {
                       </div>
 
                       {/* Ruler Ticks and Phase Landmarks */}
-                      <div className="relative w-full flex justify-between font-mono text-xs uppercase tracking-[0.05em] text-canvas/50 pt-3">
-                        <div className="flex flex-col items-start">
-                          <span className="font-semibold text-canvas/80">1.0</span>
-                          <span className="hidden sm:inline text-[10px] text-canvas/40 mt-0.5 lowercase">
-                            foundational
-                          </span>
-                        </div>
-                        <div className="flex flex-col items-center">
-                          <span className="font-semibold text-canvas/80">2.0</span>
-                          <span className="hidden sm:inline text-[10px] text-canvas/40 mt-0.5 lowercase">
-                            emerging
-                          </span>
-                        </div>
-                        <div className="flex flex-col items-center">
-                          <span className="font-semibold text-canvas/80">3.0</span>
-                          <span className="hidden sm:inline text-[10px] text-canvas/40 mt-0.5 lowercase">
-                            developing
-                          </span>
-                        </div>
-                        <div className="flex flex-col items-center">
-                          <span className="font-semibold text-canvas/80">4.0</span>
-                          <span className="hidden sm:inline text-[10px] text-canvas/40 mt-0.5 lowercase">
-                            scale
-                          </span>
-                        </div>
-                        <div className="flex flex-col items-end">
-                          <span className="font-semibold text-canvas/80">5.0</span>
-                          <span className="hidden sm:inline text-[10px] text-canvas/40 mt-0.5 lowercase">
-                            institutional
-                          </span>
-                        </div>
+                      <div className="relative w-full h-12 mt-3 border-t border-white/10 font-mono text-xs uppercase tracking-[0.05em] text-canvas/50">
+                        {READINESS_LEVELS.map((lvl, idx) => {
+                          const pct = idx * 25;
+                          const alignClass =
+                            idx === 0
+                              ? 'left-0 items-start text-left'
+                              : idx === READINESS_LEVELS.length - 1
+                                ? 'right-0 items-end text-right'
+                                : '-translate-x-1/2 items-center text-center';
+                          const posStyle =
+                            idx === READINESS_LEVELS.length - 1 ? undefined : { left: `${pct}%` };
+                          return (
+                            <div
+                              key={lvl.level}
+                              className={`absolute top-0 flex flex-col pt-1.5 ${alignClass}`}
+                              style={posStyle}
+                            >
+                              <span className="w-px h-1.5 bg-white/30 mb-1" aria-hidden="true" />
+                              <span className="font-semibold text-canvas/80 leading-none">
+                                {lvl.level}.0
+                              </span>
+                              <span className="hidden sm:inline text-[10px] text-canvas/40 mt-0.5 lowercase whitespace-nowrap">
+                                {lvl.label}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
@@ -1022,6 +1018,9 @@ export default function FounderDashboardPage() {
               </Link>
             </section>
           </div>
+
+          {/* My action plan */}
+          <ActionPlanCard title="My action plan" />
 
           {/* 5. Match Preview Section */}
           <section aria-label="Recommended matches" className="space-y-6 pt-4">

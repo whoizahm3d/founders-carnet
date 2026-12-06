@@ -14,6 +14,7 @@ from sqlalchemy.sql import Select
 from app.database import get_db
 from app.dependencies import ensure_processing_consent, get_current_user, require_roles
 from app.feature_models import (
+    ActionItem,
     EcosystemProfile,
     MatchRecord,
     PitchSession,
@@ -90,6 +91,78 @@ def _session_kind(persona: str) -> str:
 
 def _is_advisor_persona(persona: str) -> bool:
     return _session_kind(persona) != "investor"
+
+
+def extract_session_action_texts(scores: dict[str, Any] | None) -> list[str]:
+    """Extract deduplicated action item texts from completed session scores."""
+    if not isinstance(scores, dict):
+        return []
+    candidates: list[str] = []
+    summary = scores.get("summary")
+    if isinstance(summary, dict):
+        next_steps = summary.get("next_steps")
+        if isinstance(next_steps, list):
+            for step in next_steps:
+                if isinstance(step, str) and step.strip():
+                    candidates.append(step.strip()[:500])
+    for dim in ("clarity", "confidence", "content", "specificity", "evidence"):
+        entry = scores.get(dim)
+        if not isinstance(entry, dict):
+            continue
+        next_action = entry.get("next_action")
+        if isinstance(next_action, str) and next_action.strip():
+            candidates.append(next_action.strip()[:500])
+            continue
+        score = entry.get("score")
+        reasoning = entry.get("reasoning")
+        if (
+            isinstance(score, int)
+            and score <= 3
+            and isinstance(reasoning, str)
+            and reasoning.strip()
+        ):
+            candidates.append(f"{dim.capitalize()}: {reasoning.strip()}"[:500])
+
+    seen: set[str] = set()
+    unique: list[str] = []
+    for text_val in candidates:
+        key = text_val.casefold()
+        if key not in seen:
+            seen.add(key)
+            unique.append(text_val)
+    return unique
+
+
+def sync_session_action_items(db: Session, session: PitchSession) -> list[ActionItem]:
+    """Create deduplicated ActionItem rows from a completed session's feedback."""
+    texts = extract_session_action_texts(session.scores)
+    if not texts:
+        return []
+    existing = list(
+        db.scalars(
+            select(ActionItem).where(
+                ActionItem.user_id == session.user_id,
+                ActionItem.session_id == session.id,
+            )
+        ).all()
+    )
+    existing_keys = {item.text.strip().casefold() for item in existing}
+    created: list[ActionItem] = []
+    for item_text in texts:
+        key = item_text.strip().casefold()
+        if key in existing_keys:
+            continue
+        existing_keys.add(key)
+        row = ActionItem(
+            user_id=session.user_id,
+            startup_id=session.startup_id,
+            session_id=session.id,
+            text=item_text,
+            status="todo",
+        )
+        db.add(row)
+        created.append(row)
+    return created
 
 
 def _topic_opening_message(persona: str, startup_name: str) -> str:
@@ -1007,6 +1080,7 @@ def answer_pitch_turn(
             }
         elif result.note:
             session.scores = {"note": result.note}
+        sync_session_action_items(db, session)
     else:
         next_investor_turn_number = len(conversation) + 1
         fallback_question = "Tell me more about your startup: how do you plan to reach your first paying customers?"
@@ -1068,6 +1142,7 @@ def complete_pitch_session(
             user_id=user.id,
             session_id=session.id,
         )
+        sync_session_action_items(db, session)
         db.commit()
         db.refresh(session)
         return _pitch_read(db, session)
@@ -1113,6 +1188,7 @@ def complete_pitch_session(
         if has_scores
         else {"note": result.note}
     )
+    sync_session_action_items(db, session)
     db.commit()
     db.refresh(session)
     return _pitch_read(db, session)
@@ -1179,6 +1255,7 @@ def _matching_candidates_query(
             EcosystemProfile.embedding_model == embedding_model,
             EcosystemProfile.embedding.is_not(None),
             User.is_active.is_(True),
+            User.deleted_at.is_(None),
             User.role.in_(("mentor", "investor", "talent")),
             exists(
                 select(ConsentRecord.id).where(

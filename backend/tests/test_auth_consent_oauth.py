@@ -115,7 +115,7 @@ def test_deletion_request_disables_account_invalidates_token_and_clears_llm_cach
             "/api/v1/auth/login",
             json={"email": "delete-me@example.com", "password": "SecurePass123!"},
         ).status_code
-        == 401
+        == 403
     )
 
 

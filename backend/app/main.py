@@ -45,6 +45,8 @@ from app.routes.resumes import router as resumes_router
 from app.routes.startup_verification import router as startup_verification_router
 from app.routes.verification import router as verification_router
 from app.schemas import (
+    AccountRestoreRequest,
+    AuthSessionResponse,
     ConsentStatusRead,
     DeletionRequestRead,
     TokenResponse,
@@ -53,7 +55,13 @@ from app.schemas import (
     UserRegisterRequest,
     UserRole,
 )
-from app.security import create_access_token, hash_password, verify_password
+from app.security import (
+    create_access_token,
+    create_restore_token,
+    decode_restore_token,
+    hash_password,
+    verify_password,
+)
 from app.services.feature_ai import clear_feature_clients, warm_feature_encoder
 from app.services.llm_cache import clear_structured_response_cache
 from app.services.matching import clear_matching_embedding_caches
@@ -158,6 +166,36 @@ def _record_consent(db: Session, user_id: int, source: str) -> ConsentRecord:
     return record
 
 
+def _account_deletion_deadline(user: User) -> datetime | None:
+    if user.deleted_at is None:
+        return None
+    grace_days = get_settings().account_deletion_grace_days
+    return user.deletion_scheduled_for or (user.deleted_at + timedelta(days=grace_days))
+
+
+def raise_if_soft_deleted(user: User, *, expired_status: int = status.HTTP_401_UNAUTHORIZED) -> None:
+    if user.deleted_at is None:
+        return
+    scheduled_for = _account_deletion_deadline(user)
+    now = datetime.utcnow()
+    if scheduled_for is not None and now >= scheduled_for:
+        raise HTTPException(
+            status_code=expired_status,
+            detail="Account deletion grace period has expired",
+        )
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail={
+            "code": "account_pending_deletion",
+            "message": "This account is scheduled for permanent deletion.",
+            "deletion_scheduled_for": scheduled_for.isoformat() if scheduled_for else None,
+            "restore_token": create_restore_token(
+                subject=str(user.id), token_version=user.token_version
+            ),
+        },
+    )
+
+
 @app.post("/api/v1/auth/register/{role}", response_model=UserRead, status_code=status.HTTP_201_CREATED)
 @limiter.limit(AUTH_LIMIT, error_message="Rate limit exceeded")
 def register_user(role: UserRole, payload: UserRegisterRequest, request: Request, db: Session = Depends(get_db)) -> User:
@@ -169,6 +207,17 @@ def register_user(role: UserRole, payload: UserRegisterRequest, request: Request
     normalized_email = payload.email.lower()
     existing = db.query(User).filter(User.email == normalized_email).first()
     if existing is not None:
+        if existing.deleted_at is not None:
+            scheduled_for = _account_deletion_deadline(existing)
+            if scheduled_for is not None and datetime.utcnow() < scheduled_for:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={
+                        "code": "account_pending_deletion",
+                        "message": "An account with this email is scheduled for deletion. Sign in to restore it.",
+                        "deletion_scheduled_for": scheduled_for.isoformat(),
+                    },
+                )
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="User already exists"
         )
@@ -198,11 +247,12 @@ def login_user(payload: UserLoginRequest, request: Request, db: Session = Depend
     """
     normalized_email = payload.email.lower()
     user = db.query(User).filter(User.email == normalized_email).first()
-    if (
-        user is None
-        or not user.is_active
-        or not verify_password(payload.password, user.hashed_password)
-    ):
+    if user is None or not verify_password(payload.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials"
+        )
+    raise_if_soft_deleted(user, expired_status=status.HTTP_401_UNAUTHORIZED)
+    if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials"
         )
@@ -213,6 +263,68 @@ def login_user(payload: UserLoginRequest, request: Request, db: Session = Depend
         token_version=user.token_version,
     )
     return TokenResponse(access_token=token)
+
+
+@app.post("/api/v1/auth/restore", response_model=AuthSessionResponse)
+@limiter.limit(AUTH_LIMIT, error_message="Rate limit exceeded")
+def restore_account(
+    payload: AccountRestoreRequest, request: Request, db: Session = Depends(get_db)
+) -> AuthSessionResponse:
+    """Restore a soft-deleted account within its grace period and sign in."""
+    del request
+    user: User | None = None
+    if payload.restore_token:
+        token_payload = decode_restore_token(payload.restore_token)
+        try:
+            user_id = int(str(token_payload.get("sub")))
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid restore token"
+            ) from exc
+        user = db.get(User, user_id)
+        if user is None or token_payload.get("ver") != user.token_version:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid restore token"
+            )
+    elif payload.email and payload.password:
+        user = db.query(User).filter(User.email == payload.email.lower()).first()
+        if user is None or not verify_password(payload.password, user.hashed_password):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials"
+            )
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Provide restore_token or email and password",
+        )
+
+    if user.deleted_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Account is not scheduled for deletion",
+        )
+
+    scheduled_for = _account_deletion_deadline(user)
+    if scheduled_for is not None and datetime.utcnow() >= scheduled_for:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account deletion grace period has expired",
+        )
+
+    user.deleted_at = None
+    user.deletion_requested_at = None
+    user.deletion_scheduled_for = None
+    user.is_active = True
+    user.token_version += 1
+    db.commit()
+    db.refresh(user)
+
+    token = create_access_token(
+        subject=str(user.id),
+        role=user.role,
+        token_version=user.token_version,
+    )
+    return AuthSessionResponse(access_token=token, user=user)
 
 
 @app.post("/api/v1/auth/change-password", response_model=TokenResponse)
@@ -312,10 +424,12 @@ def request_account_deletion(
     current_user: User = Depends(require_roles(*PUBLIC_ROLES)),
     db: Session = Depends(get_db),
 ) -> DeletionRequestRead:
-    """Disable the account now and schedule the 30-day purge for step 9 (FR-27, NFR-11)."""
+    """Soft-delete the account now and schedule permanent purge after the grace window (FR-27, NFR-11)."""
+    grace_days = get_settings().account_deletion_grace_days
     requested_at = datetime.utcnow()
-    scheduled_for = requested_at + timedelta(days=30)
+    scheduled_for = requested_at + timedelta(days=grace_days)
     clear_structured_response_cache(current_user.id)
+    current_user.deleted_at = requested_at
     current_user.deletion_requested_at = requested_at
     current_user.deletion_scheduled_for = scheduled_for
     current_user.is_active = False
@@ -344,7 +458,11 @@ def admin_stats(
 ) -> AdminStatsRead:
     """Return live account and review counts for the admin console (FR-26)."""
     del current_user
-    user_counts = db.execute(select(User.role, func.count(User.id)).group_by(User.role)).all()
+    user_counts = db.execute(
+        select(User.role, func.count(User.id))
+        .where(User.deleted_at.is_(None))
+        .group_by(User.role)
+    ).all()
     pending_queue = db.scalar(
         select(func.count(ProfileVerification.id)).where(
             ProfileVerification.status.in_(("pending_review", "appeal_pending"))

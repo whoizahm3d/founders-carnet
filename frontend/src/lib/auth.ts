@@ -169,6 +169,34 @@ export async function loginApi(credentials: LoginCredentials): Promise<AuthRespo
   };
 }
 
+export async function restoreAccountApi(params: {
+  restoreToken?: string;
+  email?: string;
+  password?: string;
+  rememberMe?: boolean;
+  authMethod?: AuthMethod;
+}): Promise<AuthResponse> {
+  const res = await api.post<{ access_token: string; user: BackendUserRead }>(
+    '/auth/restore',
+    {
+      restore_token: params.restoreToken,
+      email: params.email,
+      password: params.password,
+    },
+    { skipAuthRedirect: true }
+  );
+  const user = mapBackendUser(res.user);
+  setAuthMethod(params.authMethod ?? 'password');
+  authStorage.setSession(res.access_token, user, !!params.rememberMe);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('carnet:auth-updated'));
+  }
+  return {
+    token: res.access_token,
+    user,
+  };
+}
+
 export async function registerApi(data: RegisterData): Promise<AuthResponse> {
   // Step 1: Register user with role, full name, and explicit consent
   await api.post<BackendUserRead>(`/auth/register/${data.role}`, {

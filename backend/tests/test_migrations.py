@@ -333,7 +333,7 @@ def test_migration_repairs_legacy_0016_with_existing_profile_source_hash():
 
         assert connection.execute(
             text("SELECT version_num FROM alembic_version")
-        ).scalar_one() == "0028"
+        ).scalar_one() == "0030"
         source_hash_columns = [
             column["name"]
             for column in inspect(connection).get_columns("ecosystem_profiles")

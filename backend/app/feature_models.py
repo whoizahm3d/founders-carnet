@@ -554,3 +554,33 @@ class StartupVerificationRequest(Base):
     reviewed_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class ActionItem(Base):
+    """Action plan item generated from a pitch/advisor session or tracked by a founder."""
+
+    __tablename__ = "action_items"
+    __table_args__ = (
+        CheckConstraint("status IN ('todo', 'done')", name="ck_action_items_status"),
+        Index("ix_action_items_user_created", "user_id", "created_at"),
+        Index("ix_action_items_session_id", "session_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    startup_id: Mapped[int] = mapped_column(
+        ForeignKey("startups.id", ondelete="CASCADE"), nullable=False
+    )
+    session_id: Mapped[int | None] = mapped_column(
+        ForeignKey("pitch_sessions.id", ondelete="SET NULL"), nullable=True
+    )
+    text: Mapped[str] = mapped_column(String(500), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="todo", server_default="todo"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), nullable=False
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

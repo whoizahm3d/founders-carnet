@@ -890,7 +890,11 @@ export default function FounderProfilePage() {
 
           <ProfileSidebarGuides
             role="founder"
-            completion={computeProfileCompletion({ role: 'founder', startup })}
+            completion={computeProfileCompletion({
+              role: 'founder',
+              startup,
+              productLink: productLink,
+            })}
           />
         </div>
       </div>
