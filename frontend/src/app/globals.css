@@ -108,7 +108,17 @@
   /* Glass bar tokens */
   --surface-glass: rgba(250, 249, 247, 0.80);
   --surface-glass-border: rgba(255, 255, 255, 0.45);
+  --surface-footer: rgba(250, 249, 247, 0.94);
+  --surface-footer-border: rgba(255, 255, 255, 0.72);
   --blur-glass: 14px;
+
+  /* Solid high-contrast message and toast surface tokens */
+  --surface-message-success: var(--color-success-wash);
+  --surface-message-error: var(--color-error-wash);
+  --surface-message-info: var(--color-canvas);
+  --color-message-text: var(--color-ink);
+  --surface-toast: var(--color-card);
+  --surface-toast-border: var(--color-hairline);
 
   /* Opaque warm-paper pill surface tokens (fallback) */
   --surface-pill: var(--color-canvas);
@@ -233,10 +243,21 @@ input[type='password']::-webkit-credentials-auto-fill-button {
   box-shadow: var(--shadow-pill);
 }
 
+.glass-footer {
+  background-color: var(--surface-footer);
+  -webkit-backdrop-filter: blur(var(--blur-glass));
+  backdrop-filter: blur(var(--blur-glass));
+  border: 1px solid var(--surface-footer-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-pill-text);
+  box-shadow: var(--shadow-pill);
+}
+
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass-nav,
   .glass-chip,
-  .glass-pill {
+  .glass-pill,
+  .glass-footer {
     background-color: var(--color-canvas);
     border-color: var(--surface-pill-border);
   }

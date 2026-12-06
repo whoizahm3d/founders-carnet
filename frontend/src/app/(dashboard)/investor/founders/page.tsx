@@ -14,12 +14,32 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Spinner, DossierStrip, FormMessage } from '@/components/ui';
+import { Button, Spinner, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
+import { FILTER_SECTOR_OPTIONS } from '@/lib/sectors';
 import type { MatchRead } from '@/types/founder';
 import styles from './InvestorFounders.module.css';
+
+function LockIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </svg>
+  );
+}
+
+function MailIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect width="20" height="16" x="2" y="4" rx="2" />
+      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+    </svg>
+  );
+}
 
 function formatApiError(err: unknown, fallback: string): string {
   if (err instanceof ApiError) {
@@ -58,12 +78,12 @@ function isFounderMatch(m: MatchRead): boolean {
 
 export default function InvestorFoundersPage() {
   const { isLoading: authLoading } = useAuth();
+  const { showToast } = useToast();
 
   const [matches, setMatches] = useState<MatchRead[] | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [fetchError, setFetchError] = useState('');
   const [actionError, setActionError] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
   const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
 
   // Client-side filters
@@ -102,13 +122,12 @@ export default function InvestorFoundersPage() {
 
   const handleRequest = async (matchId: number) => {
     setActionError('');
-    setSuccessMessage('');
     setActionLoadingId(matchId);
     try {
       const token = authStorage.getToken();
       const updated = await api.post<MatchRead>(`/matching/${matchId}/request`, {}, { token });
       setMatches((prev) => prev ? prev.map((m) => (m.id === matchId ? updated : m)) : null);
-      setSuccessMessage('Introduction request sent successfully.');
+      showToast('Introduction request sent successfully.', 'success');
     } catch (err) {
       setActionError(formatApiError(err, 'Failed to send request.'));
     } finally {
@@ -122,20 +141,14 @@ export default function InvestorFoundersPage() {
     return matches.filter(isFounderMatch);
   }, [matches]);
 
-  const sectors = useMemo(() => {
-    const set = new Set<string>();
-    founderMatches.forEach((m) => { if (m.sector) set.add(m.sector); });
-    return Array.from(set).sort();
-  }, [founderMatches]);
+  const selectedSectorOption = FILTER_SECTOR_OPTIONS.find((opt) => opt.value === sectorFilter);
 
-  // Stage is derived from match.factors keys that look like "*stage*"
   const stages = useMemo(() => {
     const set = new Set<string>();
     founderMatches.forEach((m) => {
       if (m.factors && typeof m.factors === 'object') {
         Object.keys(m.factors).forEach((k) => {
           if (k.toLowerCase().includes('stage')) {
-            // Strip the prefix: "stage_idea" → "idea"
             const val = k.replace(/stage[_-]?/i, '');
             if (val) set.add(val);
           }
@@ -147,7 +160,12 @@ export default function InvestorFoundersPage() {
 
   const filteredMatches = useMemo(() => {
     return founderMatches.filter((m) => {
-      if (sectorFilter !== 'All' && m.sector !== sectorFilter) return false;
+      if (sectorFilter !== 'All') {
+        const matchSector = m.sector?.toLowerCase() ?? '';
+        const targetVal = sectorFilter.toLowerCase();
+        const targetLabel = selectedSectorOption?.label.toLowerCase() ?? '';
+        if (matchSector !== targetVal && matchSector !== targetLabel) return false;
+      }
       if (stageFilter !== 'All') {
         // Check whether a stage factor key containing the stage value exists
         const hasStage =
@@ -161,7 +179,7 @@ export default function InvestorFoundersPage() {
       }
       return true;
     });
-  }, [founderMatches, sectorFilter, stageFilter]);
+  }, [founderMatches, sectorFilter, stageFilter, selectedSectorOption]);
 
   if (isLoading) {
     return (
@@ -173,7 +191,6 @@ export default function InvestorFoundersPage() {
 
   return (
     <div className={styles.container}>
-      <DossierStrip label="Investor Workspace" />
       <PageHeader
         title="Startup founders"
         subtitle="Discover verified Pakistani startup founders meeting your investment thesis."
@@ -191,29 +208,21 @@ export default function InvestorFoundersPage() {
         </FormMessage>
       )}
 
-      {successMessage && (
-        <FormMessage variant="success">
-          {successMessage}
-        </FormMessage>
-      )}
-
       {/* Filters */}
       {founderMatches.length > 0 && (
         <div className={styles.filtersRow}>
-          {sectors.length > 0 && (
-            <select
-              value={sectorFilter}
-              onChange={(e) => setSectorFilter(e.target.value)}
-              className={styles.filterDropdown}
-              aria-label="Filter by sector"
-              data-testid="sector-filter"
-            >
-              <option value="All">All Sectors</option>
-              {sectors.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-          )}
+          <select
+            value={sectorFilter}
+            onChange={(e) => setSectorFilter(e.target.value)}
+            className={styles.filterDropdown}
+            aria-label="Filter by sector"
+            data-testid="sector-filter"
+          >
+            <option value="All">All sectors</option>
+            {FILTER_SECTOR_OPTIONS.map((s) => (
+              <option key={s.value} value={s.value}>{s.label}</option>
+            ))}
+          </select>
 
           {stages.length > 0 && (
             <select
@@ -303,7 +312,7 @@ export default function InvestorFoundersPage() {
                   {isMutual ? (
                     <>
                       <div className={styles.revealedContact}>
-                        <span>&#9993;</span> {m.contact_email || 'Contact details shared'}
+                        <MailIcon /> {m.contact_email || 'Contact details shared'}
                       </div>
                       <Button variant="secondary" size="sm" disabled>
                         Connected
@@ -312,7 +321,7 @@ export default function InvestorFoundersPage() {
                   ) : isPendingOutgoing ? (
                     <>
                       <div className={styles.contactNote}>
-                        <span>&#128274;</span> Contact details stay hidden until both sides accept
+                        <LockIcon /> Contact details stay hidden until both sides accept
                       </div>
                       <Button variant="secondary" size="sm" disabled>
                         Requested
@@ -321,7 +330,7 @@ export default function InvestorFoundersPage() {
                   ) : (
                     <>
                       <div className={styles.contactNote}>
-                        <span>&#128274;</span> Contact details stay hidden until both sides accept
+                        <LockIcon /> Contact details stay hidden until both sides accept
                       </div>
                       <Button
                         variant="primary"

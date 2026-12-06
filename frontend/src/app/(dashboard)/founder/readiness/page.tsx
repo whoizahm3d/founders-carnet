@@ -11,8 +11,9 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Card, Spinner, DossierStrip } from '@/components/ui';
+import { Button, Card, Spinner } from '@/components/ui';
 import { CheckIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -40,6 +41,7 @@ function formatDimensionTitle(dimension: DimensionKey): string {
 }
 
 export default function ReadinessScorePage() {
+  const { showToast } = useToast();
   const [startup, setStartup] = useState<StartupRead | null>(null);
   const [readinessHistory, setReadinessHistory] = useState<ReadinessRead[]>([]);
   const [readiness, setReadiness] = useState<ReadinessRead | null>(null);
@@ -128,7 +130,7 @@ export default function ReadinessScorePage() {
       setReadinessHistory((prev) =>
         sortReadinessChronologically([...prev.filter((item) => item.id !== updated.id), updated])
       );
-      setSuccessMessage('Readiness score updated successfully.');
+      showToast('Readiness score updated successfully.', 'success');
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 429) {
@@ -201,12 +203,6 @@ export default function ReadinessScorePage() {
 
   return (
     <div className={styles.container}>
-      {/* 1. Dossier Context Strip */}
-      <DossierStrip
-        label={startup.location ? `Startup founder workspace · ${startup.location} Hub` : 'Startup founder workspace'}
-        context={`${startup.name.toUpperCase()}${startup.stage ? ` · SERIES ${startup.stage.toUpperCase()}` : ''}`}
-      />
-
       <PageHeader
         title="Readiness score"
         subtitle="A rubric-based guide to where your startup stands. It is not a funding probability."
@@ -264,9 +260,7 @@ export default function ReadinessScorePage() {
 
             <div className={styles.monolithHeader}>
               <div className={styles.rubricMeta}>
-                <span>READINESS RUBRIC · UPDATED TODAY</span>
-                <span>{'//'}</span>
-                <span>INSTITUTIONAL BENCHMARK</span>
+                <span>READINESS RUBRIC</span>
               </div>
               <span className={styles.rubricDimensionCount}>Average across 7 dimensions</span>
             </div>
@@ -437,7 +431,7 @@ export default function ReadinessScorePage() {
           {/* 3. Main White Card: Seven Dimensions Ledger List */}
           <div className={styles.dimensionsCard}>
             <div className={styles.dimensionsCardHeader}>
-              <span className={styles.frameworkLabel}>DIAGNOSTIC FRAMEWORK // SEVEN VECTORS</span>
+              <span className={styles.frameworkLabel}>Diagnostic framework</span>
               <h2 className={styles.dimensionsCardTitle}>
                 Venture evaluation <span className="font-serif italic font-normal text-accent">dimensions</span>
               </h2>

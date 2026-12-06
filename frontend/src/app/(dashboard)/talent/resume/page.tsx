@@ -10,8 +10,9 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Input, Button, Spinner, ConsentBox, DossierStrip, FormMessage } from '@/components/ui';
+import { Input, Button, Spinner, ConsentBox, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type { ResumeOptimizationRead, ResumeSuggestion } from '@/types/talent';
@@ -21,7 +22,8 @@ import styles from './TalentResume.module.css';
 const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 
 export default function TalentResumePage() {
-  const { user, isLoading: authLoading } = useAuth();
+  const { isLoading: authLoading } = useAuth();
+  const { showToast } = useToast();
 
   // Form states
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -39,7 +41,6 @@ export default function TalentResumePage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [is403, setIs403] = useState(false);
-  const [successMessage, setSuccessMessage] = useState('');
   const [fileValidationError, setFileValidationError] = useState('');
 
   const isLoading = authLoading || (!loaded && !fetchError);
@@ -123,7 +124,6 @@ export default function TalentResumePage() {
   const performUpload = async (fileToUpload: File, role: string) => {
     setError('');
     setIs403(false);
-    setSuccessMessage('');
     setSubmitting(true);
 
     const token = authStorage.getToken();
@@ -145,7 +145,7 @@ export default function TalentResumePage() {
       setHistory((prev) => [res, ...(prev ?? []).filter((item) => item.id !== res.id)]);
 
       if (res.status === 'complete') {
-        setSuccessMessage('Resume optimization complete.');
+        showToast('Resume optimization complete.', 'success');
       }
     } catch (err) {
       if (err instanceof ApiError) {
@@ -211,7 +211,7 @@ export default function TalentResumePage() {
       if (activeOptimization?.id === id) {
         setActiveOptimization(null);
       }
-      setSuccessMessage(`Optimization for "${roleName}" deleted.`);
+      showToast(`Optimization for "${roleName}" deleted.`, 'info');
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -242,22 +242,8 @@ export default function TalentResumePage() {
     targetRole.trim().length < 2 ||
     !consentAccepted;
 
-  const userInitials = user?.fullName
-    ? user.fullName
-        .split(' ')
-        .map((n: string) => n[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase()
-    : 'TC';
-
   return (
     <div className={styles.container}>
-      <DossierStrip
-        label="Job seeker workspace"
-        context={targetRole ? `Target: ${targetRole}` : undefined}
-        initials={userInitials}
-      />
       <PageHeader
         title="Resume optimizer"
         subtitle="Upload and optimize your CV with line-by-line AI recommendations tailored to your target startup role."
@@ -276,12 +262,6 @@ export default function TalentResumePage() {
           <form onSubmit={handleSubmit} noValidate>
             <div className={styles.formCard}>
               <h2 className="text-lg font-bold text-ink">Upload resume for line-level review</h2>
-
-              {successMessage && (
-                <FormMessage variant="success">
-                  {successMessage}
-                </FormMessage>
-              )}
 
               {error && (
                 <FormMessage variant="error">

@@ -366,7 +366,7 @@ Desktop dashboard captures (1440px wide) used by `ProductPreview.tsx`:
 
 ## Design Tokens (defined in `globals.css` and `tailwind.config.ts`)
 
-Colors: `ink` `cream` `amber` `fire` `rust` `dark-end` `surface-*` `state-*`
+Colors: `ink` `cream` `amber` `fire` `rust` `dark-end` `surface-*` `state-*` `--surface-footer` `--surface-message-*` `--surface-toast`
 Gradients: `--gradient-artwork` (single shared page gradient token)
 Typography: `font-sans` (Hanken Grotesk) `font-mono` (JetBrains Mono)
 Spacing / radius / shadow: `radius-pill` `shadow-card` `shadow-glass`
@@ -376,6 +376,10 @@ Backdrop: `backdrop-blur-glass`
 
 ## Decisions
 
+- **Global Design and Chrome Batch (2026-12-06)**:
+  - Added `src/lib/roles.ts` (`getRoleDisplayLabel`), `src/lib/sectors.ts` (14 sectors for profile selects and match filters), and `ToastProvider` / `ToastRegion` (`src/context/ToastContext.tsx`, `src/components/ui/Toast.tsx`) mounted in `DashboardLayout` and `(auth)/layout.tsx`.
+  - Centered `PublicFooter` (`max-w-[720px]`, `.glass-footer`); removed date/time chip from `PublicNav` and `TopNav`; removed role chip from `TopNav`; kept `Sign out` inside nav pill with mobile `MenuOverlay` below `xl` (`1280px`).
+  - Removed `DossierStrip` and `"//"` labels across workspace screens; restyled `ProfileCompletionCard` to dark glass; updated `FormMessage` to high-contrast solid surfaces; replaced inline post-action success banners with `showToast`; removed emoji entities from match cards and restricted `ticket_fit` tags to investor counterparties; raised mono micro-labels to `13px` minimum.
 - **Design Batch 3 (Talent Screens & Clean-up)**:
   - Eliminated all remaining cross-page CSS module imports in `src/app`: created isolated `TalentProfile.module.css`, `TalentResume.module.css`, `TalentMatches.module.css`, and upgraded `JobBoard.module.css` with DESIGN.md tokens.
   - Applied shared `DossierStrip` across all 4 talent screens with label "Talent Workspace" and real candidate initials/context.

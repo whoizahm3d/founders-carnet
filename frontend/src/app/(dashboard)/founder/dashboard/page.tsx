@@ -22,10 +22,12 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import { computeProfileCompletion } from '@/lib/profileCompletion';
 import { computeReadinessAverage, sortReadinessChronologically } from '@/lib/readiness';
+import { getRoleDisplayLabel } from '@/lib/roles';
 import { Dialog } from '@/components/ui/Dialog';
 import { Badge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
@@ -158,6 +160,7 @@ function saveStoredDoneIds(startupId: number, ids: Set<string>): void {
 
 export default function FounderDashboardPage() {
   const { user, isLoading: authLoading } = useAuth();
+  const { showToast } = useToast();
 
   // Core backend data states
   const [startup, setStartup] = useState<StartupRead | null>(null);
@@ -488,6 +491,7 @@ export default function FounderDashboardPage() {
     try {
       const currentToken = authStorage.getToken();
       await api.post(`/matching/${id}/request`, {}, { token: currentToken });
+      showToast('Match request sent.', 'success');
     } catch {
       // Keep optimistic requested state
     }
@@ -992,7 +996,7 @@ export default function FounderDashboardPage() {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
               <div className="space-y-1">
                 <h2 className="font-sans text-2xl font-bold text-white">
-                  Investor and mentor{' '}
+                  Investor and Mentor{' '}
                   <span className="font-serif italic font-normal text-[#F5C842]">
                     matches
                   </span>
@@ -1040,8 +1044,9 @@ export default function FounderDashboardPage() {
                   const similarityScore = Math.round(
                     (match.semantic_similarity ?? match.score ?? 0) * 100
                   );
+                  const isInvestor = match.candidate_role?.toLowerCase() === 'investor';
                   const candidateRole = match.candidate_role
-                    ? match.candidate_role.charAt(0).toUpperCase() + match.candidate_role.slice(1)
+                    ? getRoleDisplayLabel(match.candidate_role)
                     : 'Investor';
                   const candidateName =
                     (match as { candidate_name?: string }).candidate_name ||
@@ -1064,11 +1069,25 @@ export default function FounderDashboardPage() {
                   const tags =
                     (match as { tags?: string[] }).tags ||
                     [match.sector, candidateRole].filter(Boolean);
+                  const factorLabels: string[] = [];
+                  if (match.factors && typeof match.factors === 'object') {
+                    for (const [key, val] of Object.entries(match.factors)) {
+                      if (key === 'ticket_fit' && !isInvestor) continue;
+                      if (typeof val === 'number' && val > 0) {
+                        factorLabels.push(`${key.replace(/_/g, ' ')}: ${Math.round(val * 100)}%`);
+                      }
+                    }
+                  }
+                  const factualParts = [
+                    match.sector ? `Sector: ${match.sector}` : '',
+                    match.location ? `Location: ${match.location}` : '',
+                    ...factorLabels,
+                  ].filter(Boolean);
                   const whyMatch =
                     (match as { whyMatch?: string }).whyMatch ||
-                    (match.sector
-                      ? `High thesis alignment for ${match.sector} innovation, domestic market enablement, and business model fit.`
-                      : 'High thesis alignment for domestic market enablement and business model fit.');
+                    (factualParts.length > 0
+                      ? `Matched on ${factualParts.join(' · ')}.`
+                      : 'Ranked by profile similarity.');
                   const contactPolicy =
                     (match as { contactPolicy?: string }).contactPolicy ||
                     'Contact revealed upon mutual accept';
@@ -1139,7 +1158,7 @@ export default function FounderDashboardPage() {
                                 : 'bg-ink hover:bg-neutral-800 text-white'
                             }`}
                           >
-                            <span>{isRequested ? 'Match requested ✓' : 'Request match'}</span>
+                            <span>{isRequested ? 'Match requested' : 'Request match'}</span>
                             {!isRequested && <ArrowUpRightIcon size={16} />}
                           </button>
                         </div>
@@ -1203,7 +1222,7 @@ export default function FounderDashboardPage() {
                               : 'bg-fill hover:bg-neutral-200 text-ink'
                           }`}
                         >
-                          <span>{isRequested ? 'Requested ✓' : 'Request match'}</span>
+                          <span>{isRequested ? 'Requested' : 'Request match'}</span>
                         </button>
                         <p className="text-[11px] text-center font-sans text-text-muted">
                           {contactPolicy}

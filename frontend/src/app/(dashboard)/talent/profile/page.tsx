@@ -10,11 +10,13 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Input, Textarea, Select, Button, Spinner, ConsentBox, DossierStrip, FormMessage } from '@/components/ui';
+import { Input, Textarea, Select, Button, Spinner, ConsentBox, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import { clearRegistrationProfileDraft, readRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
+import { PROFILE_SECTOR_OPTIONS } from '@/lib/sectors';
 import type {
   TalentProfileRead,
   TalentProfileWrite,
@@ -31,17 +33,6 @@ import styles from './TalentProfile.module.css';
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-
-const SECTOR_OPTIONS = [
-  { value: '', label: 'Select a sector' },
-  { value: 'fintech', label: 'Fintech' },
-  { value: 'edtech', label: 'Edtech' },
-  { value: 'healthtech', label: 'Healthtech' },
-  { value: 'saas', label: 'SaaS' },
-  { value: 'aiml', label: 'AI/ML' },
-  { value: 'ecommerce', label: 'E-commerce tech' },
-  { value: 'agritech', label: 'Agritech' },
-];
 
 const STAGE_OPTIONS = [
   { value: 'idea', label: 'Idea' },
@@ -329,6 +320,7 @@ function EducationRow({ entry, index, disabled, onChange, onRemove }: EduRowProp
 
 export default function TalentProfilePage() {
   const { user, isLoading: authLoading } = useAuth();
+  const { showToast } = useToast();
 
   // Loaded data
   const [talentProfile, setTalentProfile] = useState<TalentProfileRead | null>(null);
@@ -572,7 +564,7 @@ export default function TalentProfilePage() {
       setTalentProfile(savedTalent);
 
       if (user) clearRegistrationProfileDraft(user.id, user.role);
-      setSavedMessage('Profile saved successfully.');
+      showToast('Profile saved successfully.', 'success');
     } catch (err) {
       if (err instanceof ApiError) {
         const apiSalaryError =
@@ -612,25 +604,12 @@ export default function TalentProfilePage() {
     );
   }
 
-  const userInitials = user?.fullName
-    ? user.fullName
-        .split(' ')
-        .map((n: string) => n[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase()
-    : 'TC';
-
   return (
     <div className={styles.container}>
-      <DossierStrip
-        label="Job seeker workspace"
-        context={location ? `${location} hub` : undefined}
-        initials={userInitials}
-      />
       <PageHeader
         title="Job seeker profile"
         subtitle="Manage your skills, availability, and startup preferences for ecosystem introductions."
+        caption="Contact details stay hidden until both sides accept."
         action={
           talentProfile ? (
             <span className={styles.pendingBadge}>Profile active</span>
@@ -755,7 +734,7 @@ export default function TalentProfilePage() {
                 value={sector}
                 onChange={(e) => setSector(e.target.value)}
                 disabled={submitting}
-                options={SECTOR_OPTIONS}
+                options={PROFILE_SECTOR_OPTIONS}
               />
             </div>
 

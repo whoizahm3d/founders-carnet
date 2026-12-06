@@ -11,11 +11,13 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Input, Textarea, Select, Button, Spinner, ConsentBox, ProfileVerificationCard, DossierStrip, FormMessage } from '@/components/ui';
+import { Input, Textarea, Select, Button, Spinner, ConsentBox, ProfileVerificationCard, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import { clearRegistrationProfileDraft, readRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
+import { PROFILE_SECTOR_OPTIONS } from '@/lib/sectors';
 import type {
   EcosystemProfileRead,
   EcosystemProfileWrite,
@@ -27,17 +29,6 @@ import styles from './InvestorProfile.module.css';
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-
-const SECTOR_OPTIONS = [
-  { value: '', label: 'Select a sector' },
-  { value: 'fintech', label: 'Fintech' },
-  { value: 'edtech', label: 'Edtech' },
-  { value: 'healthtech', label: 'Healthtech' },
-  { value: 'saas', label: 'SaaS' },
-  { value: 'aiml', label: 'AI/ML' },
-  { value: 'ecommerce', label: 'E-commerce tech' },
-  { value: 'agritech', label: 'Agritech' },
-];
 
 // Allowed stages values: exactly these strings from the backend Literal["idea","mvp","growth","scaling"]
 const STAGE_OPTIONS = [
@@ -75,6 +66,7 @@ function formatPkrDisplay(value: number | null): string {
 
 export default function InvestorProfilePage() {
   const { user, isLoading: authLoading } = useAuth();
+  const { showToast } = useToast();
 
   // Loaded data
   const [ecosystemProfile, setEcosystemProfile] = useState<EcosystemProfileRead | null>(null);
@@ -251,7 +243,7 @@ export default function InvestorProfilePage() {
       setTicketMinText(formatPkrDisplay(saved.ticket_min));
       setTicketMaxText(formatPkrDisplay(saved.ticket_max));
       if (user) clearRegistrationProfileDraft(user.id, user.role);
-      setSavedMessage('Profile saved successfully.');
+      showToast('Profile saved successfully.', 'success');
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 429) {
@@ -288,18 +280,10 @@ export default function InvestorProfilePage() {
 
   return (
     <div className={styles.container}>
-      <DossierStrip
-        label="Investor Workspace"
-        context={location ? `${location} hub` : undefined}
-        initials={
-          ecosystemProfile?.location
-            ? ecosystemProfile.location.slice(0, 2).toUpperCase()
-            : 'IV'
-        }
-      />
       <PageHeader
         title="Investor profile"
         subtitle="Define your investment thesis, stage preferences, ticket sizes, and accreditation status."
+        caption="Contact details stay hidden until both sides accept."
         action={
           ecosystemProfile ? (
             <span className={styles.pendingBadge}>Profile active</span>
@@ -353,7 +337,7 @@ export default function InvestorProfilePage() {
                 value={sector}
                 onChange={(e) => setSector(e.target.value)}
                 disabled={submitting}
-                options={SECTOR_OPTIONS}
+                options={PROFILE_SECTOR_OPTIONS}
               />
             </div>
 

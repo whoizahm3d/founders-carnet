@@ -10,8 +10,9 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Textarea, Dialog, Spinner, DossierStrip, FormMessage } from '@/components/ui';
+import { Button, Textarea, Dialog, Spinner, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type {
@@ -38,7 +39,8 @@ function formatApiError(err: unknown, fallback: string): string {
 }
 
 export default function TalentJobBoardPage() {
-  const { user, isLoading: authLoading } = useAuth();
+  const { isLoading: authLoading } = useAuth();
+  const { showToast } = useToast();
 
   // Data states
   const [jobs, setJobs] = useState<JobListingRead[] | null>(null);
@@ -55,7 +57,6 @@ export default function TalentJobBoardPage() {
   const [savedError, setSavedError] = useState('');
   const [appsError, setAppsError] = useState('');
   const [generalError, setGeneralError] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
   const [initialLoaded, setInitialLoaded] = useState(false);
 
   // Filter states
@@ -244,7 +245,7 @@ export default function TalentJobBoardPage() {
       setApplications((prev) => [res, ...(prev ?? [])]);
       setAppliedJobIds((prev) => new Map(prev).set(res.job_id, res.status));
 
-      setSuccessMessage(`Application submitted for ${applyingJob.title}.`);
+      showToast(`Application submitted for ${applyingJob.title}.`, 'success');
       setApplyingJob(null);
       setCoverLetter('');
     } catch (err) {
@@ -262,22 +263,8 @@ export default function TalentJobBoardPage() {
     );
   }
 
-  const userInitials = user?.fullName
-    ? user.fullName
-        .split(' ')
-        .map((n: string) => n[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase()
-    : 'TC';
-
   return (
     <div className={styles.container}>
-      <DossierStrip
-        label="Job seeker workspace"
-        context="Startup roles & internships"
-        initials={userInitials}
-      />
       <PageHeader
         title="Startup tech jobs and internships"
         subtitle="Curated tech roles at verified Pakistani startups."
@@ -286,12 +273,6 @@ export default function TalentJobBoardPage() {
       {generalError && (
         <FormMessage variant="error" onRetry={handleRetry}>
           {generalError}
-        </FormMessage>
-      )}
-
-      {successMessage && (
-        <FormMessage variant="success">
-          {successMessage}
         </FormMessage>
       )}
 

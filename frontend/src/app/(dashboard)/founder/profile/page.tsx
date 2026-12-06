@@ -9,11 +9,13 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Input, Textarea, Select, Button, Spinner, DossierStrip, FormMessage } from '@/components/ui';
+import { Input, Textarea, Select, Button, Spinner, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import { clearRegistrationProfileDraft, readRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
+import { PROFILE_SECTOR_OPTIONS } from '@/lib/sectors';
 import type {
   StartupRead,
   StartupStage,
@@ -22,17 +24,6 @@ import type {
   StartupVerificationRead,
 } from '@/types/founder';
 import styles from './FounderProfile.module.css';
-
-const SECTOR_OPTIONS = [
-  { value: '', label: 'Select a sector' },
-  { value: 'fintech', label: 'Fintech' },
-  { value: 'edtech', label: 'Edtech' },
-  { value: 'healthtech', label: 'Healthtech' },
-  { value: 'saas', label: 'SaaS' },
-  { value: 'aiml', label: 'AI/ML' },
-  { value: 'ecommerce', label: 'E-commerce tech' },
-  { value: 'agritech', label: 'Agritech' },
-];
 
 const STAGE_OPTIONS = [
   { value: '', label: 'Select a stage' },
@@ -51,6 +42,7 @@ const WORK_MODE_OPTIONS = [
 
 export default function FounderProfilePage() {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [startup, setStartup] = useState<StartupRead | null>(null);
   const [verification, setVerification] = useState<StartupVerificationRead | null>(null);
 
@@ -312,7 +304,7 @@ export default function FounderProfilePage() {
     try {
       setSubmitting(true);
       await persistProfileAndStartup();
-      setSavedMessage('Profile saved successfully.');
+      showToast('Profile saved successfully.', 'success');
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.fieldErrors?.team_size) {
@@ -372,7 +364,7 @@ export default function FounderProfilePage() {
       );
 
       setVerification(verif);
-      setSavedMessage('Profile submitted for human verification review.');
+      showToast('Profile submitted for human verification review.', 'success');
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.fieldErrors?.team_size) {
@@ -428,17 +420,10 @@ export default function FounderProfilePage() {
 
   return (
     <div className={styles.container}>
-      {/* 1. Dossier Context Strip */}
-      <DossierStrip
-        label={currentLocation ? `Startup founder workspace · ${currentLocation} Corridor` : 'Startup founder workspace'}
-        context={currentCompany ? `${currentCompany.toUpperCase()}${sector ? ` · ${sector.toUpperCase()}` : ''}` : undefined}
-        noticeLabel="Mutual Acceptance"
-        noticeText="Contact details stay hidden until both sides accept"
-      />
-
       <PageHeader
         title="Startup profile"
         subtitle="Manage your startup details, traction metrics, and verification status."
+        caption="Contact details stay hidden until both sides accept."
         action={
           <span
             className={`${styles.pendingBadge} ${
@@ -545,7 +530,7 @@ export default function FounderProfilePage() {
                 id="sector-select"
                 value={sector}
                 onChange={(e) => setSector(e.target.value)}
-                options={SECTOR_OPTIONS}
+                options={PROFILE_SECTOR_OPTIONS}
                 disabled={submitting}
               />
             </div>

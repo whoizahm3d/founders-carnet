@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Logo } from '@/components/ui/Logo';
 import { CloseIcon, LogOutIcon } from '@/components/ui/icons';
+import { getRoleDisplayLabel } from '@/lib/roles';
 import type { NavItem } from '@/lib/navigation';
 import type { User } from '@/types/auth';
 
@@ -62,7 +63,14 @@ export function MenuOverlay({
     >
       {/* Header */}
       <div className="flex items-center justify-between border-b border-ink-border pb-6">
-        <Logo inverted size={32} />
+        <div className="flex items-center gap-3">
+          <Logo inverted size={32} />
+          {user && (
+            <span className="font-mono text-xs uppercase tracking-[0.05em] text-white/80">
+              {getRoleDisplayLabel(user.role)}
+            </span>
+          )}
+        </div>
         <button
           type="button"
           onClick={onClose}

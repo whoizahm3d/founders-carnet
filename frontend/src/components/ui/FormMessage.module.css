@@ -1,6 +1,10 @@
 .message {
-  border-left: 2px solid var(--color-accent);
-  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  background-color: var(--surface-message-info);
+  color: var(--color-message-text);
+  border: 1px solid var(--color-hairline);
+  border-left: 4px solid var(--color-accent);
+  border-radius: var(--radius-control);
+  padding: var(--space-3) var(--space-4);
   font-family: var(--font-hanken);
   font-size: var(--font-size-base);
   line-height: var(--line-height-normal);
@@ -9,23 +13,46 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   transition: opacity var(--transition-fade);
 }
 
+.icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .error {
+  background-color: var(--surface-message-error);
   border-left-color: var(--color-error);
+}
+
+.error .icon {
   color: var(--color-error);
 }
 
 .success {
+  background-color: var(--surface-message-success);
   border-left-color: var(--color-success);
+}
+
+.success .icon {
   color: var(--color-success);
 }
 
 .info {
+  background-color: var(--surface-message-info);
   border-left-color: var(--color-accent);
-  color: var(--color-text-secondary);
+}
+
+.info .icon {
+  color: var(--color-accent);
 }
 
 .retryButton {

@@ -2,10 +2,12 @@ import React from 'react';
 import Link from 'next/link';
 import { Logo } from '@/components/ui/Logo';
 import { PublicFooter } from '@/components/layout/PublicFooter';
+import { ToastProvider } from '@/context/ToastContext';
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-hero-gradient flex flex-col justify-between text-ink relative selection:bg-accent-wash selection:text-accent-deep">
+    <ToastProvider>
+      <div className="min-h-screen bg-hero-gradient flex flex-col justify-between text-ink relative selection:bg-accent-wash selection:text-accent-deep">
       {/* Top Header: desktop only (on mobile the header band is inside AuthHeroPanel) */}
       <header className="w-full px-4 sm:px-6 md:px-16 py-6 hidden md:flex items-center justify-between z-20">
         <div className="w-full max-w-auth-card lg:max-w-6xl mx-auto flex items-center justify-between">
@@ -46,5 +48,6 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       {/* Footer: compact PublicFooter variant */}
       <PublicFooter variant="compact" />
     </div>
+    </ToastProvider>
   );
 }

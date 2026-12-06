@@ -2,6 +2,18 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-06: Global design and chrome batch
+
+- **Feature and IDs:** Global navigation, footer, role display helper, toast notifications, `FormMessage` contrast, `ProfileCompletionCard` restyle, shared sectors list, copy/emoji cleanup, and projector readability; FR-1, FR-2, FR-3, FR-5, FR-6, FR-17, FR-22, FR-23, NFR-4, NFR-6.
+- **Built:**
+  - **Tokens & contrast (`frontend/src/app/globals.css`, `FormMessage.tsx`, `FormMessage.module.css`):** Added `--surface-footer`, `--surface-footer-border`, `.glass-footer`, `--surface-message-*`, `--color-message-text`, `--surface-toast`, and `--surface-toast-border` tokens. Updated `FormMessage` to solid high-contrast surfaces with dark text, 4px left accent border, and inline SVG icons.
+  - **Shared helpers & Toast system:** Added `frontend/src/lib/roles.ts` (`getRoleDisplayLabel`), `frontend/src/lib/sectors.ts` (`SECTORS`, `PROFILE_SECTOR_OPTIONS`, `FILTER_SECTOR_OPTIONS`, `getSectorLabel`), `frontend/src/components/ui/Toast.tsx`, `Toast.module.css`, and `frontend/src/context/ToastContext.tsx` (`ToastProvider` mounted in `DashboardLayout.tsx` and `(auth)/layout.tsx`).
+  - **Chrome, navigation, & footer (`PublicFooter.tsx`, `PublicNav.tsx`, `TopNav.tsx`, `MenuOverlay.tsx`, `PageHeader.tsx`):** Centered `PublicFooter` pill (`max-w-[720px]`) with `.glass-footer`; removed date/time chip from `PublicNav` and `TopNav`; removed `"STARTUP FOUNDER"` chip from `TopNav` (role label shown in `MenuOverlay` header, avatar title/aria-label, and `AccountSettings`); kept `Sign out` inside the pill with `hidden xl:flex` desktop nav and mobile `MenuOverlay` below `1280px`; removed `DossierStrip` and `"//"` labels across workspace screens.
+  - **Dashboards, profiles, & feeds:** Restyled `ProfileCompletionCard.tsx` to dark glass matching `docs/design/taha-reference.jpeg`; replaced post-action success banners with `showToast` across `AccountSettings`, profiles, matches/requests feeds, `readiness`, `talent/resume`, and `talent/jobs`; removed HTML entity emojis (`&#9993;`, `&#128274;`) and `✓` from match cards; restricted `ticket_fit` factor tag to investor counterparties; replaced hard-coded `"High thesis alignment..."` template in `founder/dashboard/page.tsx` with factual match fields; moved pitch simulation disclaimer on `founder/pitch` to a muted `14px` caption at bottom of section; raised mono micro-labels from `11px` to `13px` in `MatchFeed.module.css`, `MatchRequestFeed.module.css`, `JobBoard.module.css`, `TalentMatches.module.css`, and `InvestorFounders.module.css`.
+- **Tested:** Added `frontend/tests/ft-toast.spec.ts` and `frontend/tests/ft-global-chrome.spec.ts`. Not run per write-only instruction.
+- **Cut or partial:** None.
+- **Differs from the report:** No.
+
 ## 2026-12-06: Hard verification gate, first-time OAuth code verification, provider audit, and 6-digit password reset
 
 - **Feature and IDs:** Verify-first auth gate, OAuth first-time code verification, GitHub/LinkedIn provider audit, 6-digit password reset, `SlideSubmit` across auth forms, and visible SMTP error handling; FR-1, FR-17, FR-22, FR-23, NFR-4, NFR-5, NFR-8.

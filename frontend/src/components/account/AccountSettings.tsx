@@ -3,10 +3,12 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Badge, Button, DossierStrip, FormMessage, Input, PasswordStrength, Spinner } from '@/components/ui';
+import { Badge, Button, FormMessage, Input, PasswordStrength, Spinner } from '@/components/ui';
 import { EyeIcon, EyeOffIcon } from '@/components/ui/icons';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { ApiError } from '@/lib/api';
+import { getRoleDisplayLabel } from '@/lib/roles';
 import { validatePersonName } from '@/lib/validation';
 import {
   changePasswordApi,
@@ -16,16 +18,10 @@ import {
 } from '@/lib/auth';
 import styles from './AccountSettings.module.css';
 
-function formatRoleLabel(role: string): string {
-  if (!role) return 'User';
-  if (role === 'founder') return 'Startup founder';
-  if (role === 'talent') return 'Job seeker';
-  return role.charAt(0).toUpperCase() + role.slice(1);
-}
-
 export function AccountSettings() {
   const router = useRouter();
   const { user, isLoading } = useAuth();
+  const { showToast } = useToast();
 
   const [draftName, setDraftName] = useState<string | null>(null);
   const [fullNameError, setFullNameError] = useState('');
@@ -79,7 +75,7 @@ export function AccountSettings() {
       setProfileSaving(true);
       await updateProfileNameApi(trimmed);
       setDraftName(null);
-      setProfileSuccess('Profile details updated.');
+      showToast('Profile details updated.', 'success');
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         if (err.status === 429) {
@@ -103,7 +99,7 @@ export function AccountSettings() {
     try {
       setResendSending(true);
       const msg = await resendVerificationApi();
-      setResendSuccess(msg || 'Verification email sent. Check your inbox.');
+      showToast(msg || 'Verification email sent. Check your inbox.', 'info');
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 429) {
         setResendError('Too many requests. Please wait a moment and try again.');
@@ -141,7 +137,7 @@ export function AccountSettings() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setPasswordSuccess('Your password has been updated.');
+      showToast('Your password has been updated.', 'success');
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         if (err.status === 400) {
@@ -177,17 +173,10 @@ export function AccountSettings() {
     }
   };
 
-  const roleLabel = formatRoleLabel(user.role);
+  const roleLabel = getRoleDisplayLabel(user.role);
 
   return (
     <div className={styles.container}>
-      <DossierStrip
-        label={`${roleLabel} Workspace`}
-        context={`${roleLabel.toUpperCase()} ACCOUNT SETTINGS`}
-        noticeLabel="Account"
-        noticeText="Manage your name, email verification, and password"
-      />
-
       <PageHeader
         title="Account settings"
         subtitle="Update your display name, check email verification, and manage your password."

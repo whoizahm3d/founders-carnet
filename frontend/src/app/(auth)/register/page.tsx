@@ -9,6 +9,7 @@ import { ConsentBox, FormMessage, Input, PasswordStrength, Select, SlideSubmit, 
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError } from '@/lib/api';
 import { saveRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
+import { PROFILE_SECTOR_OPTIONS } from '@/lib/sectors';
 import { validatePersonName } from '@/lib/validation';
 import {
   startOAuthSignIn,
@@ -38,17 +39,6 @@ const ROLE_HINTS: Record<UserRole, string> = {
   investor: 'Angel, syndicate, or venture fund allocating capital',
   admin: '',
 };
-
-const SECTOR_OPTIONS = [
-  { value: '', label: 'Select a sector' },
-  { value: 'fintech', label: 'Fintech' },
-  { value: 'healthtech', label: 'Healthtech' },
-  { value: 'edtech', label: 'Edtech' },
-  { value: 'saas', label: 'SaaS' },
-  { value: 'aiml', label: 'AI/ML' },
-  { value: 'ecommerce', label: 'E-commerce tech' },
-  { value: 'agritech', label: 'Agritech' },
-];
 
 const STAGE_OPTIONS = [
   { value: '', label: 'Select a stage' },
@@ -317,7 +307,7 @@ export default function RegisterPage() {
                 label={role === 'founder' ? 'Startup sector' : 'Sector of interest'}
                 value={matchingSector}
                 onChange={(e) => setMatchingSector(e.target.value)}
-                options={SECTOR_OPTIONS}
+                options={PROFILE_SECTOR_OPTIONS}
                 disabled={submitting}
               />
               <Select

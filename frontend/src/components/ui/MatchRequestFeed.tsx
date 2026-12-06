@@ -9,10 +9,30 @@
 
 import React, { useState } from 'react';
 import { Button, Dialog, Spinner, FormMessage } from '@/components/ui';
+import { useToast } from '@/context/ToastContext';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
+import { getRoleDisplayLabel } from '@/lib/roles';
 import type { MatchRead } from '@/types/founder';
 import styles from './MatchRequestFeed.module.css';
+
+function LockIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </svg>
+  );
+}
+
+function MailIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect width="20" height="16" x="2" y="4" rx="2" />
+      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+    </svg>
+  );
+}
 
 export type MatchRequestFeedVariant = 'mentor' | 'investor';
 
@@ -21,7 +41,7 @@ interface MatchRequestFeedProps {
   matches: MatchRead[] | null;
   fetchError: string;
   actionError: string;
-  successMessage: string;
+  successMessage?: string;
   actionLoadingId: number | null;
   onRequest: (id: number) => void;
   onAccept: (id: number) => void;
@@ -36,14 +56,9 @@ function getCounterpartyDisplayName(match: MatchRead): string {
     if (match.location) parts.push(match.location);
     return parts.join(', ');
   }
-  const roleName =
-    match.candidate_role === 'founder'
-      ? 'Startup founder'
-      : match.candidate_role === 'talent'
-        ? 'Job seeker'
-        : match.candidate_role
-          ? match.candidate_role.charAt(0).toUpperCase() + match.candidate_role.slice(1)
-          : 'Ecosystem Partner';
+  const roleName = match.candidate_role
+    ? getRoleDisplayLabel(match.candidate_role)
+    : 'Ecosystem Partner';
   const parts: string[] = [roleName];
   if (match.sector) parts.push(match.sector);
   if (match.location) parts.push(match.location);
@@ -58,11 +73,7 @@ function getCounterpartyInitials(match: MatchRead): string {
 
 function getCounterpartyRoleTag(match: MatchRead): string {
   if (match.startup_name) return 'Startup';
-  if (match.candidate_role === 'founder') return 'Startup founder';
-  if (match.candidate_role === 'talent') return 'Job seeker';
-  if (match.candidate_role) {
-    return match.candidate_role.charAt(0).toUpperCase() + match.candidate_role.slice(1);
-  }
+  if (match.candidate_role) return getRoleDisplayLabel(match.candidate_role);
   return 'Partner';
 }
 
@@ -83,13 +94,13 @@ export function MatchRequestFeed({
   matches,
   fetchError,
   actionError,
-  successMessage,
   actionLoadingId,
   onRequest,
   onAccept,
   onDecline,
   onBlock,
 }: MatchRequestFeedProps) {
+  const { showToast } = useToast();
   // Blocked card tracking to immediately remove blocked cards from the list
   const [blockedCardIds, setBlockedCardIds] = useState<Set<number>>(new Set());
 
@@ -104,9 +115,6 @@ export function MatchRequestFeed({
   const [blockReason, setBlockReason] = useState('');
   const [blockError, setBlockError] = useState('');
   const [blockInFlight, setBlockInFlight] = useState(false);
-
-  // Local feedback message
-  const [localFeedback, setLocalFeedback] = useState('');
 
   const emptyDesc =
     variant === 'mentor'
@@ -133,7 +141,7 @@ export function MatchRequestFeed({
         { reason: reportReason.trim() },
         { token }
       );
-      setLocalFeedback('Report submitted for human review.');
+      showToast('Report submitted for human review.', 'success');
       setReportingMatch(null);
       setReportReason('');
     } catch (err) {
@@ -159,7 +167,7 @@ export function MatchRequestFeed({
       );
       setBlockedCardIds((prev) => new Set(prev).add(blockingMatch.id));
       if (onBlock) onBlock(blockingMatch.id);
-      setLocalFeedback('Profile blocked and removed from your matches.');
+      showToast('Profile blocked and removed from your matches.', 'success');
       setBlockingMatch(null);
       setBlockReason('');
     } catch (err) {
@@ -180,9 +188,11 @@ export function MatchRequestFeed({
       Math.max(0, Math.round(m.score > 1 ? m.score : m.score * 100))
     );
 
+    const isInvestor = m.candidate_role?.toLowerCase() === 'investor';
     const factorList: string[] = [];
     if (m.factors && typeof m.factors === 'object') {
       Object.entries(m.factors).forEach(([k]) => {
+        if (k === 'ticket_fit' && !isInvestor) return;
         const clean = k.replace(/_/g, ' ');
         factorList.push(clean.charAt(0).toUpperCase() + clean.slice(1));
       });
@@ -259,7 +269,7 @@ export function MatchRequestFeed({
           {isMutual ? (
             <>
               <div className={styles.revealedContact}>
-                <span>&#9993;</span> {m.contact_email || 'Contact details shared'}
+                <MailIcon /> {m.contact_email || 'Contact details shared'}
               </div>
               <Button variant="secondary" size="sm" disabled>
                 Connected
@@ -268,7 +278,7 @@ export function MatchRequestFeed({
           ) : isDeclined ? (
             <>
               <div className={styles.contactNote}>
-                <span>&#128274;</span> Contact details hidden
+                <LockIcon /> Contact details hidden
               </div>
               <Button variant="secondary" size="sm" disabled>
                 Declined
@@ -277,7 +287,7 @@ export function MatchRequestFeed({
           ) : isPendingIncoming ? (
             <>
               <div className={styles.contactNote}>
-                <span>&#128274;</span> Introduction requested
+                <LockIcon /> Introduction requested
               </div>
               <div className="flex items-center gap-2">
                 <Button
@@ -301,7 +311,7 @@ export function MatchRequestFeed({
           ) : isPendingOutgoing ? (
             <>
               <div className={styles.contactNote}>
-                <span>&#128274;</span> Contact details stay hidden until both sides accept
+                <LockIcon /> Contact details stay hidden until both sides accept
               </div>
               <Button variant="secondary" size="sm" disabled>
                 Requested
@@ -310,7 +320,7 @@ export function MatchRequestFeed({
           ) : (
             <>
               <div className={styles.contactNote}>
-                <span>&#128274;</span> Contact details stay hidden until both sides accept
+                <LockIcon /> Contact details stay hidden until both sides accept
               </div>
               <Button
                 variant="primary"
@@ -338,12 +348,6 @@ export function MatchRequestFeed({
       {actionError && (
         <FormMessage variant="error">
           {actionError}
-        </FormMessage>
-      )}
-
-      {(successMessage || localFeedback) && (
-        <FormMessage variant="success">
-          {localFeedback || successMessage}
         </FormMessage>
       )}
 

@@ -13,7 +13,6 @@ export interface PublicNavProps {
 
 export function PublicNav({ basePath }: PublicNavProps) {
   const pathname = usePathname();
-  const [timeString, setTimeString] = useState<string>('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
@@ -26,23 +25,6 @@ export function PublicNav({ basePath }: PublicNavProps) {
         menuTriggerRef.current?.focus();
       });
     }
-  }, []);
-
-  // Client-rendered Karachi local time
-  useEffect(() => {
-    const updateTime = () => {
-      const now = new Date();
-      const options: Intl.DateTimeFormatOptions = {
-        timeZone: 'Asia/Karachi',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      };
-      setTimeString(`${now.toLocaleTimeString('en-US', options)} PKT`);
-    };
-    updateTime();
-    const timer = setInterval(updateTime, 1000);
-    return () => clearInterval(timer);
   }, []);
 
   // Trap focus, lock body scroll, and close on Escape when mobile menu is open
@@ -129,13 +111,8 @@ export function PublicNav({ basePath }: PublicNavProps) {
               ))}
             </div>
 
-            {/* Right: Time chip + CTAs */}
+            {/* Right: CTAs */}
             <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-              {timeString && (
-                <span className="hidden lg:inline-flex items-center px-3 py-1 glass-chip text-sm font-mono text-ink select-none whitespace-nowrap shrink-0">
-                  {timeString}
-                </span>
-              )}
               <Link
                 href="/login"
                 className="hidden lg:inline-flex items-center min-h-[44px] px-4 py-2 rounded-pill text-sm font-sans font-medium text-ink hover:text-accent hover:bg-fill active:bg-trough transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"

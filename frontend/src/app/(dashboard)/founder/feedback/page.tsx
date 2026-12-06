@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, DossierStrip } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type { PitchSessionRead, StartupRead } from '@/types/founder';
@@ -222,12 +222,6 @@ function PitchFeedbackContent() {
 
   return (
     <div className={styles.container}>
-      {/* 1. Dossier Context Strip */}
-      <DossierStrip
-        label={startup.location ? `Startup founder workspace · ${startup.location} Hub` : 'Startup founder workspace'}
-        context={`${startup.name.toUpperCase()} · PITCH DIAGNOSTICS & LOGS`}
-      />
-
       <PageHeader
         title="Session feedback"
         subtitle={`Investor persona: ${selectedSession.persona} | Session status: ${selectedSession.status}`}

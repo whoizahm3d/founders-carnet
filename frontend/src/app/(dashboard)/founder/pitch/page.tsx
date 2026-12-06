@@ -15,7 +15,7 @@ import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore }
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Spinner, DossierStrip, Select } from '@/components/ui';
+import { Button, Spinner, Select } from '@/components/ui';
 import { ChevronDownIcon, ChevronUpIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -504,14 +504,6 @@ export default function PitchPracticePage() {
 
   return (
     <div className={styles.container}>
-      {/* 1. Dossier Context Strip */}
-      <DossierStrip
-        label={startup.location ? `Startup founder workspace, ${startup.location} Hub` : 'Startup founder workspace'}
-        context={`${startup.name.toUpperCase()} · PITCH SIMULATION`}
-        noticeLabel="Simulation standard"
-        noticeText="Written by a language model simulation. This is a practice guide, not a funding prediction."
-      />
-
       <PageHeader
         title="Pitch practice"
         subtitle="Practice your investor pitch or ask general startup questions in a simulated conversation."
@@ -578,10 +570,6 @@ export default function PitchPracticePage() {
             disabled
             options={[{ value: startup.name, label: startup.name }]}
           />
-        </div>
-
-        <div className={styles.disclaimerText}>
-          Written by a language model simulation. This is a practice guide, not a funding prediction.
         </div>
       </div>
 
@@ -910,6 +898,15 @@ export default function PitchPracticePage() {
           </div>
         </div>
       </div>
+
+      <p className="flex items-center gap-1.5 text-[14px] text-text-muted mt-4">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 16v-4" />
+          <path d="M12 8h.01" />
+        </svg>
+        <span>Written by a language model simulation. This is a practice guide, not a funding prediction.</span>
+      </p>
     </div>
   );
 }

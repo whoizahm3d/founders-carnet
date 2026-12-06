@@ -10,8 +10,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Spinner, DossierStrip } from '@/components/ui';
+import { Spinner } from '@/components/ui';
 import { MatchRequestFeed } from '@/components/ui/MatchRequestFeed';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -32,12 +33,12 @@ function formatApiError(err: unknown, fallback: string): string {
 
 export default function InvestorRequestsPage() {
   const { isLoading: authLoading } = useAuth();
+  const { showToast } = useToast();
 
   const [matches, setMatches] = useState<MatchRead[] | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [fetchError, setFetchError] = useState('');
   const [actionError, setActionError] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
   const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
 
   const isLoading = authLoading || (!loaded && !fetchError);
@@ -71,13 +72,12 @@ export default function InvestorRequestsPage() {
 
   const handleRequest = async (matchId: number) => {
     setActionError('');
-    setSuccessMessage('');
     setActionLoadingId(matchId);
     try {
       const token = authStorage.getToken();
       const updated = await api.post<MatchRead>(`/matching/${matchId}/request`, {}, { token });
       setMatches((prev) => prev ? prev.map((m) => (m.id === matchId ? updated : m)) : null);
-      setSuccessMessage('Match request sent successfully.');
+      showToast('Match request sent successfully.', 'success');
     } catch (err) {
       setActionError(formatApiError(err, 'Failed to send request.'));
     } finally {
@@ -87,13 +87,12 @@ export default function InvestorRequestsPage() {
 
   const handleAccept = async (matchId: number) => {
     setActionError('');
-    setSuccessMessage('');
     setActionLoadingId(matchId);
     try {
       const token = authStorage.getToken();
       const updated = await api.post<MatchRead>(`/matching/${matchId}/accept`, {}, { token });
       setMatches((prev) => prev ? prev.map((m) => (m.id === matchId ? updated : m)) : null);
-      setSuccessMessage('Match accepted. Contact details are now shared.');
+      showToast('Match accepted. Contact details are now shared.', 'success');
     } catch (err) {
       setActionError(formatApiError(err, 'Failed to accept match.'));
     } finally {
@@ -103,13 +102,12 @@ export default function InvestorRequestsPage() {
 
   const handleDecline = async (matchId: number) => {
     setActionError('');
-    setSuccessMessage('');
     setActionLoadingId(matchId);
     try {
       const token = authStorage.getToken();
       const updated = await api.post<MatchRead>(`/matching/${matchId}/decline`, {}, { token });
       setMatches((prev) => prev ? prev.map((m) => (m.id === matchId ? updated : m)) : null);
-      setSuccessMessage('Match declined.');
+      showToast('Match declined.', 'info');
     } catch (err) {
       setActionError(formatApiError(err, 'Failed to decline match.'));
     } finally {
@@ -127,7 +125,6 @@ export default function InvestorRequestsPage() {
 
   return (
     <div className={styles.container}>
-      <DossierStrip label="Investor Workspace" />
       <PageHeader
         title="Requests"
         subtitle="Track active connection requests, intros, and mutual contact reveals."
@@ -138,7 +135,6 @@ export default function InvestorRequestsPage() {
         matches={matches}
         fetchError={fetchError}
         actionError={actionError}
-        successMessage={successMessage}
         actionLoadingId={actionLoadingId}
         onRequest={handleRequest}
         onAccept={handleAccept}

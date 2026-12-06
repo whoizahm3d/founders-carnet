@@ -1,6 +1,7 @@
 'use client';
 
 import { useAuth } from '@/context/AuthContext';
+import { ToastProvider } from '@/context/ToastContext';
 import { TopNav } from '@/components/layout/TopNav';
 import { PublicFooter } from '@/components/layout/PublicFooter';
 import { useRouter, usePathname } from 'next/navigation';
@@ -50,17 +51,19 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Floating Glass Top Navigation */}
-      <TopNav user={user} onLogout={logout} />
+    <ToastProvider>
+      <div className="min-h-screen flex flex-col">
+        {/* Floating Glass Top Navigation */}
+        <TopNav user={user} onLogout={logout} />
 
-      {/* Main Content Area */}
-      <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {children}
-      </main>
+        {/* Main Content Area */}
+        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          {children}
+        </main>
 
-      {/* Footer: compact PublicFooter variant */}
-      <PublicFooter variant="compact" />
-    </div>
+        {/* Footer: compact PublicFooter variant */}
+        <PublicFooter variant="compact" />
+      </div>
+    </ToastProvider>
   );
 }
