@@ -177,7 +177,8 @@ test.describe('Batch 3: Pitch practice, advisor feedback, and readiness guide', 
 
     await expect(page.getByText(/Investor persona/i)).toHaveCount(0);
     await expect(page.getByText(/Session type: Startup advisor, general questions/i)).toBeVisible();
-    await expect(page.getByText('Not scored').first()).toBeVisible();
+    await expect(page.getByText('Not scored, founder-led Q&A').first()).toBeVisible();
+    await expect(page.getByText('Practice coverage')).toBeVisible();
     await expect(page.getByText('A rubric guide, not a funding probability.')).toBeVisible();
     await expect(page.getByText('What went well')).toBeVisible();
     await expect(page.getByText('What to improve')).toBeVisible();
@@ -263,6 +264,9 @@ test.describe('Batch 3: Pitch practice, advisor feedback, and readiness guide', 
     ).toBeVisible();
     await expect(page.getByRole('heading', { name: 'How to read your result' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'How to improve it' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'What each lowest dimension usually needs' })
+    ).toBeVisible();
     await expect(page.getByText('A rubric guide, not a funding probability.').first()).toBeVisible();
   });
 });

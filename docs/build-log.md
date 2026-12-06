@@ -2,6 +2,17 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-06: Feedback row overlap, readiness improve card, and topic session scoring (batches 6 and 7)
+
+- **Feature and IDs:** Non-overlapping feedback session rows, structured `"How to improve it"` readiness card, and topic session scoring (`Clarity`, `Specificity`, `Evidence`) with unscored founder-led Q&A; FR-2, FR-3, FR-23, NFR-4, NFR-6.
+- **Built:**
+  - `backend/app/feature_schemas.py`, `backend/app/routes/intelligence.py`, `backend/tests/test_intelligence.py`: Added `TopicScoreResult` (`clarity`, `specificity`, `evidence` 1 to 5 plus summary fields) for topic sessions with 3 or more founder answers, kept `AdvisorSummaryResult` unscored for Startup advisor and General Q&A sessions, added summary fallback without 503 on topic generation failures, kept `PitchTurnResult` unchanged, and added backend tests.
+  - `frontend/src/types/founder.ts`, `frontend/src/app/(dashboard)/founder/feedback/page.tsx`, `PitchFeedback.module.css`, `founder/dashboard/page.tsx`: Rendered topic scores with `"Topic answer score, a practice guide, not a funding probability."`, rendered `"Not scored, founder-led Q&A"` and `"Practice coverage"` for advisor/Q&A sessions, updated `Recent pitch feedback` to show topic averages or `"Not scored"`, and fixed flex spacing (`gap: 12px`, `min-w-0`, `shrink-0 whitespace-nowrap`) in `Progress across sessions` and `Past sessions`.
+  - `frontend/src/app/(dashboard)/founder/readiness/page.tsx`: Filled `"How to improve it"` with intro, 5 numbered steps, and 7-dimension `"What each lowest dimension usually needs"` list.
+- **Tested:** Updated `ft-pitch-readiness-batch3.spec.ts` and added `ft-topic-scoring.spec.ts`. Not run per code-only instruction.
+- **Cut or partial:** None.
+- **Differs from the report:** No.
+
 ## 2026-12-06: Bug round 1 after live test (batch 5)
 
 - **Feature and IDs:** Pitch chat header/composer width, topic-specific openers, non-scored advisor/topic summary feedback, feedback toggles and past sessions, dashboard alignment and `"Recommended matches"`, dark profile headers (single avatar) and sidebar guides, settings alignment/cards, unified readiness levels, landing example readiness card, and `/verify-email` hydration fix; FR-1, FR-2, FR-3, FR-6, FR-17, FR-22, FR-23, NFR-4, NFR-6.

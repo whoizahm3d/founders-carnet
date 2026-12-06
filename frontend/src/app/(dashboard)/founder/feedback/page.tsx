@@ -12,10 +12,43 @@ import { authStorage } from '@/lib/auth';
 import type { PitchSessionRead, StartupRead } from '@/types/founder';
 import styles from './PitchFeedback.module.css';
 
-function isAdvisorSessionPersona(persona?: string | null): boolean {
-  if (!persona) return false;
+type SessionKind = 'investor' | 'advisor' | 'topic';
+
+function getSessionKind(persona?: string | null): SessionKind {
+  if (!persona) return 'investor';
   const normalized = persona.trim().toLowerCase();
-  return !(normalized.includes('investor') || normalized.includes('vc'));
+  if (normalized.includes('investor') || normalized.includes('vc')) {
+    return 'investor';
+  }
+  if (
+    normalized.startsWith('startup advisor') ||
+    normalized.startsWith('general q&a') ||
+    normalized.startsWith('generic q&a')
+  ) {
+    return 'advisor';
+  }
+  return 'topic';
+}
+
+function getSessionScoreAverage(session: PitchSessionRead): number | null {
+  const kind = getSessionKind(session.persona);
+  if (kind === 'advisor' || !session.scores) return null;
+  if (kind === 'topic') {
+    const c = session.scores.clarity?.score;
+    const s = session.scores.specificity?.score;
+    const e = session.scores.evidence?.score;
+    if (typeof c === 'number' && typeof s === 'number' && typeof e === 'number') {
+      return (c + s + e) / 3;
+    }
+    return null;
+  }
+  const c = session.scores.clarity?.score;
+  const conf = session.scores.confidence?.score;
+  const cont = session.scores.content?.score;
+  if (typeof c === 'number' && typeof conf === 'number' && typeof cont === 'number') {
+    return (c + conf + cont) / 3;
+  }
+  return null;
 }
 
 function PitchFeedbackContent() {
@@ -186,32 +219,52 @@ function PitchFeedbackContent() {
     );
   }
 
-  const isAdvisorSession = isAdvisorSessionPersona(selectedSession.persona);
+  const sessionKind = getSessionKind(selectedSession.persona);
+  const isAdvisorSession = sessionKind === 'advisor';
+  const isTopicSession = sessionKind === 'topic';
+  const isNonInvestor = sessionKind !== 'investor';
   const scores = isAdvisorSession ? null : selectedSession.scores;
-  const advisorSummary = isAdvisorSession ? selectedSession.scores?.summary : undefined;
+  const advisorSummary = isNonInvestor ? selectedSession.scores?.summary : undefined;
+
   const clarityScore = scores?.clarity?.score ?? null;
-  const confidenceScore = scores?.confidence?.score ?? null;
-  const contentScore = scores?.content?.score ?? null;
+  const confidenceScore = sessionKind === 'investor' ? (scores?.confidence?.score ?? null) : null;
+  const contentScore = sessionKind === 'investor' ? (scores?.content?.score ?? null) : null;
+  const specificityScore = isTopicSession ? (scores?.specificity?.score ?? null) : null;
+  const evidenceScore = isTopicSession ? (scores?.evidence?.score ?? null) : null;
+
   const sessionNote =
     typeof selectedSession.scores?.note === 'string'
       ? selectedSession.scores.note
       : isAdvisorSession
-        ? 'Advisor and topic sessions are excluded from rubric scoring.'
-        : null;
+        ? 'Not scored, founder-led Q&A.'
+        : isTopicSession
+          ? 'Topic answer score, a practice guide, not a funding probability.'
+          : null;
 
-  const validScores = [clarityScore, confidenceScore, contentScore].filter(
-    (s): s is number => typeof s === 'number'
-  );
+  const activeScoreValues = (
+    isTopicSession
+      ? [clarityScore, specificityScore, evidenceScore]
+      : [clarityScore, confidenceScore, contentScore]
+  ).filter((s): s is number => typeof s === 'number');
+
   const averageScore =
-    validScores.length > 0
-      ? (validScores.reduce((acc, curr) => acc + curr, 0) / validScores.length).toFixed(1)
+    activeScoreValues.length === 3
+      ? ((activeScoreValues[0] + activeScoreValues[1] + activeScoreValues[2]) / 3).toFixed(1)
       : null;
 
-  const scoredDimensions = [
-    { key: 'clarity', label: 'Clarity', entry: scores?.clarity },
-    { key: 'confidence', label: 'Confidence', entry: scores?.confidence },
-    { key: 'content', label: 'Content', entry: scores?.content },
-  ].filter(
+  const scoredDimensions = (
+    isTopicSession
+      ? [
+          { key: 'clarity', label: 'Clarity', entry: scores?.clarity },
+          { key: 'specificity', label: 'Specificity', entry: scores?.specificity },
+          { key: 'evidence', label: 'Evidence', entry: scores?.evidence },
+        ]
+      : [
+          { key: 'clarity', label: 'Clarity', entry: scores?.clarity },
+          { key: 'confidence', label: 'Confidence', entry: scores?.confidence },
+          { key: 'content', label: 'Content', entry: scores?.content },
+        ]
+  ).filter(
     (item): item is { key: string; label: string; entry: { score: number; reasoning: string } } =>
       Boolean(item.entry && typeof item.entry.score === 'number')
   );
@@ -224,28 +277,15 @@ function PitchFeedbackContent() {
 
   const toImproveItems = scoredDimensions.filter((d) => d.entry.score < 4);
 
-  // Next steps derived from advisor summary, score reasoning, or honest empty state
+  // Next steps derived from advisor/topic summary, score reasoning, or honest empty state
   const derivedSteps: { id: string; text: string }[] = advisorSummary?.next_steps?.length
     ? advisorSummary.next_steps.map((text, idx) => ({ id: `advisor-step-${idx}`, text }))
     : [];
   if (!advisorSummary) {
-    if (scores?.clarity?.reasoning) {
-      derivedSteps.push({
-        id: 'clarity',
-        text: scores.clarity.reasoning,
-      });
-    }
-    if (scores?.content?.reasoning) {
-      derivedSteps.push({
-        id: 'content',
-        text: scores.content.reasoning,
-      });
-    }
-    if (scores?.confidence?.reasoning) {
-      derivedSteps.push({
-        id: 'confidence',
-        text: scores.confidence.reasoning,
-      });
+    for (const item of scoredDimensions) {
+      if (item.entry.reasoning) {
+        derivedSteps.push({ id: item.key, text: item.entry.reasoning });
+      }
     }
   }
 
@@ -253,10 +293,17 @@ function PitchFeedbackContent() {
   const turns = selectedSession.turns ?? [];
   const questionTurns = turns.filter((t) => t.speaker === 'investor');
 
-  // Completed sessions for progress across sessions
+  // Completed sessions and covered topics for progress blocks
   const completedSessions = history.filter((s) => s.status === 'completed');
+  const coveredTopics = Array.from(
+    new Set(
+      completedSessions
+        .filter((s) => getSessionKind(s.persona) === 'topic')
+        .map((s) => s.persona)
+    )
+  );
 
-  const headerSubtitle = isAdvisorSession
+  const headerSubtitle = isNonInvestor
     ? `Session type: ${selectedSession.persona || 'Startup advisor'} | Session status: ${selectedSession.status}`
     : `Investor persona: ${selectedSession.persona} | Session status: ${selectedSession.status}`;
 
@@ -281,18 +328,24 @@ function PitchFeedbackContent() {
       <div className={styles.mainLayout}>
         {/* Left column */}
         <div className={styles.leftCol}>
-          {/* Feedback by rubric / Key takeaways */}
+          {/* Feedback by rubric / Topic score / Q&A summary */}
           <div className={styles.card}>
             <div className={styles.headerRow}>
               <span className={styles.cardTitle}>
-                {isAdvisorSession ? 'Session summary' : 'Feedback by rubric'}
+                {isAdvisorSession
+                  ? 'Session summary'
+                  : isTopicSession
+                    ? 'Topic answer score'
+                    : 'Feedback by rubric'}
               </span>
               <span className={styles.averageText}>
                 {averageScore !== null ? (
                   <>
                     Session average <span className={styles.averageScore}>{averageScore} / 5</span>
                   </>
-                ) : isAdvisorSession || sessionNote ? (
+                ) : isAdvisorSession ? (
+                  <span>Not scored, founder-led Q&amp;A</span>
+                ) : sessionNote ? (
                   <span>Not scored</span>
                 ) : (
                   <span>Scores pending</span>
@@ -300,11 +353,31 @@ function PitchFeedbackContent() {
               </span>
             </div>
 
-            {isAdvisorSession || (sessionNote && validScores.length === 0) ? (
+            {isTopicSession && averageScore !== null && (
+              <p className="text-sm text-text-muted">
+                Topic answer score, a practice guide, not a funding probability.
+              </p>
+            )}
+
+            {isAdvisorSession || (activeScoreValues.length < 3 && sessionNote) ? (
               <div className="space-y-4">
                 <p className="text-base text-text-secondary leading-relaxed">
-                  {sessionNote || 'Advisor and topic sessions are excluded from rubric scoring.'}
+                  {sessionNote || 'Not scored, founder-led Q&A.'}
                 </p>
+
+                {isAdvisorSession && (
+                  <div className="p-4 rounded-control bg-canvas border border-hairline-subtle space-y-2">
+                    <h3 className="text-base font-semibold text-ink">Practice coverage</h3>
+                    <p className="text-sm text-text-secondary">
+                      Completed sessions: {completedSessions.length}
+                    </p>
+                    <p className="text-sm text-text-secondary">
+                      Topics covered:{' '}
+                      {coveredTopics.length > 0 ? coveredTopics.join(', ') : 'None yet'}
+                    </p>
+                  </div>
+                )}
+
                 {advisorSummary?.key_takeaways && advisorSummary.key_takeaways.length > 0 && (
                   <div className="space-y-2 pt-3 border-t border-row-line">
                     <h3 className="text-base font-semibold text-ink">Key takeaways</h3>
@@ -317,64 +390,36 @@ function PitchFeedbackContent() {
                 )}
               </div>
             ) : (
-            <div className={styles.rubricList}>
-              {/* Clarity */}
-              <div className={styles.rubricItem}>
-                <div className={styles.itemHeader}>
-                  <span>Clarity</span>
-                  <span className={styles.itemScore}>
-                    {clarityScore !== null ? `${clarityScore} / 5` : 'N/A'}
-                  </span>
+              <div className="space-y-4">
+                <div className={styles.rubricList}>
+                  {scoredDimensions.map((dim) => (
+                    <div key={dim.key} className={styles.rubricItem}>
+                      <div className={styles.itemHeader}>
+                        <span>{dim.label}</span>
+                        <span className={styles.itemScore}>{dim.entry.score} / 5</span>
+                      </div>
+                      <div className={styles.track}>
+                        <div
+                          className={styles.bar}
+                          style={{ width: `${(dim.entry.score / 5) * 100}%` }}
+                        />
+                      </div>
+                      <p className={styles.feedbackNote}>{dim.entry.reasoning}</p>
+                    </div>
+                  ))}
                 </div>
-                <div className={styles.track}>
-                  <div
-                    className={styles.bar}
-                    style={{ width: clarityScore !== null ? `${(clarityScore / 5) * 100}%` : '0%' }}
-                  />
-                </div>
-                <p className={styles.feedbackNote}>
-                  {scores?.clarity?.reasoning || 'No specific clarity notes provided for this session.'}
-                </p>
-              </div>
 
-              {/* Confidence */}
-              <div className={styles.rubricItem}>
-                <div className={styles.itemHeader}>
-                  <span>Confidence</span>
-                  <span className={styles.itemScore}>
-                    {confidenceScore !== null ? `${confidenceScore} / 5` : 'N/A'}
-                  </span>
-                </div>
-                <div className={styles.track}>
-                  <div
-                    className={styles.bar}
-                    style={{ width: confidenceScore !== null ? `${(confidenceScore / 5) * 100}%` : '0%' }}
-                  />
-                </div>
-                <p className={styles.feedbackNote}>
-                  {scores?.confidence?.reasoning || 'No specific confidence notes provided for this session.'}
-                </p>
+                {advisorSummary?.key_takeaways && advisorSummary.key_takeaways.length > 0 && (
+                  <div className="space-y-2 pt-3 border-t border-row-line">
+                    <h3 className="text-base font-semibold text-ink">Key takeaways</h3>
+                    <ul className="space-y-2 list-disc pl-5 text-base text-text-secondary leading-relaxed">
+                      {advisorSummary.key_takeaways.map((takeaway, idx) => (
+                        <li key={idx}>{takeaway}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
-
-              {/* Content */}
-              <div className={styles.rubricItem}>
-                <div className={styles.itemHeader}>
-                  <span>Content</span>
-                  <span className={styles.itemScore}>
-                    {contentScore !== null ? `${contentScore} / 5` : 'N/A'}
-                  </span>
-                </div>
-                <div className={styles.track}>
-                  <div
-                    className={styles.bar}
-                    style={{ width: contentScore !== null ? `${(contentScore / 5) * 100}%` : '0%' }}
-                  />
-                </div>
-                <p className={styles.feedbackNote}>
-                  {scores?.content?.reasoning || 'No specific content notes provided for this session.'}
-                </p>
-              </div>
-            </div>
             )}
           </div>
 
@@ -480,24 +525,16 @@ function PitchFeedbackContent() {
             ) : (
               <ul className="divide-y divide-row-line">
                 {history.map((item) => {
-                  const itemAdvisor = isAdvisorSessionPersona(item.persona);
-                  const hasRubric =
-                    !itemAdvisor &&
-                    typeof item.scores?.clarity?.score === 'number' &&
-                    typeof item.scores?.confidence?.score === 'number' &&
-                    typeof item.scores?.content?.score === 'number';
-                  const itemAvg = hasRubric
-                    ? (
-                        ((item.scores!.clarity!.score +
-                          item.scores!.confidence!.score +
-                          item.scores!.content!.score) /
-                          3)
-                      ).toFixed(1)
-                    : null;
+                  const itemKind = getSessionKind(item.persona);
+                  const itemAvgValue = getSessionScoreAverage(item);
+                  const itemAvg = itemAvgValue !== null ? itemAvgValue.toFixed(1) : null;
                   const itemDate = item.created_at
                     ? new Date(item.created_at).toLocaleDateString()
                     : `Session ${item.id}`;
                   const isSelected = item.id === selectedSession.id;
+                  const statusText = itemAvg
+                    ? `${itemAvg} / 5 · ${itemKind === 'topic' ? 'Topic' : 'Investor'}`
+                    : 'Not scored';
 
                   return (
                     <li key={item.id} className="py-2">
@@ -505,20 +542,20 @@ function PitchFeedbackContent() {
                         type="button"
                         onClick={() => handleSelectSession(item)}
                         aria-current={isSelected ? 'true' : undefined}
-                        className={`w-full min-h-[44px] px-3 py-2 rounded-control text-left flex flex-wrap items-center justify-between gap-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                        className={`w-full min-h-[44px] px-3 py-2 rounded-control text-left flex items-center justify-between gap-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                           isSelected
                             ? 'bg-accent-wash text-ink border border-accent/40'
                             : 'hover:bg-fill text-ink'
                         }`}
                       >
-                        <div>
-                          <div className="text-base font-semibold">{item.persona}</div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-base font-semibold break-words">{item.persona}</div>
                           <div className="text-sm text-text-secondary">
                             {itemDate} · {item.status}
                           </div>
                         </div>
-                        <span className="font-mono text-sm font-semibold text-accent-deep">
-                          {itemAvg ? `${itemAvg} / 5` : 'Not scored'}
+                        <span className="font-mono text-sm font-semibold text-accent-deep shrink-0 whitespace-nowrap text-right">
+                          {statusText}
                         </span>
                       </button>
                     </li>
@@ -637,20 +674,8 @@ function PitchFeedbackContent() {
               </p>
             ) : (
               completedSessions.slice(0, 5).map((session, index) => {
-                const sAdvisor = isAdvisorSessionPersona(session.persona);
-                const hasRubric =
-                  !sAdvisor &&
-                  typeof session.scores?.clarity?.score === 'number' &&
-                  typeof session.scores?.confidence?.score === 'number' &&
-                  typeof session.scores?.content?.score === 'number';
-                const sAvg = hasRubric
-                  ? (
-                      ((session.scores!.clarity!.score +
-                        session.scores!.confidence!.score +
-                        session.scores!.content!.score) /
-                        3)
-                    ).toFixed(1)
-                  : null;
+                const avgVal = getSessionScoreAverage(session);
+                const sAvg = avgVal !== null ? avgVal.toFixed(1) : null;
                 const sPct = sAvg ? ((parseFloat(sAvg) / 5) * 100).toFixed(0) : '0';
                 const dateStr = session.created_at
                   ? new Date(session.created_at).toLocaleDateString()

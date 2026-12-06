@@ -260,7 +260,6 @@ class PitchTurnResult(BaseModel):
     def match_completion_fields(self) -> "PitchTurnResult":
         scores = (self.clarity, self.confidence, self.content)
         has_all_scores = all(score is not None for score in scores)
-        has_any_score = any(score is not None for score in scores)
         has_note = bool(self.note and self.note.strip())
         if self.finished:
             if self.next_question is not None:
@@ -269,16 +268,30 @@ class PitchTurnResult(BaseModel):
                 raise ValueError(
                     "A finished pitch must contain all three scores or a completion note"
                 )
-        if not self.finished and (
-            not self.next_question or has_any_score or has_note
-        ):
-            raise ValueError(
-                "An unfinished pitch needs a follow-up question and no scores"
-            )
+        if not self.finished:
+            if not self.next_question:
+                raise ValueError("An unfinished pitch needs a follow-up question")
+            if has_note:
+                merged = f"{self.note.strip()}\n\n{self.next_question}"
+                self.next_question = merged[:2000]
+            self.note = None
+            self.clarity = None
+            self.confidence = None
+            self.content = None
         return self
 
 
 class AdvisorSummaryResult(BaseModel):
+    key_takeaways: list[str] = Field(min_length=1, max_length=6)
+    what_went_well: list[str] = Field(min_length=1, max_length=5)
+    what_to_improve: list[str] = Field(min_length=1, max_length=5)
+    next_steps: list[str] = Field(min_length=2, max_length=4)
+
+
+class TopicScoreResult(BaseModel):
+    clarity: ReadinessScore
+    specificity: ReadinessScore
+    evidence: ReadinessScore
     key_takeaways: list[str] = Field(min_length=1, max_length=6)
     what_went_well: list[str] = Field(min_length=1, max_length=5)
     what_to_improve: list[str] = Field(min_length=1, max_length=5)

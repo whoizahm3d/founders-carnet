@@ -376,6 +376,9 @@ Backdrop: `backdrop-blur-glass`
 
 ## Decisions
 
+- **Batches 6 and 7 (2026-12-06)**:
+  - `founder/feedback`: Added topic session scoring (`Clarity`, `Specificity`, `Evidence`), `"Practice coverage"` block for unscored advisor/Q&A sessions, and non-overlapping `Progress across sessions` / `Past sessions` rows.
+  - `founder/readiness`: Expanded `"How to improve it"` card with 5 numbered steps and 7-dimension guidance.
 - **Bug Round 1 Batch 5 (2026-12-06)**:
   - Fixed `founder/pitch` `chatHeader` nesting so header sits at top and starter prompts/composer span 100% width.
   - `founder/feedback`: Collapsible `Session questions` and `Transcript` toggles, `"Session type:"` header for non-investor sessions, `AdvisorSummary` rendering, and `"Past sessions"` selector via `?session=<id>`.

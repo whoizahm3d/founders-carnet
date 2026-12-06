@@ -180,6 +180,8 @@ export interface PitchScores {
   clarity?: PitchScoreDetail;
   confidence?: PitchScoreDetail;
   content?: PitchScoreDetail;
+  specificity?: PitchScoreDetail;
+  evidence?: PitchScoreDetail;
   note?: string;
   summary?: AdvisorSummary;
 }

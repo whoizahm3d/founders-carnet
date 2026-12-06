@@ -465,12 +465,35 @@ export default function ReadinessScorePage() {
                 </div>
               </Card>
 
-              <Card variant="white" padding="default" className="h-full lg:col-span-2 flex flex-col justify-between space-y-3">
-                <div className="space-y-2">
-                  <h3 className="text-lg font-semibold text-ink">How to improve it</h3>
-                  <p className="text-base text-text-secondary leading-relaxed">
-                    Work on your lowest-scoring dimension using its suggested next action below, update your startup profile with concrete evidence, and recalculate after meaningful product, customer, revenue, or team milestones.
-                  </p>
+              <Card variant="white" padding="default" className="h-full lg:col-span-2 flex flex-col justify-between space-y-4">
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <h3 className="text-lg font-semibold text-ink">How to improve it</h3>
+                    <p className="text-base text-text-secondary leading-relaxed">
+                      Use your lowest-scoring dimensions to decide what to strengthen before your next evaluation.
+                    </p>
+                  </div>
+
+                  <ol className="space-y-1.5 list-decimal pl-5 text-base text-text-secondary leading-relaxed">
+                    <li>Find your lowest-scoring dimension and read its suggested next action below.</li>
+                    <li>Add concrete evidence to your startup profile such as pilot counts, revenue in PKR, and customer interviews.</li>
+                    <li>Run an investor-persona pitch practice session to test your story.</li>
+                    <li>Recalculate your score after meaningful changes.</li>
+                    <li>Revisit every few weeks as the product and traction change.</li>
+                  </ol>
+
+                  <div className="space-y-1.5 pt-2 border-t border-row-line">
+                    <h4 className="text-base font-semibold text-ink">What each lowest dimension usually needs</h4>
+                    <ul className="space-y-1 text-base text-text-secondary leading-relaxed">
+                      <li><span className="font-semibold text-ink">Problem clarity:</span> name the exact customer role, the workflow bottleneck, and how often it happens.</li>
+                      <li><span className="font-semibold text-ink">Market definition:</span> narrow down your first reachable customer segment in Pakistan before citing broad totals.</li>
+                      <li><span className="font-semibold text-ink">Differentiation:</span> state what users do today and why your product is meaningfully better or faster.</li>
+                      <li><span className="font-semibold text-ink">Business model:</span> clarify who pays, the price in PKR, and direct unit costs.</li>
+                      <li><span className="font-semibold text-ink">Traction:</span> record observed pilots, active users, repeat usage, or monthly revenue.</li>
+                      <li><span className="font-semibold text-ink">Team:</span> highlight relevant domain execution and how key technical or sales gaps are covered.</li>
+                      <li><span className="font-semibold text-ink">Scalability:</span> explain how onboarding and delivery scale without linear headcount growth.</li>
+                    </ul>
+                  </div>
                 </div>
                 <p className="text-sm text-text-muted pt-2 border-t border-row-line">
                   A rubric guide, not a funding probability.

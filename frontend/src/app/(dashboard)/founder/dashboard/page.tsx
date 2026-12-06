@@ -934,25 +934,39 @@ export default function FounderDashboardPage() {
               ) : (
                 <div className="space-y-3">
                   {pitchSessions.slice(0, 3).map((session, idx) => {
+                    const lowerPersona = (session.persona || '').toLowerCase();
+                    const isInvestor =
+                      lowerPersona.includes('investor') || lowerPersona.includes('vc');
                     const isAdvisor =
-                      session.persona &&
-                      !(
-                        session.persona.toLowerCase().includes('investor') ||
-                        session.persona.toLowerCase().includes('vc')
-                      );
-                    const hasNumericScores =
-                      !isAdvisor &&
+                      lowerPersona.startsWith('startup advisor') ||
+                      lowerPersona.startsWith('general q&a') ||
+                      lowerPersona.startsWith('generic q&a');
+                    const hasInvestorScores =
+                      isInvestor &&
                       typeof session.scores?.clarity?.score === 'number' &&
                       typeof session.scores?.confidence?.score === 'number' &&
                       typeof session.scores?.content?.score === 'number';
-                    const sessionScore = hasNumericScores
+                    const hasTopicScores =
+                      !isInvestor &&
+                      !isAdvisor &&
+                      typeof session.scores?.clarity?.score === 'number' &&
+                      typeof session.scores?.specificity?.score === 'number' &&
+                      typeof session.scores?.evidence?.score === 'number';
+                    const sessionScore = hasInvestorScores
                       ? (
                           (session.scores!.clarity!.score +
                             session.scores!.confidence!.score +
                             session.scores!.content!.score) /
                           3
                         )
-                      : null;
+                      : hasTopicScores
+                        ? (
+                            (session.scores!.clarity!.score +
+                              session.scores!.specificity!.score +
+                              session.scores!.evidence!.score) /
+                            3
+                          )
+                        : null;
                     const sessionDate = session.created_at
                       ? new Date(session.created_at).toLocaleDateString('en-PK', {
                           day: '2-digit',
