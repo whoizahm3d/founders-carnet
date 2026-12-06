@@ -360,20 +360,24 @@ test.describe('Talent job board page', () => {
 
     await page.goto('/talent/jobs');
 
-    // Browse listings section is visible
+    // Browse listings section is visible with dd/mm/yyyy date
     const browseCard = page.locator('[data-testid="job-card-1"]');
     await expect(browseCard).toBeVisible();
     await expect(browseCard).toContainText('Software Engineering Intern');
+    await expect(browseCard).toContainText('20/11/2026');
 
-    // Saved section shows an error alert
-    const savedAlert = page.locator('section[aria-labelledby="saved-heading"] [role="alert"]').first();
+    // Saved section shows an error alert inside its card surface
+    const savedSection = page.locator('section[aria-labelledby="saved-heading"]');
+    await expect(savedSection).toBeVisible();
+    const savedAlert = savedSection.locator('[role="alert"]').first();
     await expect(savedAlert).toBeVisible();
     await expect(savedAlert).toContainText(/service unavailable/i);
 
-    // My applications section is visible
+    // My applications section is visible with dd/mm/yyyy date
     const appCard = page.locator('[data-testid="app-card-701"]');
     await expect(appCard).toBeVisible();
     await expect(appCard).toContainText('Data Engineer');
     await expect(appCard).toContainText('reviewing');
+    await expect(appCard).toContainText('28/11/2026');
   });
 });

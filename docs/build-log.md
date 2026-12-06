@@ -2002,3 +2002,24 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** Code only (no commands run per user instruction).
 - **Cut or partial:** None.
 - **Differs from the report?** Yes: account deletion grace window changed from 30 days to configurable `ACCOUNT_DELETION_GRACE_DAYS` (default 14) with self-service restore; `action_items` table added. Recorded in `docs/data_dictionary.md`.
+
+- **Date:** 2026-12-07
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** UI polish fixes (remove profile PageHeader verification badges, `/talent/jobs` card surfaces/alignment/dates, `/talent/resume` contrast and grid spacing); FR-5, FR-6, NFR-6.
+- **Built:**
+  - Removed `VerificationStatusBadge` from `PageHeader` `action` on `founder/profile`, `talent/profile`, `mentor/profile`, and `investor/profile`, removed the unused `VerificationStatusBadge` export from `VerificationStatusBanner.tsx`, and removed the header-badge test from `frontend/tests/ft-verification-status-banners.spec.ts`.
+  - Updated `frontend/src/app/(dashboard)/talent/jobs/page.tsx` and `JobBoard.module.css`: placed the browse count/sort bar, `"Saved roles"`, and `"My applications"` sections inside `.topBarCard` / `.sectionCard` (`--color-card` surface) for >= 4.5:1 contrast, aligned left filter panel and right cards to the same top edge and `var(--space-6)` gutter, and formatted job/application dates as `dd/mm/yyyy` with `toLocaleDateString('en-PK', { day: '2-digit', month: '2-digit', year: 'numeric' })`. Updated `frontend/tests/ft-talent-jobs.spec.ts`.
+  - Audited `frontend/src/app/(dashboard)/talent/resume/page.tsx` and `TalentResume.module.css`: replaced `--color-text` with `--color-ink`, raised muted labels inside cards to `--color-text-secondary`, aligned `.formCard` and `.sidebarCard` padding to `var(--space-6)`, and formatted dates with `en-PK` `dd/mm/yyyy`.
+- **Tested:** Code only (no commands run).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+- **Date:** 2026-12-07
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** ATS-focused resume optimizer with optional job description tailoring; FR-5, NFR-7, NFR-19.
+- **Built:**
+  - **Backend:** Added `job_description` (Text) and `tailored_result` (JSON) to `ResumeOptimization` (`backend/app/feature_models.py`), Alembic migration `0031_resume_tailored_result.py`, updated `docs/data_dictionary.md` and `backend/tests/test_migrations.py`, added `AtsCheckItem`, `KeywordMatchResult`, `BulletRewrite`, `TailoredResumeResult`, and `ResumeTailorRequest` (`backend/app/resume_schemas.py`), added `read_resume_pdf` (`backend/app/services/resume_optimizer.py`), added `POST /api/v1/talent/resume/optimizations/{id}/tailor` and ATS/no-JD evaluation in `backend/app/routes/resumes.py` (forbidding section reordering/word swaps alone and fabricated facts). Added `backend/tests/test_resume_tailor.py`.
+  - **Frontend:** Updated `frontend/src/types/talent.ts` and `frontend/src/app/(dashboard)/talent/resume/page.tsx` with optional `"Job description"` textarea (max 6000 chars), `"Tailor to this job"` button, and structured cards (`Priority fixes`, `ATS checks`, `Keyword match`, `Bullet rewrites` with copy button, `Summary suggestion`, and honesty caption). Added `frontend/tests/ft-resume-ats-tailor.spec.ts`.
+- **Tested:** Code only (no commands run).
+- **Cut or partial:** None.
+- **Differs from the report?** Yes: `resume_optimizations` adds `job_description` and `tailored_result` columns and `POST /api/v1/talent/resume/optimizations/{id}/tailor` for job-description ATS tailoring. Recorded in `docs/data_dictionary.md`.

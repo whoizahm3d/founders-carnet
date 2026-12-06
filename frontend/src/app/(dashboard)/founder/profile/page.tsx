@@ -11,7 +11,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Input, Textarea, Select, Button, Spinner, FormMessage, VerificationStatusBadge } from '@/components/ui';
+import { Input, Textarea, Select, Button, Spinner, FormMessage } from '@/components/ui';
 import { ProfileHeroCard } from '@/components/ui/ProfileHeroCard';
 import { ProfileSidebarGuides } from '@/components/ui/ProfileSidebarGuides';
 import { computeProfileCompletion } from '@/lib/profileCompletion';
@@ -434,19 +434,6 @@ export default function FounderProfilePage() {
         title="Startup profile"
         subtitle="Manage your startup details, traction metrics, and verification status."
         caption="Contact details stay hidden until both sides accept."
-        action={
-          <VerificationStatusBadge
-            fallbackLabel={
-              verification
-                ? verification.status === 'approved'
-                  ? 'Approved'
-                  : verification.status === 'rejected'
-                    ? 'Rejected'
-                    : 'Pending review'
-                : 'Not submitted'
-            }
-          />
-        }
       />
 
       {error && (

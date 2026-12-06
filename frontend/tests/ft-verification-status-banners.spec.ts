@@ -194,26 +194,4 @@ test.describe('Verification status banners and profile badges', () => {
     ).toBeVisible();
     await expect(page.getByTestId('empty-matches-state')).toBeVisible();
   });
-
-  test('profile pages show Pending review, Approved, and Rejected badges', async ({ page }) => {
-    await seedAuth(page, 'mentor', 'Tariq Mahmood');
-
-    await page.route('**/api/v1/matching/me/profile', async (route) => {
-      await route.fulfill({ status: 404, contentType: 'application/json', body: '{"detail":"Not found"}' });
-    });
-    await page.route('**/api/v1/verification/me', async (route) => {
-      await route.fulfill({ status: 404, contentType: 'application/json', body: '{"detail":"Not found"}' });
-    });
-
-    await page.route('**/api/v1/users/me/verification-status', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ status: 'pending_review', reason: null, can_appeal: false }),
-      });
-    });
-
-    await page.goto('/mentor/profile');
-    await expect(page.getByText('Pending review', { exact: true })).toBeVisible();
-  });
 });

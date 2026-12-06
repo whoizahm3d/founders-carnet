@@ -249,6 +249,8 @@ class ResumeOptimization(Base):
     )
     status: Mapped[str] = mapped_column(String(30), nullable=False)
     suggestions: Mapped[list[dict[str, object]] | None] = mapped_column(JSON)
+    job_description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    tailored_result: Mapped[dict[str, object] | None] = mapped_column(JSON, nullable=True)
     prompt_version: Mapped[str] = mapped_column(String(80), nullable=False)
     model_name: Mapped[str] = mapped_column(String(100), nullable=False)
     created_at: Mapped[datetime] = mapped_column(

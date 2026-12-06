@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from 'react';
 import { Button, Card, Dialog, FormMessage, Input, Spinner, Textarea } from '@/components/ui';
-import { Badge } from '@/components/ui/Badge';
 import { useToast } from '@/context/ToastContext';
 import { api, ApiError, formatValidationMessage } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -229,64 +228,4 @@ export function VerificationStatusBanner() {
       </Dialog>
     </>
   );
-}
-
-export interface VerificationStatusBadgeProps {
-  /** Optional fallback label when verification status has not been submitted yet. */
-  fallbackLabel?: string;
-}
-
-export function VerificationStatusBadge({ fallbackLabel }: VerificationStatusBadgeProps) {
-  const [status, setStatus] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    const token = authStorage.getToken();
-    if (!token) {
-      void Promise.resolve().then(() => setLoaded(true));
-      return;
-    }
-
-    async function loadStatus() {
-      try {
-        const res = await api.get<VerificationStatusRead>('/users/me/verification-status', {
-          token,
-        });
-        if (!cancelled) {
-          setStatus(res.status ?? null);
-          setLoaded(true);
-        }
-      } catch {
-        if (!cancelled) setLoaded(true);
-      }
-    }
-
-    void loadStatus();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (!loaded) {
-    return fallbackLabel ? <Badge variant="default">{fallbackLabel}</Badge> : null;
-  }
-
-  if (status === 'verified' || status === 'auto_verified' || status === 'approved') {
-    return <Badge variant="success">Approved</Badge>;
-  }
-
-  if (status === 'rejected' || status === 'auto_rejected') {
-    return <Badge variant="error">Rejected</Badge>;
-  }
-
-  if (status === 'pending_review' || status === 'appeal_pending' || status === 'pending') {
-    return <Badge variant="warning">Pending review</Badge>;
-  }
-
-  if (fallbackLabel) {
-    return <Badge variant="default">{fallbackLabel}</Badge>;
-  }
-
-  return null;
 }

@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Input, Button, Spinner, ConsentBox, FormMessage } from '@/components/ui';
+import { Input, Textarea, Button, Card, Badge, Spinner, ConsentBox, FormMessage } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import type { ResumeOptimizationRead, ResumeSuggestion } from '@/types/talent';
@@ -28,6 +28,7 @@ export default function TalentResumePage() {
   // Form states
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [targetRole, setTargetRole] = useState('');
+  const [jobDescription, setJobDescription] = useState('');
   const [consentAccepted, setConsentAccepted] = useState(false);
 
   // History & active optimization
@@ -38,6 +39,8 @@ export default function TalentResumePage() {
   const [loaded, setLoaded] = useState(false);
   const [fetchError, setFetchError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [tailoring, setTailoring] = useState(false);
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [is403, setIs403] = useState(false);
@@ -129,7 +132,7 @@ export default function TalentResumePage() {
     const token = authStorage.getToken();
 
     try {
-      const res = await api.post<ResumeOptimizationRead>(
+      let res = await api.post<ResumeOptimizationRead>(
         `/resumes/optimize?target_role=${encodeURIComponent(role.trim())}`,
         fileToUpload,
         {
@@ -140,6 +143,19 @@ export default function TalentResumePage() {
           },
         }
       );
+
+      const trimmedJd = jobDescription.trim();
+      if (res.status === 'complete' && trimmedJd.length >= 50) {
+        try {
+          res = await api.post<ResumeOptimizationRead>(
+            `/talent/resume/optimizations/${res.id}/tailor`,
+            { job_description: trimmedJd },
+            { token }
+          );
+        } catch {
+          // Initial upload succeeded; keep uploaded result if JD tailoring fails
+        }
+      }
 
       setActiveOptimization(res);
       setHistory((prev) => [res, ...(prev ?? []).filter((item) => item.id !== res.id)]);
@@ -185,8 +201,55 @@ export default function TalentResumePage() {
       setError('Explicit consent is required to process resume text with the AI service.');
       return;
     }
+    const trimmedJd = jobDescription.trim();
+    if (trimmedJd.length > 0 && trimmedJd.length < 50) {
+      setError('Job description must be at least 50 characters when provided.');
+      return;
+    }
 
     await performUpload(selectedFile, targetRole);
+  };
+
+  const handleTailorExisting = async () => {
+    if (!activeOptimization) return;
+    const trimmedJd = jobDescription.trim();
+    if (trimmedJd.length < 50) {
+      setError('Paste at least 50 characters of the job description to tailor to this job.');
+      return;
+    }
+    setError('');
+    setTailoring(true);
+    const token = authStorage.getToken();
+    try {
+      const updated = await api.post<ResumeOptimizationRead>(
+        `/talent/resume/optimizations/${activeOptimization.id}/tailor`,
+        { job_description: trimmedJd },
+        { token }
+      );
+      setActiveOptimization(updated);
+      setHistory((prev) =>
+        prev ? prev.map((item) => (item.id === updated.id ? updated : item)) : [updated]
+      );
+      showToast('Tailored ATS suggestions updated.', 'success');
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.detail || 'Could not tailor resume to this job description.');
+      } else {
+        setError(err instanceof Error ? err.message : 'Could not tailor resume.');
+      }
+    } finally {
+      setTailoring(false);
+    }
+  };
+
+  const handleCopyRewrite = async (text: string, idx: number) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedIdx(idx);
+      setTimeout(() => setCopiedIdx((curr) => (curr === idx ? null : curr)), 2000);
+    } catch {
+      showToast('Copy failed. Please copy the text manually.', 'error');
+    }
   };
 
   const handleRetry = async () => {
@@ -327,6 +390,21 @@ export default function TalentResumePage() {
                 </span>
               </div>
 
+              {/* Optional Job Description */}
+              <div className={styles.fieldGroup}>
+                <Textarea
+                  id="job-description"
+                  label="Job description"
+                  value={jobDescription}
+                  onChange={(e) => setJobDescription(e.target.value)}
+                  placeholder="Paste the job post here to see matched and missing skills..."
+                  disabled={submitting || tailoring}
+                  maxLength={6000}
+                  rows={4}
+                  hint={`Paste the job post to see keyword gaps. Optional. (${jobDescription.length} / 6000)`}
+                />
+              </div>
+
               {/* Explicit Processing Consent Checkbox */}
               <ConsentBox
                 id="resume-consent"
@@ -346,6 +424,17 @@ export default function TalentResumePage() {
                 >
                   {submitting ? 'Optimizing…' : 'Optimize resume'}
                 </Button>
+                {activeOptimization && (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    disabled={tailoring || submitting || jobDescription.trim().length < 50}
+                    onClick={() => void handleTailorExisting()}
+                    className="min-h-[44px]"
+                  >
+                    {tailoring ? 'Tailoring…' : 'Tailor to this job'}
+                  </Button>
+                )}
               </div>
             </div>
           </form>
@@ -358,8 +447,12 @@ export default function TalentResumePage() {
                   <span className="font-mono text-xs uppercase tracking-wider text-accent font-semibold">
                     Editorial review
                   </span>
-                  <span className="font-mono text-xs text-text-muted">
-                    {new Date(activeOptimization.created_at).toLocaleDateString()}
+                  <span className="font-mono text-xs text-text-secondary">
+                    {new Date(activeOptimization.created_at).toLocaleDateString('en-PK', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: 'numeric',
+                    })}
                   </span>
                 </div>
                 <h2 className="text-xl font-bold tracking-tight text-ink">
@@ -382,11 +475,133 @@ export default function TalentResumePage() {
                 </FormMessage>
               )}
 
-              {/* Complete state with suggestions */}
+              {/* Complete state with ATS / tailored cards + line suggestions */}
               {activeOptimization.status === 'complete' && (
-                <div className="flex flex-col gap-4">
-                  {(!activeOptimization.suggestions || activeOptimization.suggestions.length === 0) ? (
-                    <p className="text-sm text-text-muted py-4">
+                <div className="flex flex-col gap-5">
+                  {activeOptimization.tailored_result ? (
+                    <>
+                      {/* Priority fixes */}
+                      <Card variant="white" padding="default" className="space-y-3">
+                        <h3 className="text-base font-bold text-ink">Priority fixes</h3>
+                        <ol className="list-decimal pl-5 space-y-1.5 text-sm text-text-secondary">
+                          {activeOptimization.tailored_result.priority_fixes.map((fix, i) => (
+                            <li key={i}>{fix}</li>
+                          ))}
+                        </ol>
+                      </Card>
+
+                      {/* ATS checks */}
+                      <Card variant="white" padding="default" className="space-y-3">
+                        <h3 className="text-base font-bold text-ink">ATS checks</h3>
+                        <ul className="divide-y divide-row-line">
+                          {activeOptimization.tailored_result.ats_checks.map((item, i) => (
+                            <li key={i} className="py-2.5 flex items-start justify-between gap-3">
+                              <div className="min-w-0 flex-1">
+                                <p className="text-sm font-semibold text-ink">{item.check}</p>
+                                <p className="text-xs text-text-secondary mt-0.5">{item.note}</p>
+                              </div>
+                              <Badge variant={item.status === 'pass' ? 'success' : 'warning'}>
+                                {item.status === 'pass' ? 'Pass' : 'Fix'}
+                              </Badge>
+                            </li>
+                          ))}
+                        </ul>
+                      </Card>
+
+                      {/* Keyword match (only when JD provided) */}
+                      {activeOptimization.tailored_result.keyword_match && (
+                        <Card variant="white" padding="default" className="space-y-3">
+                          <h3 className="text-base font-bold text-ink">Keyword match</h3>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <p className="text-xs font-mono uppercase tracking-wider text-text-secondary">
+                                Matched ({activeOptimization.tailored_result.keyword_match.matched.length})
+                              </p>
+                              <div className="flex flex-wrap gap-1.5">
+                                {activeOptimization.tailored_result.keyword_match.matched.length === 0 ? (
+                                  <span className="text-xs text-text-secondary">None matched yet.</span>
+                                ) : (
+                                  activeOptimization.tailored_result.keyword_match.matched.map((kw) => (
+                                    <Badge key={kw} variant="success">{kw}</Badge>
+                                  ))
+                                )}
+                              </div>
+                            </div>
+                            <div className="space-y-2">
+                              <p className="text-xs font-mono uppercase tracking-wider text-text-secondary">
+                                Missing ({activeOptimization.tailored_result.keyword_match.missing.length})
+                              </p>
+                              <div className="flex flex-wrap gap-1.5">
+                                {activeOptimization.tailored_result.keyword_match.missing.length === 0 ? (
+                                  <span className="text-xs text-text-secondary">No keyword gaps found.</span>
+                                ) : (
+                                  activeOptimization.tailored_result.keyword_match.missing.map((kw) => (
+                                    <Badge key={kw} variant="warning">{kw}</Badge>
+                                  ))
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </Card>
+                      )}
+
+                      {/* Bullet rewrites */}
+                      <Card variant="white" padding="default" className="space-y-3">
+                        <h3 className="text-base font-bold text-ink">Bullet rewrites</h3>
+                        <div className="flex flex-col gap-3">
+                          {activeOptimization.tailored_result.bullet_rewrites.map((rw, idx) => (
+                            <div
+                              key={idx}
+                              data-testid={`bullet-rewrite-${idx}`}
+                              className="rounded-control border border-hairline-subtle bg-fill p-4 flex flex-col gap-2"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="text-sm space-y-1.5 min-w-0 flex-1">
+                                  <div>
+                                    <span className="font-mono text-xs font-semibold text-status-error uppercase tracking-wider mr-2">
+                                      Before:
+                                    </span>
+                                    <span className="text-text-secondary line-through break-words">
+                                      {rw.before}
+                                    </span>
+                                  </div>
+                                  <div>
+                                    <span className="font-mono text-xs font-semibold text-emerald-700 uppercase tracking-wider mr-2">
+                                      After:
+                                    </span>
+                                    <span className="text-ink font-medium break-words">
+                                      {rw.after}
+                                    </span>
+                                  </div>
+                                </div>
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  className="min-h-[44px] shrink-0"
+                                  onClick={() => void handleCopyRewrite(rw.after, idx)}
+                                >
+                                  {copiedIdx === idx ? 'Copied' : 'Copy'}
+                                </Button>
+                              </div>
+                              <p className="text-xs text-text-secondary border-t border-hairline-subtle pt-2">
+                                <span className="font-semibold text-ink">Reason:</span> {rw.reason}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </Card>
+
+                      {/* Summary suggestion */}
+                      <Card variant="white" padding="default" className="space-y-2">
+                        <h3 className="text-base font-bold text-ink">Summary suggestion</h3>
+                        <p className="text-sm text-text-secondary leading-relaxed">
+                          {activeOptimization.tailored_result.summary_suggestion}
+                        </p>
+                      </Card>
+                    </>
+                  ) : (!activeOptimization.suggestions || activeOptimization.suggestions.length === 0) ? (
+                    <p className="text-sm text-text-secondary py-4">
                       No line edits suggested. Your resume appears well-aligned with this role.
                     </p>
                   ) : (
@@ -422,16 +637,19 @@ export default function TalentResumePage() {
                           </div>
                         </div>
 
-                        <div className="pt-2 border-t border-hairline-subtle text-xs text-text-muted">
-                          <span className="font-semibold text-text-secondary">Reasoning:</span> {item.reasoning}
+                        <div className="pt-2 border-t border-hairline-subtle text-xs text-text-secondary">
+                          <span className="font-semibold text-ink">Reasoning:</span> {item.reasoning}
                         </div>
                       </div>
                     ))
                   )}
 
-                  {/* Language model simulation notice */}
-                  <div className="pt-2">
-                    <p className="text-xs text-text-muted font-normal">
+                  {/* Honesty and language model simulation notice */}
+                  <div className="pt-2 space-y-1">
+                    <p className="text-xs text-text-secondary font-medium">
+                      Suggestions are a guide. Check every line against your real experience.
+                    </p>
+                    <p className="text-xs text-text-secondary font-normal">
                       Written by a language model simulation.
                     </p>
                   </div>
@@ -447,13 +665,13 @@ export default function TalentResumePage() {
           <div className={styles.sidebarCard}>
             <div className="flex items-center justify-between">
               <span className={styles.sidebarTitle}>Optimization history</span>
-              <span className="font-mono text-xs text-text-muted">
+              <span className="font-mono text-xs text-text-secondary">
                 {history?.length ?? 0} saved
               </span>
             </div>
 
             {(!history || history.length === 0) ? (
-              <p className="text-sm text-text-muted">
+              <p className="text-sm text-text-secondary">
                 No resume optimizations yet. Upload your CV to get started.
               </p>
             ) : (
@@ -476,8 +694,14 @@ export default function TalentResumePage() {
                             {item.target_role}
                           </span>
                         </div>
-                        <div className="flex items-center gap-2 text-xs text-text-muted">
-                          <span>{new Date(item.created_at).toLocaleDateString()}</span>
+                        <div className="flex items-center gap-2 text-xs text-text-secondary">
+                          <span>
+                            {new Date(item.created_at).toLocaleDateString('en-PK', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              year: 'numeric',
+                            })}
+                          </span>
                           <span>•</span>
                           {item.status === 'complete' ? (
                             <span className="text-emerald-700 font-medium">
