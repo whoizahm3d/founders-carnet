@@ -429,3 +429,52 @@ def test_block_moves_verified_profile_to_review_and_locks_rescore():
     current = client.get("/api/v1/verification/me", headers=target).json()
     assert current["status"] == "pending_review"
     assert current["rescore_locked"] is True
+
+
+def test_get_my_verification_status_reflects_state_and_appeal_eligibility(monkeypatch):
+    import app.routes.verification as verification_routes
+    from app.config import Settings
+
+    monkeypatch.setattr(
+        verification_routes,
+        "get_settings",
+        lambda: Settings(
+            _env_file=None,
+            verification_low_threshold=0.9,
+            verification_high_threshold=0.95,
+        ),
+    )
+    install_verification_fakes(
+        {"result": "inconsistent", "reason": "The page describes a different business."}
+    )
+    user = create_user("verify-status-talent@example.com", "talent")
+    create_match_profile(user)
+
+    before = client.get("/api/v1/users/me/verification-status", headers=user)
+    assert before.status_code == 200
+    assert before.json() == {"status": None, "reason": None, "can_appeal": False}
+
+    rejected = submit_verification(user)
+    assert rejected.status_code == 201
+    assert rejected.json()["status"] == "auto_rejected"
+
+    after_reject = client.get("/api/v1/users/me/verification-status", headers=user)
+    assert after_reject.status_code == 200
+    assert after_reject.json()["status"] == "auto_rejected"
+    assert after_reject.json()["can_appeal"] is True
+    assert after_reject.json()["reason"]
+
+    appeal = client.post(
+        "/api/v1/verification/me/appeals",
+        headers=user,
+        json={
+            "reason": "Updated portfolio URL and SECP registration details.",
+            "added_evidence": "Our SECP incorporation certificate and live product page match.",
+        },
+    )
+    assert appeal.status_code == 201
+
+    after_appeal = client.get("/api/v1/users/me/verification-status", headers=user)
+    assert after_appeal.status_code == 200
+    assert after_appeal.json()["status"] == "appeal_pending"
+    assert after_appeal.json()["can_appeal"] is False

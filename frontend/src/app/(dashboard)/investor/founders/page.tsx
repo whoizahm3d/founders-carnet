@@ -16,7 +16,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Spinner, FormMessage } from '@/components/ui';
+import { Button, Spinner, FormMessage, VerificationStatusBanner } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import { FILTER_SECTOR_OPTIONS } from '@/lib/sectors';
@@ -244,15 +244,18 @@ export default function InvestorFoundersPage() {
       {/* Feed list */}
       <div className={styles.feedList}>
         {founderMatches.length === 0 && !fetchError ? (
-          <div className={styles.emptyFeedCard} data-testid="empty-matches-state">
-            <div className={styles.emptyTitle}>No startup founder matches yet.</div>
-            <div className={styles.emptyDesc}>
-              Complete your investor profile to start receiving startup founder introductions.{' '}
-              <a href="/investor/profile" className="underline font-semibold text-accent">
-                Go to Profile
-              </a>
+          <>
+            <VerificationStatusBanner />
+            <div className={styles.emptyFeedCard} data-testid="empty-matches-state">
+              <div className={styles.emptyTitle}>No startup founder matches yet.</div>
+              <div className={styles.emptyDesc}>
+                Complete your investor profile to start receiving startup founder introductions.{' '}
+                <a href="/investor/profile" className="underline font-semibold text-accent">
+                  Go to Profile
+                </a>
+              </div>
             </div>
-          </div>
+          </>
         ) : filteredMatches.length === 0 && !fetchError ? (
           <div className={styles.emptyFeedCard}>
             <div className={styles.emptyTitle}>No startup founders match your current filters.</div>

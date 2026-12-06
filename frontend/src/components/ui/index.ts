@@ -25,4 +25,5 @@ export * from './ProfilePhotoControl';
 export * from './PlatformGuideCard';
 export * from './ProfileHeroCard';
 export * from './ProfileSidebarGuides';
+export * from './VerificationStatusBanner';
 export * from './icons';

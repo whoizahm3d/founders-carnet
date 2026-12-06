@@ -3,11 +3,18 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.account_schemas import PasswordChangeWrite, UserProfileUpdate, UserRead
+from app.account_schemas import (
+    PasswordChangeWrite,
+    UserProfileUpdate,
+    UserRead,
+    VerificationStatusRead,
+)
 from app.database import get_db
 from app.dependencies import get_current_user
+from app.feature_models import ProfileVerification, VerificationAppeal
 from app.models import User
 from app.rate_limiter import AUTH_LIMIT, limiter
 from app.security import hash_password, verify_password
@@ -149,3 +156,30 @@ def remove_profile_photo(
         current_user.photo_path = None
         session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/verification-status", response_model=VerificationStatusRead)
+def get_my_verification_status(
+    current_user: CurrentUser,
+    session: SessionDep,
+) -> VerificationStatusRead:
+    verification = session.scalar(
+        select(ProfileVerification).where(ProfileVerification.user_id == current_user.id)
+    )
+    if verification is None:
+        return VerificationStatusRead(status=None, reason=None, can_appeal=False)
+
+    appeal_exists = (
+        session.scalar(
+            select(VerificationAppeal.id).where(
+                VerificationAppeal.verification_id == verification.id
+            )
+        )
+        is not None
+    )
+    can_appeal = verification.status == "auto_rejected" and not appeal_exists
+    return VerificationStatusRead(
+        status=verification.status,
+        reason=verification.reason,
+        can_appeal=can_appeal,
+    )

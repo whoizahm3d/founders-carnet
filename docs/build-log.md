@@ -1981,3 +1981,13 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tests:** Classifier test suite: 17 passed. Final lint status is pending the final Ruff run.
 - **Artifacts:** `ml/classifiers/artifacts/{resume_role,startup_outcome,funding_followon}_results.json`. These are offline research results, not product predictions.
 - **Limitations:** Global Crunchbase and international resume data are not representative of Pakistan. Bhawal resume data is an external distribution check only; do not report classifier accuracy from it.
+
+- **Date:** 2026-12-06
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Profile review status banners on empty mentor/investor match and request lists, plus profile status badges across all roles; FR-12, FR-15, FR-16, FR-20, FR-23.
+- **Built:**
+  - Backend: Added `GET /api/v1/users/me/verification-status` in `backend/app/routes/accounts.py` returning `{status, reason, can_appeal}` (`VerificationStatusRead` in `backend/app/account_schemas.py`), reusing `ProfileVerification` and `VerificationAppeal` rules; added `test_get_my_verification_status_reflects_state_and_appeal_eligibility` in `backend/tests/test_verification.py`.
+  - Frontend: Added `VerificationStatusBanner` and `VerificationStatusBadge` in `frontend/src/components/ui/VerificationStatusBanner.tsx` (exported via `src/components/ui/index.ts`, typed in `src/types/verification.ts`), wired `VerificationStatusBanner` above empty states in `MatchRequestFeed.tsx` (`/mentor/requests`, `/investor/requests`) and `investor/founders/page.tsx`, and added `VerificationStatusBadge` near the top of `founder/profile`, `talent/profile`, `mentor/profile`, and `investor/profile`.
+  - Tests: Added `frontend/tests/ft-verification-status-banners.spec.ts` covering pending, rejected (appeal button and appeal-used), and approved states with `email_verified: true` stubs.
+- **Cut or partial:** None.
+- **Differs from the report?** No.

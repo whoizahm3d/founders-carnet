@@ -13,7 +13,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Input, Textarea, Select, Button, Spinner, ConsentBox, ProfileVerificationCard, FormMessage } from '@/components/ui';
+import { Input, Textarea, Select, Button, Spinner, ConsentBox, ProfileVerificationCard, FormMessage, VerificationStatusBadge } from '@/components/ui';
 import { ProfileHeroCard } from '@/components/ui/ProfileHeroCard';
 import { ProfileSidebarGuides } from '@/components/ui/ProfileSidebarGuides';
 import { computeProfileCompletion } from '@/lib/profileCompletion';
@@ -288,9 +288,9 @@ export default function InvestorProfilePage() {
         subtitle="Define your investment thesis, stage preferences, ticket sizes, and accreditation status."
         caption="Contact details stay hidden until both sides accept."
         action={
-          ecosystemProfile ? (
-            <span className={styles.pendingBadge}>Profile active</span>
-          ) : undefined
+          <VerificationStatusBadge
+            fallbackLabel={ecosystemProfile ? 'Profile active' : undefined}
+          />
         }
       />
 

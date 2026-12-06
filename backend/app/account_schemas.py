@@ -23,4 +23,15 @@ class PasswordChangeWrite(BaseModel):
     new_password: str = Field(min_length=8, max_length=128)
 
 
-__all__ = ["PasswordChangeWrite", "UserProfileUpdate", "UserRead"]
+class VerificationStatusRead(BaseModel):
+    status: str | None = None
+    reason: str | None = None
+    can_appeal: bool = False
+
+
+__all__ = [
+    "PasswordChangeWrite",
+    "UserProfileUpdate",
+    "UserRead",
+    "VerificationStatusRead",
+]

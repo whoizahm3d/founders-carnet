@@ -9,6 +9,7 @@
 
 import React, { useState } from 'react';
 import { Button, Dialog, Spinner, FormMessage } from '@/components/ui';
+import { VerificationStatusBanner } from '@/components/ui/VerificationStatusBanner';
 import { useToast } from '@/context/ToastContext';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -353,15 +354,18 @@ export function MatchRequestFeed({
 
       <div className={styles.feedList}>
         {(!matches || visibleMatches.length === 0) && !fetchError ? (
-          <div className={styles.emptyFeedCard} data-testid="empty-matches-state">
-            <div className={styles.emptyTitle}>No requests yet.</div>
-            <div className={styles.emptyDesc}>
-              {emptyDesc}{' '}
-              <a href={profileHref} className="underline font-semibold text-accent">
-                Go to Profile
-              </a>
+          <>
+            <VerificationStatusBanner />
+            <div className={styles.emptyFeedCard} data-testid="empty-matches-state">
+              <div className={styles.emptyTitle}>No requests yet.</div>
+              <div className={styles.emptyDesc}>
+                {emptyDesc}{' '}
+                <a href={profileHref} className="underline font-semibold text-accent">
+                  Go to Profile
+                </a>
+              </div>
             </div>
-          </div>
+          </>
         ) : (
           visibleMatches.map((m) => renderCard(m))
         )}
