@@ -145,10 +145,18 @@ class Settings(BaseSettings):
         default="gemini-3.1-flash-lite",
         validation_alias=AliasChoices("GEMINI_MODELS", "gemini_models_raw", "gemini_models"),
     )
+    gemini_fallback_models_raw: str = Field(
+        default="",
+        validation_alias=AliasChoices(
+            "GEMINI_FALLBACK_MODELS",
+            "gemini_fallback_models_raw",
+            "gemini_fallback_models",
+        ),
+    )
 
-    @property
-    def gemini_models(self) -> list[str]:
-        raw = (self.gemini_models_raw or "").strip()
+    @staticmethod
+    def _parse_model_list(raw_value: str) -> list[str]:
+        raw = (raw_value or "").strip()
         if raw.startswith("[") and raw.endswith("]"):
             try:
                 parsed = json.loads(raw)
@@ -157,6 +165,14 @@ class Settings(BaseSettings):
             if isinstance(parsed, list):
                 return [str(m).strip() for m in parsed if str(m).strip()]
         return [m.strip() for m in raw.split(",") if m.strip()]
+
+    @property
+    def gemini_models(self) -> list[str]:
+        return self._parse_model_list(self.gemini_models_raw)
+
+    @property
+    def gemini_fallback_models(self) -> list[str]:
+        return self._parse_model_list(self.gemini_fallback_models_raw)
     gemini_request_timeout_ms: int = Field(
         default=30_000,
         ge=10_000,
@@ -211,7 +227,7 @@ class Settings(BaseSettings):
         for model in (self.gemini_model, self.gemini_fallback_model):
             if model and _gemini_model_version(model) > (3, 1):
                 logger.warning("Configured Gemini model %s is newer than the validated Gemini 3.1 tier", model)
-        for model in self.gemini_models:
+        for model in (*self.gemini_models, *self.gemini_fallback_models):
             if model and _gemini_model_version(model) > (3, 1):
                 logger.warning("Configured Gemini model %s is newer than the validated Gemini 3.1 tier", model)
         return self
@@ -283,7 +299,7 @@ class Settings(BaseSettings):
             return value.strip() or None
         return value
 
-    @field_validator("gemini_models_raw", mode="before")
+    @field_validator("gemini_models_raw", "gemini_fallback_models_raw", mode="before")
     @classmethod
     def normalize_gemini_models_raw(cls, value: object) -> object:
         if isinstance(value, list):

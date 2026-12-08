@@ -317,3 +317,5 @@ frontend/screenshots.zip
 
 backend/app.db
 *.db
+
+.backup/

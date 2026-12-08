@@ -18,9 +18,12 @@ def get_compliance_answer_service() -> ComplianceAnswerService:
             detail="Compliance assistant is not configured",
         )
 
+    configured_models = list(
+        dict.fromkeys([*settings.gemini_models, *settings.gemini_fallback_models])
+    )
     gateway = GeminiGateway(
         api_key=settings.gemini_api_key.get_secret_value(),
-        models=settings.gemini_models,
+        models=configured_models,
         request_timeout_ms=settings.gemini_request_timeout_ms,
         call_log_writer=write_gateway_call_log,
     )

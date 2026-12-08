@@ -13,12 +13,25 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Card, Spinner } from '@/components/ui';
-import { CheckIcon } from '@/components/ui/icons';
+import { Badge, Button, Card, Spinner } from '@/components/ui';
+import {
+  ArrowRightIcon,
+  ArrowUpRightIcon,
+  CheckIcon,
+  ChevronDownIcon,
+} from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
-import { computeReadinessAverage, getReadinessLevel, READINESS_LEVELS, scoreToPercent, sortReadinessChronologically } from '@/lib/readiness';
+import {
+  computeReadinessAverage,
+  formatDimensionLabel,
+  getReadinessLevel,
+  READINESS_LEVELS,
+  scoreToPercent,
+  sortReadinessChronologically,
+} from '@/lib/readiness';
 import type {
+  ActionItemRead,
   StartupRead,
   ReadinessRead,
   DimensionResult,
@@ -49,6 +62,9 @@ export default function ReadinessScorePage() {
   const [isAssessing, setIsAssessing] = useState(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
+  const [completedActionsTotal, setCompletedActionsTotal] = useState(0);
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -67,14 +83,22 @@ export default function ReadinessScorePage() {
 
         if (activeStartup) {
           try {
-            const history = await api.get<ReadinessRead[]>(
-              `/startups/${activeStartup.id}/readiness?limit=10`,
-              { token }
-            );
-            if (!cancelled && history && history.length > 0) {
-              const sorted = sortReadinessChronologically(history);
-              setReadinessHistory(sorted);
-              setReadiness(sorted[sorted.length - 1]);
+            const [history, actionItems] = await Promise.all([
+              api.get<ReadinessRead[]>(
+                `/startups/${activeStartup.id}/readiness?limit=10`,
+                { token }
+              ),
+              api.get<ActionItemRead[]>('/founders/me/action-items', { token }).catch(() => []),
+            ]);
+            if (!cancelled) {
+              setCompletedActionsTotal(
+                (actionItems || []).filter((item) => item.status === 'done').length
+              );
+              if (history && history.length > 0) {
+                const sorted = sortReadinessChronologically(history);
+                setReadinessHistory(sorted);
+                setReadiness(sorted[sorted.length - 1]);
+              }
             }
           } catch (historyErr) {
             if (historyErr instanceof ApiError && historyErr.status === 404) {
@@ -129,6 +153,9 @@ export default function ReadinessScorePage() {
       setReadiness(updated);
       setReadinessHistory((prev) =>
         sortReadinessChronologically([...prev.filter((item) => item.id !== updated.id), updated])
+      );
+      setLiveAnnouncement(
+        `Readiness score recalculated: ${computeReadinessAverage(updated).toFixed(1)} out of 5.`
       );
       showToast('Readiness score updated successfully.', 'success');
     } catch (err) {
@@ -340,20 +367,26 @@ export default function ReadinessScorePage() {
 
             {/* Monolith Footer Actions */}
             <div className={styles.monolithFooter}>
-              <p className={styles.footerMeta}>
-                Evaluated across 7 venture dimensions · Updated from your startup profile
-              </p>
+              <div className="space-y-1">
+                <p className={styles.footerMeta}>
+                  Evaluated across 7 venture dimensions · Updated from your startup profile
+                </p>
+                <p className={styles.footerMeta}>
+                  A rubric guide, not a funding probability. Progress you report is self-reported and used as context.
+                </p>
+              </div>
               <div className={styles.footerActions}>
                 <Button
                   variant="secondary"
                   onDark
                   onClick={handleRunAssessment}
                   disabled={isAssessing}
+                  className="min-h-[44px]"
                 >
-                  {isAssessing ? 'Recalculating...' : 'Recalculate score'}
+                  {isAssessing ? 'Recalculating...' : 'Recalculate with my progress'}
                 </Button>
                 <Link href="/founder/pitch">
-                  <Button variant="primary" onDark>
+                  <Button variant="primary" onDark className="min-h-[44px]">
                     Practice your pitch
                   </Button>
                 </Link>
@@ -361,38 +394,140 @@ export default function ReadinessScorePage() {
             </div>
           </div>
 
-          {readinessHistory.length > 1 && (
-            <Card variant="white" padding="default" className="border border-hairline">
-              <div className="space-y-3" data-testid="readiness-history-line">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-base font-semibold text-ink">Readiness score history</h2>
-                  <span className="font-mono text-xs uppercase tracking-[0.05em] text-text-muted">
-                    Oldest to newest
-                  </span>
+          <div aria-live="polite" className="sr-only">
+            {liveAnnouncement}
+          </div>
+
+          {readiness?.since_last_score && (
+            <Card
+              variant="white"
+              padding="default"
+              className="border border-hairline space-y-4"
+              data-testid="since-last-score-card"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold text-ink">Since your last score</h2>
+                  <p className="text-sm text-text-secondary">
+                    Previous average: {readiness.since_last_score.previous_score.toFixed(1)} / 5
+                  </p>
                 </div>
-                <ol className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {readinessHistory.map((entry) => {
-                    const avg = computeReadinessAverage(entry).toFixed(1);
-                    const dateLabel = new Date(entry.created_at).toLocaleDateString('en-PK', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric',
-                    });
-                    return (
-                      <li
-                        key={entry.id}
-                        data-testid="readiness-history-point"
-                        data-created-at={entry.created_at}
-                        className="rounded-control border border-hairline bg-fill px-3.5 py-2.5 flex items-center justify-between gap-2"
-                      >
-                        <span className="font-mono text-xs text-text-secondary">{dateLabel}</span>
-                        <span className="font-mono text-sm font-bold text-ink">{avg} / 5</span>
-                      </li>
+                {(() => {
+                  const delta = readiness.since_last_score.overall_delta;
+                  const label = delta > 0 ? 'Up' : delta < 0 ? 'Down' : 'Flat';
+                  const variant = delta > 0 ? 'success' : delta < 0 ? 'warning' : 'default';
+                  const icon =
+                    delta > 0 ? (
+                      <ArrowUpRightIcon size={14} />
+                    ) : delta < 0 ? (
+                      <ChevronDownIcon size={14} />
+                    ) : (
+                      <ArrowRightIcon size={14} />
                     );
-                  })}
-                </ol>
+                  const signed = delta > 0 ? `+${delta.toFixed(1)}` : delta.toFixed(1);
+                  return (
+                    <Badge variant={variant} icon={icon} data-testid="overall-delta-badge">
+                      {label} ({signed})
+                    </Badge>
+                  );
+                })()}
               </div>
+
+              <div className="flex flex-wrap gap-3 text-sm text-text-secondary">
+                <span>
+                  <strong className="text-ink">
+                    {readiness.since_last_score.completed_actions_count}
+                  </strong>{' '}
+                  actions completed
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-ink">
+                    {readiness.since_last_score.practice_sessions_count}
+                  </strong>{' '}
+                  practice sessions
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(readiness.since_last_score.dimension_deltas).map(
+                  ([dimKey, delta]) => (
+                    <Badge
+                      key={dimKey}
+                      variant={delta > 0 ? 'success' : delta < 0 ? 'warning' : 'default'}
+                    >
+                      {formatDimensionLabel(dimKey)}{' '}
+                      {delta > 0 ? `+${delta}` : String(delta)}
+                    </Badge>
+                  )
+                )}
+              </div>
+
+              {!readiness.since_last_score.evidence_used && completedActionsTotal > 0 && (
+                <p className="text-sm font-medium text-accent">
+                  Recalculate to include your completed actions.
+                </p>
+              )}
+
+              {!readiness.since_last_score.profile_changed_since_last_score &&
+                (completedActionsTotal > 0 ||
+                  readiness.since_last_score.completed_actions_count > 0) && (
+                  <p className="text-sm text-text-secondary">
+                    Your profile has not changed since the last score. Update it to reflect finished
+                    work.{' '}
+                    <Link href="/founder/profile" className="underline font-semibold text-ink">
+                      Update startup profile
+                    </Link>
+                  </p>
+                )}
             </Card>
+          )}
+
+          {readinessHistory.length > 1 && (
+            <div className="space-y-3">
+              <Button
+                type="button"
+                variant="secondary"
+                onDark
+                aria-expanded={showHistory}
+                onClick={() => setShowHistory((prev) => !prev)}
+              >
+                {showHistory ? 'Hide score history' : 'View score history'}
+              </Button>
+              {showHistory && (
+                <Card variant="white" padding="default" className="border border-hairline">
+                  <div className="space-y-3" data-testid="readiness-history-line">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-base font-semibold text-ink">Readiness score history</h2>
+                      <span className="font-mono text-xs uppercase tracking-[0.05em] text-text-muted">
+                        Oldest to newest
+                      </span>
+                    </div>
+                    <ol className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {readinessHistory.map((entry) => {
+                        const avg = computeReadinessAverage(entry).toFixed(1);
+                        const dateLabel = new Date(entry.created_at).toLocaleDateString('en-PK', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        });
+                        return (
+                          <li
+                            key={entry.id}
+                            data-testid="readiness-history-point"
+                            data-created-at={entry.created_at}
+                            className="rounded-control border border-hairline bg-fill px-3.5 py-2.5 flex items-center justify-between gap-2"
+                          >
+                            <span className="font-mono text-xs text-text-secondary">{dateLabel}</span>
+                            <span className="font-mono text-sm font-bold text-ink">{avg} / 5</span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </div>
+                </Card>
+              )}
+            </div>
           )}
 
           {/* 2b. How to read your readiness guide (separate equal-height cards) */}
@@ -529,7 +664,14 @@ export default function ReadinessScorePage() {
                     <div className={styles.dimensionMain}>
                       <span className={styles.dimensionIndex}>{indexNum}</span>
                       <div className={styles.dimensionInfo}>
-                        <h3 className={styles.dimensionTitle}>{formatDimensionTitle(dim.dimension)}</h3>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className={styles.dimensionTitle}>{formatDimensionTitle(dim.dimension)}</h3>
+                          {dim.cites_evidence &&
+                            (readiness?.since_last_score?.dimension_deltas?.[dim.dimension] ?? 0) !==
+                              0 && (
+                              <Badge variant="accent">Reflects completed action</Badge>
+                            )}
+                        </div>
                         <p className={styles.dimensionReasoning}>{dim.reasoning}</p>
 
                         {dim.next_action && (

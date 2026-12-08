@@ -2023,3 +2023,69 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** Code only (no commands run).
 - **Cut or partial:** None.
 - **Differs from the report?** Yes: `resume_optimizations` adds `job_description` and `tailored_result` columns and `POST /api/v1/talent/resume/optimizations/{id}/tailor` for job-description ATS tailoring. Recorded in `docs/data_dictionary.md`.
+
+---
+
+- **Date:** 2026-12-08
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Five small fixes (Gemini fallback/retry, imperative action items, Platform note copy, role-aware existing-account 409 messages, collapsible readiness history & action plan profile caption); FR-1, FR-2, FR-3, FR-17, FR-23, NFR-8, NFR-19.
+- **Built:**
+  - **1. Model fallback:** Added `GEMINI_FALLBACK_MODELS` (comma-separated, default empty) in `backend/app/config.py`, `.env.example`, `backend/.env.example`, `backend/app/services/feature_ai.py`, and `backend/app/services/wiring.py`. Updated `GeminiGateway` (`backend/app/services/llm_gateway.py`) to retry transient errors (503, 429, 500, timeout) once after a 1s backoff before falling back, log answering model at `INFO` and failures at `WARNING` without prompts/user text, and keep `StructuredResponseDiskCache.make_key` (`backend/app/services/llm_cache.py`) model-independent.
+  - **2. Action items:** Updated `extract_session_action_texts` in `backend/app/routes/intelligence.py` to save only `summary.next_steps` and dimension `next_action` (removed low-score reasoning fallback), and added optional `next_action` to `ReadinessScore` (`backend/app/feature_schemas.py`) and topic/investor scoring prompts.
+  - **3. Platform note copy:** Updated `PLATFORM_NOTES` in `frontend/src/app/page.tsx` and `frontend/src/components/auth/AuthHeroPanel.tsx` to plain language.
+  - **4. Existing account messages:** Added `detail: {code: "account_exists", role, message}` on 409 in `backend/app/main.py` (`register_user`) and `backend/app/routes/oauth.py`, and rendered `"An account with this email already exists as [Role]. Sign in instead, or register here with a different email."` in `frontend/src/app/(auth)/register/page.tsx` and `frontend/src/lib/oauth.ts`.
+  - **5. Readiness history & caption:** Collapsed `"Readiness score history"` behind `"View score history"` (`aria-expanded`, default collapsed) in `frontend/src/app/(dashboard)/founder/readiness/page.tsx`, and added `"Finished some actions? Update your profile, then recalculate your readiness score."` linking to `/founder/profile` under `ActionPlanCard` on `founder/dashboard/page.tsx` and `founder/feedback/page.tsx`.
+- **Tested:** Backend `pytest` (`test_config.py`, `test_llm_gateway.py`, `test_feature_ai.py`, `test_action_items.py`, `test_oauth_routes.py`, `test_auth.py`): 81 passed. Frontend `tsc --noEmit`: 0 errors; `npm run lint`: 0 errors; Playwright (`ft-oauth-callback.spec.ts`, `ft-13-to-17-auth-contract.spec.ts`, `ft-readiness-order.spec.ts`): all 17 tests passed (10 in `ft-oauth-callback` + `ft-readiness-order`, 7 in `ft-13-to-17-auth-contract`).
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+---
+
+- **Date:** 2026-12-08
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Founder Jobs and Applicants management (Prompt J); FR-6, FR-24, FR-25, NFR-5.
+- **Built:**
+  - Added `{ label: 'Jobs', href: '/founder/jobs' }` to `ROLE_NAVIGATION.founder.items` in `frontend/src/lib/navigation.ts`.
+  - Extended `frontend/src/types/talent.ts` (`accepted` status, `ApplicationStatusTransition`, `JobListingCreate`, `JobListingPatch`, `FounderJobApplicationRead`) and created `frontend/src/lib/jobs.ts` with typed API helpers for founder startups, job listings, and applications.
+  - Built `frontend/src/app/(dashboard)/founder/jobs/page.tsx` + `FounderJobs.module.css`: lists startup jobs via `GET /startups/{id}/jobs` with applicant counts, inline create/edit form (`POST /startups/{id}/jobs`, `PATCH /jobs/{id}`) with client-side validation matching backend limits, close/reopen toggle, delete confirmation dialog (`DELETE /jobs/{id}`), and verified-startup `EmptyState` guard (including 403/404 handling).
+  - Built `frontend/src/app/(dashboard)/founder/jobs/[id]/applicants/page.tsx` + `JobApplicants.module.css`: desktop table and 390px stacked cards, status filter chips with counts, optimistic status transitions (`reviewing`, `shortlisted`, `accepted`, `rejected`, read-only `withdrawn`) with rollback on failure, privacy caption, and no contact details displayed.
+  - Added `frontend/e2e/founder-jobs.spec.ts` and enabled `e2e/**/*.spec.ts` in `frontend/playwright.config.ts`.
+- **Tested:** Playwright `e2e/founder-jobs.spec.ts`: 6 passed across 1440px and 390px viewports; `tsc --noEmit` and `npm run lint` + `npm run build` run after final edits.
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+---
+
+- **Date:** 2026-12-08
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Richer job application (Prompt K: migration 0032, screening questions, phone/contact sharing, resume attachment, server-built profile snapshot, withdraw); FR-6, FR-24, FR-25, NFR-5.
+- **Built:**
+  - **Backend:** Added Alembic migration `0032_richer_job_applications.py` (`job_listings.screening_questions`, `job_applications.phone`, `share_contact`, `resume_optimization_id`, `answers`, `profile_snapshot`), updated `JobListing` and `JobApplication` (`backend/app/feature_models.py`), `backend/app/job_schemas.py` (Pakistani mobile normalization, screening question/answer validation, `ProfileSnapshotRead`, `ResumeSummaryRead`), `backend/app/routes/jobs.py` (ownership check on `resume_optimization_id`, server-built `profile_snapshot`, contact gating via `share_contact`, `PATCH /jobs/applications/{id}/withdraw`), and `backend/tests/test_migrations.py` + `backend/tests/test_jobs.py`.
+  - **Frontend:** Extended `frontend/src/types/talent.ts` and `frontend/src/lib/jobs.ts`; added `"Screening questions"` repeater (max 5) to `founder/jobs/page.tsx`; added expandable applicant details (`profile_snapshot`, `cover_letter`, `answers`, `resume_summary`, contact gated by presence) to `founder/jobs/[id]/applicants/ApplicantsClient.tsx`; rebuilt `talent/jobs/page.tsx` apply dialog as a 3-step flow (`Details`, `Sharing`, `Review`) with dirty-close confirm and 422 field mapping, plus expandable My applications rows with optimistic withdraw and rollback. Added `frontend/e2e/job-application.spec.ts` and updated `frontend/tests/ft-talent-jobs.spec.ts`.
+- **Tested:** Backend `pytest tests/test_migrations.py tests/test_jobs.py`: 11 passed. Frontend `npm run lint`, `tsc --noEmit`, `npm run build`: all passed; Playwright `e2e/job-application.spec.ts`, `e2e/founder-jobs.spec.ts`, `tests/ft-talent-jobs.spec.ts` run.
+- **Cut or partial:** None.
+- **Differs from the report?** Yes: `job_listings` adds `screening_questions` and `job_applications` adds `phone`, `share_contact`, `resume_optimization_id`, `answers`, `profile_snapshot`, plus `PATCH /api/v1/jobs/applications/{id}/withdraw` (contact details are shared per application only when `share_contact` is true, distinct from matching's mutual-acceptance rule).
+
+---
+
+- **Date:** 2026-12-08
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Resume page rebuild (Prompt H: structured priority fixes, editable ATS-safe resume, live preview, print-to-PDF); FR-5, NFR-7, NFR-19.
+- **Built:**
+  - **Backend:** Added `PriorityFixItem` (`priority`, `what`, `why`, `how`, `example`) and `summary_detail` to `TailoredResumeResult` (`backend/app/resume_schemas.py`), keeping `list[PriorityFixItem | str]` and `"warn"` on `AtsCheckItem` for backward compatibility with old rows (no migration). Bumped `RESUME_PROMPT_VERSION` to `"resume-optimizer-v2"` and updated `_generate_tailored_result` in `backend/app/routes/resumes.py`. Updated `backend/tests/test_resume_tailor.py` with structured and old-shape validation tests.
+  - **Frontend:** Extended `frontend/src/types/talent.ts` (`PriorityFixItem`, `ResumeDraft`, etc.), created `frontend/src/app/(dashboard)/talent/resume/ResumeEditor.tsx`, and rebuilt `talent/resume/page.tsx` + `TalentResume.module.css` with a 5/12 + 7/12 two-column workspace at desktop, mobile `Suggestions | Resume` tabs, priority-grouped fixes with `"Mark as done"` persistence, `"Use this rewrite"` / `"Use this summary"`, `localStorage` draft autosave + Reset confirm, and `@media print` A4 stylesheet. Added `frontend/e2e/resume-editor.spec.ts`.
+- **Tested:** Backend `pytest tests/test_resume_tailor.py tests/test_resume_optimizer.py`: 12 passed. Frontend `npm run lint`, `tsc --noEmit`, `npm run build`, and Playwright (`e2e/resume-editor.spec.ts`, `tests/ft-talent-resume.spec.ts`, `tests/ft-resume-ats-tailor.spec.ts`) run.
+- **Cut or partial:** None.
+- **Differs from the report?** No.
+
+---
+
+- **Date:** 2026-12-08
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Readiness counts completed actions and pitch practice as evidence (Prompt G, migration 0033); FR-2, FR-3, FR-27.
+- **Built:**
+  - **Backend:** Added reversible migration `0033_action_items_dimension.py` (`action_items.dimension String(40)`), updated `ActionItem` (`backend/app/feature_models.py`), `ActionItemRead` (`backend/app/feature_schemas.py`), `_action_item_read` (`backend/app/routes/founders.py`), and `test_migrations.py` head check (`"0033"`). Added `sync_readiness_action_items`, `_collect_readiness_evidence` (capped at 20 completed items + pitch sessions since previous score), `since_last_score` (`SinceLastScoreRead`), and `READINESS_PROMPT_VERSION = "v1+evidence-v2"` with `"Founder-reported progress since last score"` prompt block and `evidence_hash` in cache payload (`backend/app/routes/intelligence.py`). Added `backend/tests/test_readiness_evidence.py`.
+  - **Frontend:** Extended `frontend/src/types/founder.ts` and `frontend/src/lib/readiness.ts`, added dimension `Badge` on `ActionPlanCard.tsx`, and added `"Since your last score"` card, `"Recalculate with my progress"` button, self-reported honesty caption, profile-unchanged/evidence-unused hints, and `"Reflects completed action"` badge on `founder/readiness/page.tsx`. Added `frontend/e2e/readiness-progress.spec.ts`.
+- **Tested:** Backend `pytest tests/test_migrations.py tests/test_action_items.py tests/test_readiness_evidence.py tests/test_intelligence.py`; Frontend `npm run lint`, `tsc --noEmit`, `npm run build`, and Playwright `e2e/readiness-progress.spec.ts`.
+- **Cut or partial:** None.
+- **Differs from the report?** Yes: `action_items` adds nullable `dimension` column (`0033`), and `ReadinessRead` adds `since_last_score` and readiness prompts include founder-reported completed actions and pitch sessions as self-reported context.

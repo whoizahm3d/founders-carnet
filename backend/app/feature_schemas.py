@@ -235,17 +235,29 @@ class ReadinessResult(BaseModel):
         return self
 
 
+class SinceLastScoreRead(BaseModel):
+    previous_score: float
+    overall_delta: float
+    dimension_deltas: dict[str, int]
+    completed_actions_count: int
+    practice_sessions_count: int
+    profile_changed_since_last_score: bool
+    evidence_used: bool
+
+
 class ReadinessRead(BaseModel):
     id: int
     startup_id: int
     rubric_version: str
     result: ReadinessResult
+    since_last_score: SinceLastScoreRead | None = None
     created_at: datetime
 
 
 class ReadinessScore(BaseModel):
     score: int = Field(ge=1, le=5)
     reasoning: str = Field(min_length=1, max_length=1200)
+    next_action: str | None = Field(default=None, max_length=500)
 
 
 class PitchTurnResult(BaseModel):
@@ -297,6 +309,7 @@ class ActionItemRead(BaseModel):
     session_id: int | None = None
     session_persona: str | None = None
     text: str
+    dimension: str | None = None
     status: Literal["todo", "done"]
     created_at: datetime
     completed_at: datetime | None = None

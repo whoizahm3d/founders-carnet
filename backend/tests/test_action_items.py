@@ -165,3 +165,37 @@ def test_action_items_create_list_patch_ownership_and_no_duplicates():
         headers=headers_b,
     )
     assert other_sync.status_code == 404
+
+
+def test_extract_session_action_texts_skips_low_score_reasoning_and_keeps_imperatives():
+    from app.routes.intelligence import extract_session_action_texts
+
+    scores = {
+        "clarity": {
+            "score": 2,
+            "reasoning": "The founder admitted they had no pricing model.",
+            "next_action": "Write a one-page pricing sheet for your pilot customers.",
+        },
+        "confidence": {
+            "score": 2,
+            "reasoning": "The founder sounded hesitant when asked about churn.",
+            "next_action": None,
+        },
+        "evidence": {
+            "score": 1,
+            "reasoning": "The founder cited no customer interviews.",
+        },
+        "summary": {
+            "next_steps": [
+                "Talk to five pilot users about renewal terms.",
+                "Write a one-page pricing sheet for your pilot customers.",
+            ]
+        },
+    }
+
+    texts = extract_session_action_texts(scores)
+    assert texts == [
+        "Talk to five pilot users about renewal terms.",
+        "Write a one-page pricing sheet for your pilot customers.",
+    ]
+    assert all("admitted" not in t and "hesitant" not in t and "cited" not in t for t in texts)

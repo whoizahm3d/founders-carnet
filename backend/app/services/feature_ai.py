@@ -52,9 +52,12 @@ def get_gateway() -> GeminiGateway:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="AI service is not configured",
         )
+    configured_models = list(
+        dict.fromkeys([*settings.gemini_models, *settings.gemini_fallback_models])
+    )
     return GeminiGateway(
         api_key=settings.gemini_api_key.get_secret_value(),
-        models=settings.gemini_models,
+        models=configured_models,
         request_timeout_ms=settings.gemini_request_timeout_ms,
         cache=StructuredResponseDiskCache(settings.llm_cache_dir),
         call_log_writer=write_gateway_call_log,

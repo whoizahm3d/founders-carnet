@@ -1020,7 +1020,16 @@ export default function FounderDashboardPage() {
           </div>
 
           {/* My action plan */}
-          <ActionPlanCard title="My action plan" />
+          <div className="space-y-2">
+            <ActionPlanCard title="My action plan" />
+            <p className="font-sans text-sm text-white/80">
+              Finished some actions?{' '}
+              <Link href="/founder/profile" className="underline hover:text-white">
+                Update your profile
+              </Link>
+              , then recalculate your readiness score.
+            </p>
+          </div>
 
           {/* 5. Match Preview Section */}
           <section aria-label="Recommended matches" className="space-y-6 pt-4">

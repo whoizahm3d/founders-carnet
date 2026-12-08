@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Card, FormMessage, Spinner } from '@/components/ui';
+import { Badge, Button, Card, FormMessage, Spinner } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
+import { formatDimensionLabel } from '@/lib/readiness';
 import type { ActionItemRead, ActionItemStatus } from '@/types/founder';
 
 export interface ActionPlanCardProps {
@@ -263,10 +264,17 @@ export function ActionPlanCard({ sessionId, title }: ActionPlanCardProps) {
                           >
                             {item.text}
                           </span>
-                          <span className="text-xs text-text-secondary block mt-1">
-                            Created {createdLabel}
-                            {isDone && completedLabel ? ` · Completed ${completedLabel}` : ''}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-2 mt-1">
+                            {item.dimension && (
+                              <Badge variant="outlined">
+                                {formatDimensionLabel(item.dimension)}
+                              </Badge>
+                            )}
+                            <span className="text-xs text-text-secondary">
+                              Created {createdLabel}
+                              {isDone && completedLabel ? ` · Completed ${completedLabel}` : ''}
+                            </span>
+                          </div>
                         </div>
                       </label>
                     </li>

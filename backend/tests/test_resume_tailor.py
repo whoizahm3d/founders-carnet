@@ -9,6 +9,7 @@ from app.resume_schemas import (
     AtsCheckItem,
     BulletRewrite,
     KeywordMatchResult,
+    PriorityFixItem,
     ResumeLineSuggestion,
     ResumeOptimizationResult,
     TailoredResumeResult,
@@ -151,10 +152,32 @@ def test_tailor_resume_valid_jd_short_jd_422_and_ownership(tmp_path, monkeypatch
                 ),
             ],
             summary_suggestion="Backend engineer experienced in FastAPI, PostgreSQL, and automated pytest suites.",
+            summary_detail=PriorityFixItem(
+                priority="medium",
+                what="Your top summary does not name your core backend stack.",
+                why="Recruiters scan the first three lines before reading experience bullets.",
+                how="Open with your role, years of experience, and primary tools.",
+            ),
             priority_fixes=[
-                "Add Redis and Docker experience only if you have used them in production.",
-                "Include measurable transaction or test counts in bullet points.",
-                "Keep standard single-column formatting.",
+                PriorityFixItem(
+                    priority="high",
+                    what="Quantifiable metrics are missing from settlement bullets.",
+                    why="Recruiters and ATS filters look for scale and scope.",
+                    how="Add verified transaction or test counts where you have them.",
+                    example="Before: Built microservices -> After: Built FastAPI microservices for [add number] daily requests",
+                ),
+                PriorityFixItem(
+                    priority="medium",
+                    what="Job description mentions Redis and Docker.",
+                    why="Missing tools lower keyword match.",
+                    how="Include Redis and Docker only if you have used them in production.",
+                ),
+                PriorityFixItem(
+                    priority="low",
+                    what="Keep standard single-column formatting.",
+                    why="Tables and multi-column layouts can scramble text extraction.",
+                    how="Use plain headings and standard bullet lists.",
+                ),
             ],
         )
 
@@ -214,6 +237,28 @@ def test_tailor_resume_valid_jd_short_jd_422_and_ownership(tmp_path, monkeypatch
             assert hist.json()[0]["tailored_result"] is not None
             assert hist.json()[0]["job_description"] == valid_jd
         finally:
-            app.dependency_overrides.clear()
+            app.dependency_overrides.pop(get_gateway, None)
     finally:
         get_settings.cache_clear()
+
+
+def test_old_shape_tailored_result_without_structured_fields_still_validates():
+    old_payload = {
+        "ats_checks": [
+            {"check": "Single column", "status": "pass", "note": "Plain layout."}
+        ],
+        "keyword_match": None,
+        "bullet_rewrites": [
+            {"before": "Line 1", "after": "Built Line 1", "reason": "Stronger verb."},
+            {"before": "Line 2", "after": "Led Line 2", "reason": "Ownership."},
+            {"before": "Line 3", "after": "Shipped Line 3", "reason": "Outcome."},
+        ],
+        "summary_suggestion": "Experienced software engineer.",
+        "priority_fixes": ["Add measurable outcomes.", "Keep single-column layout."],
+    }
+    validated = TailoredResumeResult.model_validate(old_payload)
+    assert validated.priority_fixes == [
+        "Add measurable outcomes.",
+        "Keep single-column layout.",
+    ]
+    assert validated.summary_detail is None

@@ -1,4 +1,5 @@
 import { api, ApiError } from '@/lib/api';
+import { getRoleDisplayLabel } from '@/lib/roles';
 import { authStorage, mapBackendUser, setAuthMethod } from '@/lib/auth';
 import type { BackendUserRead, User } from '@/types/auth';
 
@@ -187,7 +188,14 @@ export function oauthErrorMessage(err: unknown, provider?: OAuthProvider): strin
     if (err.status === 429) {
       return 'Too many requests. Please wait a moment and try again.';
     }
-    if (err.status === 409 || err.status === 401) {
+    if (err.status === 409) {
+      if (err.code === 'account_exists' && typeof err.data?.role === 'string') {
+        const existingRole = getRoleDisplayLabel(err.data.role);
+        return `An account with this email already exists as ${existingRole}. Sign in instead, or register here with a different email.`;
+      }
+      return err.detail || 'Sign-in could not be completed. Please try again.';
+    }
+    if (err.status === 401) {
       return err.detail || 'Sign-in could not be completed. Please try again.';
     }
     if (err.status === 400) {

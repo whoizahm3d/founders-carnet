@@ -107,7 +107,13 @@ def test_oauth_requires_verified_email_and_rejects_cross_role_link(monkeypatch):
     )
     conflict = _sign_in("github", "talent", _state("github"))
     assert conflict.status_code == 409
-    assert conflict.json() == {"detail": "OAuth email belongs to another role"}
+    assert conflict.json() == {
+        "detail": {
+            "code": "account_exists",
+            "role": "founder",
+            "message": "OAuth email belongs to another role",
+        }
+    }
 
 
 def test_oauth_links_same_role_email_and_reuses_identity(monkeypatch):
@@ -214,7 +220,13 @@ def test_oauth_never_links_an_admin_account(monkeypatch):
 
     response = _sign_in("google", "founder", _state("google"))
     assert response.status_code == 409
-    assert response.json() == {"detail": "OAuth email belongs to another role"}
+    assert response.json() == {
+        "detail": {
+            "code": "account_exists",
+            "role": "admin",
+            "message": "OAuth email belongs to another role",
+        }
+    }
 
 
 def test_public_oauth_routes_reject_admin_role(monkeypatch):

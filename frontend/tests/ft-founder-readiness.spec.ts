@@ -220,7 +220,7 @@ test.describe('Founder readiness score page', () => {
     await page.goto('/founder/readiness');
     await expect(page.locator('text=3.4 / 5')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Recalculate score' }).click();
+    await page.getByRole('button', { name: 'Recalculate with my progress' }).click();
 
     await expect(page.getByRole('status')).toContainText('Readiness score updated successfully.');
     // Score should now be 5.0 / 5
@@ -255,7 +255,7 @@ test.describe('Founder readiness score page', () => {
     });
 
     await page.goto('/founder/readiness');
-    await page.getByRole('button', { name: 'Recalculate score' }).click();
+    await page.getByRole('button', { name: 'Recalculate with my progress' }).click();
 
     await expect(page.getByRole('alert').filter({ hasText: 'Too many requests' })).toContainText(
       'Too many requests. Please wait a moment before running another assessment.'
@@ -290,7 +290,7 @@ test.describe('Founder readiness score page', () => {
     });
 
     await page.goto('/founder/readiness');
-    await page.getByRole('button', { name: 'Recalculate score' }).click();
+    await page.getByRole('button', { name: 'Recalculate with my progress' }).click();
 
     await expect(page.getByRole('alert').filter({ hasText: 'Readiness assessment could not be generated' })).toContainText(
       'Readiness assessment could not be generated. Please try again later.'
@@ -325,7 +325,7 @@ test.describe('Founder readiness score page', () => {
     });
 
     await page.goto('/founder/readiness');
-    await page.getByRole('button', { name: 'Recalculate score' }).click();
+    await page.getByRole('button', { name: 'Recalculate with my progress' }).click();
 
     await expect(page.getByRole('alert').filter({ hasText: 'Service is temporarily unavailable' })).toContainText(
       'Service is temporarily unavailable. Please try again shortly.'

@@ -114,6 +114,7 @@ export interface DimensionResult {
   score: number; // 1 to 5
   reasoning: string;
   next_action: string;
+  cites_evidence?: boolean;
 }
 
 export interface ReadinessResult {
@@ -121,11 +122,22 @@ export interface ReadinessResult {
   rubric_version: 'readiness-v1';
 }
 
+export interface SinceLastScoreRead {
+  previous_score: number;
+  overall_delta: number;
+  dimension_deltas: Record<string, number>;
+  completed_actions_count: number;
+  practice_sessions_count: number;
+  profile_changed_since_last_score: boolean;
+  evidence_used: boolean;
+}
+
 export interface ReadinessRead {
   id: number;
   startup_id: number;
   rubric_version: string;
   result: ReadinessResult;
+  since_last_score?: SinceLastScoreRead | null;
   created_at: string;
 }
 
@@ -211,6 +223,7 @@ export interface ActionItemRead {
   session_id: number | null;
   session_persona: string | null;
   text: string;
+  dimension?: string | null;
   status: ActionItemStatus;
   created_at: string;
   completed_at: string | null;

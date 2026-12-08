@@ -278,6 +278,7 @@ class JobListing(Base):
     employment_type: Mapped[str] = mapped_column(String(20), nullable=False)
     location: Mapped[str] = mapped_column(String(255), nullable=False)
     is_remote: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    screening_questions: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="open", nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), nullable=False
@@ -330,6 +331,17 @@ class JobApplication(Base):
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     cover_letter: Mapped[str | None] = mapped_column(Text)
+    phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    share_contact: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false"), nullable=False
+    )
+    resume_optimization_id: Mapped[int | None] = mapped_column(
+        ForeignKey("resume_optimizations.id", ondelete="SET NULL"), nullable=True
+    )
+    answers: Mapped[list[dict[str, str]] | None] = mapped_column(JSON, nullable=True)
+    profile_snapshot: Mapped[dict[str, object] | None] = mapped_column(
+        JSON, nullable=True
+    )
     status: Mapped[str] = mapped_column(String(20), default="submitted", nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), nullable=False
@@ -579,6 +591,7 @@ class ActionItem(Base):
         ForeignKey("pitch_sessions.id", ondelete="SET NULL"), nullable=True
     )
     text: Mapped[str] = mapped_column(String(500), nullable=False)
+    dimension: Mapped[str | None] = mapped_column(String(40), nullable=True)
     status: Mapped[str] = mapped_column(
         String(10), nullable=False, default="todo", server_default="todo"
     )

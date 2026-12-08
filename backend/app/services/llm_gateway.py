@@ -8,7 +8,7 @@ import re
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from threading import Condition, Lock
-from time import perf_counter
+from time import perf_counter, sleep
 from typing import Any, TypeVar
 from uuid import uuid4
 
@@ -23,7 +23,7 @@ ANSWER_PROMPT_VERSION = "compliance-answer-v2"
 VALIDATION_PROMPT_VERSION = "compliance-grounding-v1"
 GEMINI_REQUEST_TIMEOUT_MS = 30_000
 GEMINI_MAX_ATTEMPTS_PER_MODEL = 2
-GEMINI_RETRY_DELAY_SECONDS = 0.5
+GEMINI_RETRY_DELAY_SECONDS = 1.0
 MAX_COMPLIANCE_EVIDENCE_CHARS = 6_000
 MAX_COMPLIANCE_PROMPT_CHARS = 12_000
 OPERATION_TIMEOUT_OVERRIDES_MS: dict[str, int] = {
@@ -134,6 +134,7 @@ class GeminiGateway:
         request_timeout_ms: int = GEMINI_REQUEST_TIMEOUT_MS,
         cache: StructuredResponseDiskCache | None = None,
         call_log_writer: Callable[[dict[str, object]], None] | None = None,
+        retry_delay_seconds: float = GEMINI_RETRY_DELAY_SECONDS,
     ) -> None:
         if not api_key:
             raise ValueError("Gemini API key is not configured")
@@ -169,6 +170,7 @@ class GeminiGateway:
         self._client = client
         self._cache = cache
         self._call_log_writer = call_log_writer
+        self._retry_delay_seconds = max(0.0, float(retry_delay_seconds))
         self.request_timeout_ms = request_timeout_ms
         self._models = resolved_models
         # _available_models is populated lazily on first use; None means not yet fetched.
@@ -467,60 +469,186 @@ class GeminiGateway:
             if current_model in failed_models:
                 continue
 
-            attempt_number += 1
-            kwargs["model"] = current_model
-            config_dict = dict(kwargs.get("config", {}))
-            _configure_call_config(
-                config_dict,
-                operation=operation,
-                default_timeout_ms=self.request_timeout_ms,
-            )
-            kwargs["config"] = config_dict
-
-            attempt_started = perf_counter()
-            queue_position = 0
-
-            def log_queued(position: int, current_model: str = current_model) -> None:
-                logger.info(
-                    "Gemini request queued request_id=%s operation=%s model=%s queue_position=%d",
-                    request_id,
-                    operation,
-                    current_model,
-                    position,
-                    extra={
-                        **log_context,
-                        "model": current_model,
-                        "queue_position": position,
-                    },
+            for model_attempt in range(1, GEMINI_MAX_ATTEMPTS_PER_MODEL + 1):
+                attempt_number += 1
+                kwargs["model"] = current_model
+                config_dict = dict(kwargs.get("config", {}))
+                _configure_call_config(
+                    config_dict,
+                    operation=operation,
+                    default_timeout_ms=self.request_timeout_ms,
                 )
+                kwargs["config"] = config_dict
 
-            try:
-                with _GENERATION_QUEUE.slot(on_queued=log_queued) as queue_position:
-                    try:
-                        response = self._client.models.generate_content(**kwargs)
-                    except Exception as call_exc:
-                        # Guard: if thinking_config is unsupported by this model or SDK,
-                        # retry immediately without thinking_config so unsupported configs never raise.
-                        if "thinking_config" in config_dict and any(
-                            term in str(call_exc).lower()
-                            for term in ("thinking", "thinking_config", "thinking_budget")
-                        ):
-                            fallback_config = dict(config_dict)
-                            fallback_config.pop("thinking_config", None)
-                            kwargs["config"] = fallback_config
+                attempt_started = perf_counter()
+                queue_position = 0
+
+                def log_queued(position: int, current_model: str = current_model) -> None:
+                    logger.info(
+                        "Gemini request queued request_id=%s operation=%s model=%s queue_position=%d",
+                        request_id,
+                        operation,
+                        current_model,
+                        position,
+                        extra={
+                            **log_context,
+                            "model": current_model,
+                            "queue_position": position,
+                        },
+                    )
+
+                try:
+                    with _GENERATION_QUEUE.slot(on_queued=log_queued) as queue_position:
+                        try:
                             response = self._client.models.generate_content(**kwargs)
-                        else:
-                            raise
-            except Exception as exc:
-                category = classify_provider_error(exc)
-                status_code = _provider_status_code(exc)
-                attempt_elapsed_ms = int((perf_counter() - attempt_started) * 1000)
-                last_exc = exc
-                last_failed_model = current_model
-                last_status_code = status_code
-                last_category = category
-                last_queue_position = queue_position
+                        except Exception as call_exc:
+                            # Guard: if thinking_config is unsupported by this model or SDK,
+                            # retry immediately without thinking_config so unsupported configs never raise.
+                            if "thinking_config" in config_dict and any(
+                                term in str(call_exc).lower()
+                                for term in ("thinking", "thinking_config", "thinking_budget")
+                            ):
+                                fallback_config = dict(config_dict)
+                                fallback_config.pop("thinking_config", None)
+                                kwargs["config"] = fallback_config
+                                response = self._client.models.generate_content(**kwargs)
+                            else:
+                                raise
+                except Exception as exc:
+                    category = classify_provider_error(exc)
+                    status_code = _provider_status_code(exc)
+                    attempt_elapsed_ms = int((perf_counter() - attempt_started) * 1000)
+                    last_exc = exc
+                    last_failed_model = current_model
+                    last_status_code = status_code
+                    last_category = category
+                    last_queue_position = queue_position
 
+                    self._write_call_log(
+                        request_id=request_id,
+                        operation=operation,
+                        model_name=current_model,
+                        prompt_version=prompt_version,
+                        attempt_number=attempt_number,
+                        queue_position=queue_position,
+                        passage_count=passage_count,
+                        approximate_prompt_chars=prompt_chars,
+                        cache_hit=False,
+                        outcome="failure",
+                        failure_category=category,
+                        elapsed_ms=attempt_elapsed_ms,
+                    )
+                    is_transient = (
+                        status_code in {408, 429, 500, 502, 503, 504}
+                        or category in {
+                            "rate_limit_or_quota",
+                            "transient_provider_error",
+                            "local_timeout",
+                            "local_network",
+                            "provider_timeout",
+                        }
+                    )
+                    is_model_unavailable = (
+                        status_code == 404 or category == "model_unavailable"
+                    )
+                    retriable = is_transient or is_model_unavailable
+                    logger.warning(
+                        "Gemini model failed model=%s operation=%s attempt_number=%d "
+                        "status_code=%s failure_category=%s passages=%d "
+                        "approximate_prompt_chars=%d elapsed_ms=%d retriable=%s",
+                        current_model,
+                        operation,
+                        attempt_number,
+                        status_code or "unavailable",
+                        category,
+                        passage_count,
+                        prompt_chars,
+                        attempt_elapsed_ms,
+                        retriable,
+                        exc_info=True,
+                        extra={
+                            **log_context,
+                            "model": current_model,
+                            "attempt_number": attempt_number,
+                            "status_code": status_code,
+                            "failure_category": category,
+                            "elapsed_ms": attempt_elapsed_ms,
+                            "queue_position": queue_position,
+                        },
+                    )
+                    if is_transient and model_attempt < GEMINI_MAX_ATTEMPTS_PER_MODEL:
+                        if self._retry_delay_seconds > 0:
+                            sleep(self._retry_delay_seconds)
+                        continue
+                    if retriable:
+                        failed_models.add(current_model)
+                        remaining = [m for m in models_to_try if m not in failed_models]
+                        if remaining:
+                            logger.warning(
+                                "Gemini fallback selected model=%s next_model=%s operation=%s attempt_number=%d "
+                                "status_code=%s failure_category=%s passages=%d "
+                                "approximate_prompt_chars=%d elapsed_ms=%d",
+                                current_model,
+                                remaining[0],
+                                operation,
+                                attempt_number,
+                                status_code or "unavailable",
+                                category,
+                                passage_count,
+                                prompt_chars,
+                                attempt_elapsed_ms,
+                                extra={
+                                    **log_context,
+                                    "model": current_model,
+                                    "next_model": remaining[0],
+                                    "attempt_number": attempt_number,
+                                    "status_code": status_code,
+                                    "failure_category": category,
+                                    "elapsed_ms": attempt_elapsed_ms,
+                                    "queue_position": queue_position,
+                                },
+                            )
+                            break
+                        else:
+                            elapsed_ms = int((perf_counter() - operation_started) * 1000)
+                            logger.warning(
+                                "Gemini all models exhausted after %d attempts operation=%s elapsed_ms=%d",
+                                len(failed_models),
+                                operation,
+                                elapsed_ms,
+                            )
+                    # Non-retriable or no more models to try.
+                    try:
+                        exc._carnet_generation_failure_logged = True
+                    except (AttributeError, TypeError):
+                        pass
+                    elapsed_ms = int((perf_counter() - operation_started) * 1000)
+                    logger.exception(
+                        "Gemini generation failed model=%s operation=%s attempt_number=%d "
+                        "status_code=%s failure_category=%s passages=%d "
+                        "approximate_prompt_chars=%d elapsed_ms=%d",
+                        current_model,
+                        operation,
+                        attempt_number,
+                        status_code or "unavailable",
+                        category,
+                        passage_count,
+                        prompt_chars,
+                        elapsed_ms,
+                        extra={
+                            **log_context,
+                            "model": current_model,
+                            "attempt_number": attempt_number,
+                            "status_code": status_code,
+                            "failure_category": category,
+                            "elapsed_ms": elapsed_ms,
+                            "queue_position": queue_position,
+                        },
+                    )
+                    raise
+
+                attempt_elapsed_ms = int((perf_counter() - attempt_started) * 1000)
+                elapsed_ms = int((perf_counter() - operation_started) * 1000)
                 self._write_call_log(
                     request_id=request_id,
                     operation=operation,
@@ -531,97 +659,18 @@ class GeminiGateway:
                     passage_count=passage_count,
                     approximate_prompt_chars=prompt_chars,
                     cache_hit=False,
-                    outcome="failure",
-                    failure_category=category,
+                    outcome="success",
+                    failure_category=None,
                     elapsed_ms=attempt_elapsed_ms,
                 )
-                retriable = (
-                    status_code in {404, 429, 503}
-                    or category in {
-                        "model_unavailable",
-                        "rate_limit_or_quota",
-                        "transient_provider_error",
-                        "local_timeout",
-                        "local_network",
-                        "provider_timeout",
-                    }
-                )
-                logger.warning(
-                    "Gemini model failed model=%s operation=%s attempt_number=%d "
-                    "status_code=%s failure_category=%s passages=%d "
-                    "approximate_prompt_chars=%d elapsed_ms=%d retriable=%s",
+                logger.info(
+                    "Gemini generation completed request_id=%s model=%s operation=%s attempt_number=%d "
+                    "queue_position=%d passages=%d approximate_prompt_chars=%d elapsed_ms=%d",
+                    request_id,
                     current_model,
                     operation,
                     attempt_number,
-                    status_code or "unavailable",
-                    category,
-                    passage_count,
-                    prompt_chars,
-                    attempt_elapsed_ms,
-                    retriable,
-                    exc_info=True,
-                    extra={
-                        **log_context,
-                        "model": current_model,
-                        "attempt_number": attempt_number,
-                        "status_code": status_code,
-                        "failure_category": category,
-                        "elapsed_ms": attempt_elapsed_ms,
-                        "queue_position": queue_position,
-                    },
-                )
-                if retriable:
-                    failed_models.add(current_model)
-                    remaining = [m for m in models_to_try if m not in failed_models]
-                    if remaining:
-                        logger.warning(
-                            "Gemini fallback selected model=%s next_model=%s operation=%s attempt_number=%d "
-                            "status_code=%s failure_category=%s passages=%d "
-                            "approximate_prompt_chars=%d elapsed_ms=%d",
-                            current_model,
-                            remaining[0],
-                            operation,
-                            attempt_number,
-                            status_code or "unavailable",
-                            category,
-                            passage_count,
-                            prompt_chars,
-                            attempt_elapsed_ms,
-                            extra={
-                                **log_context,
-                                "model": current_model,
-                                "next_model": remaining[0],
-                                "attempt_number": attempt_number,
-                                "status_code": status_code,
-                                "failure_category": category,
-                                "elapsed_ms": attempt_elapsed_ms,
-                                "queue_position": queue_position,
-                            },
-                        )
-                        continue
-                    else:
-                        elapsed_ms = int((perf_counter() - operation_started) * 1000)
-                        logger.warning(
-                            "Gemini all models exhausted after %d attempts operation=%s elapsed_ms=%d",
-                            len(failed_models),
-                            operation,
-                            elapsed_ms,
-                        )
-                # Non-retriable or no more models to try.
-                try:
-                    exc._carnet_generation_failure_logged = True
-                except (AttributeError, TypeError):
-                    pass
-                elapsed_ms = int((perf_counter() - operation_started) * 1000)
-                logger.exception(
-                    "Gemini generation failed model=%s operation=%s attempt_number=%d "
-                    "status_code=%s failure_category=%s passages=%d "
-                    "approximate_prompt_chars=%d elapsed_ms=%d",
-                    current_model,
-                    operation,
-                    attempt_number,
-                    status_code or "unavailable",
-                    category,
+                    queue_position,
                     passage_count,
                     prompt_chars,
                     elapsed_ms,
@@ -629,50 +678,11 @@ class GeminiGateway:
                         **log_context,
                         "model": current_model,
                         "attempt_number": attempt_number,
-                        "status_code": status_code,
-                        "failure_category": category,
                         "elapsed_ms": elapsed_ms,
                         "queue_position": queue_position,
                     },
                 )
-                raise
-
-            attempt_elapsed_ms = int((perf_counter() - attempt_started) * 1000)
-            elapsed_ms = int((perf_counter() - operation_started) * 1000)
-            self._write_call_log(
-                request_id=request_id,
-                operation=operation,
-                model_name=current_model,
-                prompt_version=prompt_version,
-                attempt_number=attempt_number,
-                queue_position=queue_position,
-                passage_count=passage_count,
-                approximate_prompt_chars=prompt_chars,
-                cache_hit=False,
-                outcome="success",
-                failure_category=None,
-                elapsed_ms=attempt_elapsed_ms,
-            )
-            logger.info(
-                "Gemini generation completed request_id=%s model=%s operation=%s attempt_number=%d "
-                "queue_position=%d passages=%d approximate_prompt_chars=%d elapsed_ms=%d",
-                request_id,
-                current_model,
-                operation,
-                attempt_number,
-                queue_position,
-                passage_count,
-                prompt_chars,
-                elapsed_ms,
-                extra={
-                    **log_context,
-                    "model": current_model,
-                    "attempt_number": attempt_number,
-                    "elapsed_ms": elapsed_ms,
-                    "queue_position": queue_position,
-                },
-            )
-            return response
+                return response
 
         # All models exhausted.
         elapsed_ms = int((perf_counter() - operation_started) * 1000)

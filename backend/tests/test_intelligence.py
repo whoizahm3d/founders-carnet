@@ -766,7 +766,7 @@ def test_readiness_stores_all_seven_dimensions_and_history():
         "scalability",
     }
     request = fake_gateway.readiness_requests[-1]
-    assert request["prompt_version"] == "v1"
+    assert request["prompt_version"] == "v1+evidence-v2"
     assert "rubric_version: v1" in request["system_instruction"]
     assert "rubric_version to exactly readiness-v1" in request["output_instruction"]
     assert request["fixup_fields"] == {"rubric_version": "readiness-v1"}

@@ -197,8 +197,17 @@ def _sign_in(
                     ),
                 },
             )
-        if not user.is_active or user.role != role:
+        if not user.is_active:
             raise HTTPException(status_code=409, detail="OAuth identity cannot be used for this role")
+        if user.role != role:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "account_exists",
+                    "role": user.role,
+                    "message": "OAuth email belongs to another role",
+                },
+            )
         if user.email_verified_at is None:
             issue_and_send_verification(session, user)
         response.status_code = status.HTTP_200_OK
@@ -235,7 +244,14 @@ def _sign_in(
         if not existing.is_active:
             raise HTTPException(status_code=409, detail="OAuth identity cannot be linked")
         if existing.role != role or existing.role == "admin":
-            raise HTTPException(status_code=409, detail="OAuth email belongs to another role")
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "account_exists",
+                    "role": existing.role,
+                    "message": "OAuth email belongs to another role",
+                },
+            )
         if session.scalar(
             select(OAuthIdentity.id).where(
                 OAuthIdentity.user_id == existing.id,

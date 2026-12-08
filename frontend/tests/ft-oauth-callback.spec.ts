@@ -276,6 +276,34 @@ test.describe('OAuth callback flow', () => {
     );
   });
 
+  test('409 account_exists response displays role-aware message in alert', async ({ page }) => {
+    await seedOAuthPending(page, PENDING_GOOGLE_FOUNDER);
+
+    await page.route('**/api/v1/auth/google/founder', async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            detail: {
+              code: 'account_exists',
+              role: 'mentor',
+              message: 'OAuth email belongs to another role',
+            },
+          }),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.goto('/auth/callback/google?code=auth-code-999&state=valid-state-1234567890');
+
+    await expect(page.locator('[role="alert"]').filter({ hasText: /\S/ }).first()).toContainText(
+      'An account with this email already exists as Mentor. Sign in instead, or register here with a different email.'
+    );
+  });
+
   test('503 response displays provider unavailable message', async ({ page }) => {
     await seedOAuthPending(page, PENDING_GOOGLE_FOUNDER);
 
