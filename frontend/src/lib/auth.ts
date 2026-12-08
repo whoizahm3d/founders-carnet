@@ -88,6 +88,14 @@ export const authStorage = {
               ? parsed.has_photo
               : false,
         photoUrl: parsed.photoUrl ?? parsed.photo_url ?? null,
+        onboardingSeenAt:
+          parsed.onboardingSeenAt !== undefined
+            ? parsed.onboardingSeenAt
+            : (parsed.onboarding_seen_at ?? null),
+        tourCompletedAt:
+          parsed.tourCompletedAt !== undefined
+            ? parsed.tourCompletedAt
+            : (parsed.tour_completed_at ?? null),
       };
     } catch {
       return null;
@@ -139,6 +147,8 @@ export function mapBackendUser(backendUser: BackendUserRead): User {
     emailVerified: backendUser.email_verified ?? true,
     hasPhoto: backendUser.has_photo ?? false,
     photoUrl: backendUser.photo_url ?? null,
+    onboardingSeenAt: backendUser.onboarding_seen_at ?? null,
+    tourCompletedAt: backendUser.tour_completed_at ?? null,
   };
 }
 
@@ -354,6 +364,42 @@ export async function updateProfileNameApi(fullName: string): Promise<User> {
   const updated = await api.patch<BackendUserRead>(
     '/users/me',
     { full_name: fullName.trim() },
+    { token, skipAuthRedirect: true }
+  );
+  const mapped = mapBackendUser(updated);
+  if (token) {
+    authStorage.setSession(token, mapped, authStorage.isRemembered());
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('carnet:auth-updated'));
+    }
+  }
+  return mapped;
+}
+
+export type OnboardingEvent = 'seen' | 'tour_completed' | 'tour_dismissed';
+
+export async function recordOnboardingEventApi(event: OnboardingEvent): Promise<User> {
+  const token = authStorage.getToken();
+  const updated = await api.post<BackendUserRead>(
+    '/users/me/onboarding',
+    { event },
+    { token, skipAuthRedirect: true }
+  );
+  const mapped = mapBackendUser(updated);
+  if (token) {
+    authStorage.setSession(token, mapped, authStorage.isRemembered());
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('carnet:auth-updated'));
+    }
+  }
+  return mapped;
+}
+
+export async function resetOnboardingTourApi(): Promise<User> {
+  const token = authStorage.getToken();
+  const updated = await api.post<BackendUserRead>(
+    '/users/me/onboarding/reset',
+    {},
     { token, skipAuthRedirect: true }
   );
   const mapped = mapBackendUser(updated);

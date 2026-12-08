@@ -44,6 +44,12 @@ class User(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     deletion_requested_at: Mapped[datetime | None] = mapped_column(DateTime)
     deletion_scheduled_for: Mapped[datetime | None] = mapped_column(DateTime)
+    onboarding_seen_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    tour_completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(default=func.now(), nullable=False)
 
     @property

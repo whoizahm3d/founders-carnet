@@ -497,6 +497,7 @@ export default function FounderDashboardPage() {
   };
 
   const pendingActionsCount = nextActions.filter((a) => !a.completed).length;
+  const [isFirstVisit] = useState(() => !user?.onboardingSeenAt);
   const firstName = user?.fullName ? user.fullName.split(' ')[0] : 'Startup founder';
   const companyName = startup?.name;
   const sectorAndStage = startup
@@ -598,8 +599,11 @@ export default function FounderDashboardPage() {
       {/* 2. Hero Greeting Section */}
       <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-2">
         <div className="space-y-3 max-w-3xl">
-          <h1 className="font-sans text-3xl sm:text-4xl lg:text-5xl tracking-tight text-white font-bold leading-tight">
-            Welcome back,{' '}
+          <h1
+            data-tour="dashboard-welcome"
+            className="font-sans text-3xl sm:text-4xl lg:text-5xl tracking-tight text-white font-bold leading-tight"
+          >
+            {isFirstVisit ? 'Welcome' : 'Welcome back'},{' '}
             <span className="font-serif italic font-normal text-[#F5C842]">
               {firstName}
             </span>

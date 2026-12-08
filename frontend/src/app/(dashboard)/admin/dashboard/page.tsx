@@ -229,6 +229,7 @@ export default function AdminDashboardPage() {
   const appealsCount = appealsQueue?.length ?? 0;
   const decisionsCount = decisions?.length ?? 0;
 
+  const [isFirstVisit] = useState(() => !user?.onboardingSeenAt);
   const displayName = user?.fullName || 'Maryam Siddiqui';
   const firstName = displayName.split(' ')[0] || 'Maryam';
   const completion = computeProfileCompletion({ role: 'admin', user });
@@ -406,7 +407,7 @@ export default function AdminDashboardPage() {
   };
 
   const renderAppealsQueueSection = () => (
-    <section aria-labelledby="appeals-heading" className="flex flex-col space-y-6 w-full">
+    <section data-tour="admin-appeals" aria-labelledby="appeals-heading" className="flex flex-col space-y-6 w-full">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-3 flex-wrap">
           <h2
@@ -601,6 +602,7 @@ export default function AdminDashboardPage() {
 
       {/* 2. Hero Greeting Section */}
       <section
+        data-tour="dashboard-welcome"
         aria-labelledby="admin-welcome-heading"
         className="flex flex-col gap-4 text-white"
       >
@@ -609,7 +611,7 @@ export default function AdminDashboardPage() {
             id="admin-welcome-heading"
             className="text-4xl sm:text-5xl font-bold tracking-tight text-white leading-tight font-sans"
           >
-            Welcome back,{' '}
+            {isFirstVisit ? 'Welcome' : 'Welcome back'},{' '}
             <span className="font-serif italic font-normal text-carnet-yellow">
               {firstName}
             </span>
@@ -720,7 +722,7 @@ export default function AdminDashboardPage() {
 
       {/* VIEW A: ACTIVE QUEUE (STARTUP QUEUE + PROFILE QUEUE) */}
       {viewMode === 'active' && (
-        <div className="space-y-10">
+        <div data-tour="admin-review-queues" className="space-y-10">
           {/* Section 1: Startup verification queue */}
           <section
             aria-labelledby="startups-queue-heading"
@@ -1167,6 +1169,7 @@ export default function AdminDashboardPage() {
 
       {/* 5. Platform Statistics */}
       <section
+        data-tour="admin-platform-stats"
         aria-labelledby="stats-heading"
         className="rounded-card bg-card border border-hairline p-6 sm:p-8 space-y-6 shadow-sm"
       >

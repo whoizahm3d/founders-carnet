@@ -75,6 +75,7 @@ function formatApiError(err: unknown, fallback: string): string {
 
 export default function MentorDashboardPage() {
   const { user, isLoading: authLoading } = useAuth();
+  const [isFirstVisit] = useState(() => !user?.onboardingSeenAt);
 
   const [ecosystemProfile, setEcosystemProfile] = useState<EcosystemProfileRead | null>(null);
   const [matches, setMatches] = useState<MatchRead[] | null>(null);
@@ -312,13 +313,13 @@ export default function MentorDashboardPage() {
       </div>
 
       {/* Hero greeting */}
-      <section aria-labelledby="mentor-welcome-heading" className="flex flex-col gap-4 text-white">
+      <section data-tour="dashboard-welcome" aria-labelledby="mentor-welcome-heading" className="flex flex-col gap-4 text-white">
         <div className="flex flex-col gap-2 max-w-3xl">
           <h1
             id="mentor-welcome-heading"
             className="text-4xl sm:text-5xl font-bold tracking-tight text-white leading-tight font-sans"
           >
-            Welcome back,{' '}
+            {isFirstVisit ? 'Welcome' : 'Welcome back'},{' '}
             <span className="font-serif italic font-normal text-carnet-yellow">{firstName}</span>
           </h1>
           <p className="font-sans text-base sm:text-lg text-white/90 leading-relaxed">
@@ -336,13 +337,15 @@ export default function MentorDashboardPage() {
         </FormMessage>
       )}
 
-      <ProfileCompletionCard
-        percent={completion.percent}
-        missing={completion.missing}
-        profileHref="/mentor/profile"
-        error={generalError}
-        onRetry={handleRetry}
-      />
+      <div data-tour="dashboard-verification">
+        <ProfileCompletionCard
+          percent={completion.percent}
+          missing={completion.missing}
+          profileHref="/mentor/profile"
+          error={generalError}
+          onRetry={handleRetry}
+        />
+      </div>
 
       {/* VIEW A: ACTIVE DASHBOARD */}
       {viewMode === 'active' && (

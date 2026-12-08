@@ -84,6 +84,8 @@ class UserRead(BaseModel):
     email_verified: bool = False
     has_photo: bool = False
     photo_url: str | None = None
+    onboarding_seen_at: datetime | None = None
+    tour_completed_at: datetime | None = None
 
 
 class TokenResponse(BaseModel):

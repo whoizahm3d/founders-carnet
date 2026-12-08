@@ -25,6 +25,7 @@ import {
 import { AlertCircleIcon, CheckIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
+import { formatResumeFreshnessMessage } from '@/lib/resumePrefill';
 import type {
   EcosystemProfileRead,
   PriorityFixItem,
@@ -543,6 +544,7 @@ export default function TalentResumePage() {
   }, [normalizedFixes]);
 
   const doneCount = normalizedFixes.filter((entry) => doneIndices.includes(entry.idx)).length;
+  const latestFreshness = activeOptimization?.resume_freshness ?? history?.[0]?.resume_freshness;
 
   if (isLoading) {
     return (
@@ -558,6 +560,29 @@ export default function TalentResumePage() {
         title="Resume optimizer"
         subtitle="Tailor your CV to a target role and build an ATS-safe resume."
       />
+
+      {latestFreshness && (
+        <Card variant="white" padding="compact" className="border border-row-line">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <p className="text-sm text-ink">
+              {formatResumeFreshnessMessage(latestFreshness)}
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="min-h-[44px] shrink-0"
+              onClick={() => {
+                const input = document.getElementById('resume-file');
+                input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                input?.focus();
+              }}
+            >
+              Upload updated resume
+            </Button>
+          </div>
+        </Card>
+      )}
 
       {fetchError && (
         <FormMessage variant="error" onRetry={() => window.location.reload()}>

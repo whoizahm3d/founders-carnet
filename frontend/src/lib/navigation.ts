@@ -12,6 +12,10 @@ export interface RoleNavigation {
   items: NavItem[];
 }
 
+export function getNavTourKey(href: string): string {
+  return `nav-${href.replace(/^\/+/, '').replace(/\//g, '-')}`;
+}
+
 export const ROLE_NAVIGATION: Record<UserRole, RoleNavigation> = {
   founder: {
     label: 'Startup founder workspace',

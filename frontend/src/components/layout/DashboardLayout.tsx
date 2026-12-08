@@ -4,15 +4,20 @@ import { useAuth } from '@/context/AuthContext';
 import { ToastProvider } from '@/context/ToastContext';
 import { TopNav } from '@/components/layout/TopNav';
 import { PublicFooter } from '@/components/layout/PublicFooter';
-import { Button, Dialog } from '@/components/ui';
+import { Button, Dialog, Tour } from '@/components/ui';
 import { useInactivityTimeout } from '@/hooks/useInactivityTimeout';
+import { ROLE_TOURS } from '@/lib/tours';
 import { useRouter, usePathname } from 'next/navigation';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { user, isLoading, logout } = useAuth();
+  const { user, isLoading, logout, recordOnboardingEvent } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const seenSentForUserRef = useRef<number | null>(null);
 
   const isVerified = Boolean(user && (user.role === 'admin' || user.emailVerified));
 
@@ -55,6 +60,43 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     }
   }, [user, isLoading, isVerified, pathname, router]);
 
+  const isDashboardPage = Boolean(user && pathname === `/${user.role}/dashboard`);
+
+  // Record first-visit "seen" event once after dashboard renders
+  useEffect(() => {
+    if (isLoading || !user || !isVerified || !isDashboardPage) return;
+    if (user.onboardingSeenAt) return;
+    if (seenSentForUserRef.current === user.id) return;
+    seenSentForUserRef.current = user.id;
+    recordOnboardingEvent('seen').catch(() => {
+      // Non-blocking: ignore transient errors on seen ping
+    });
+  }, [isLoading, user, isVerified, isDashboardPage, recordOnboardingEvent]);
+
+  // Auto-start guided tour once on the role dashboard when tourCompletedAt is null
+  useEffect(() => {
+    if (isLoading || !user || !isVerified || !isDashboardPage) return;
+    if (user.tourCompletedAt) return;
+    const timer = window.setTimeout(() => {
+      setTourOpen(true);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [isLoading, user, isVerified, isDashboardPage]);
+
+  const handleTourComplete = useCallback(() => {
+    setTourOpen(false);
+    recordOnboardingEvent('tour_completed').catch(() => {
+      // Non-blocking
+    });
+  }, [recordOnboardingEvent]);
+
+  const handleTourDismiss = useCallback(() => {
+    setTourOpen(false);
+    recordOnboardingEvent('tour_dismissed').catch(() => {
+      // Non-blocking
+    });
+  }, [recordOnboardingEvent]);
+
   if (isLoading || !user || !isVerified) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -72,12 +114,27 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     <ToastProvider>
       <div className="min-h-screen flex flex-col">
         {/* Floating Glass Top Navigation */}
-        <TopNav user={user} onLogout={logout} />
+        <TopNav
+          user={user}
+          onLogout={logout}
+          mobileMenuOpen={mobileMenuOpen}
+          onMobileMenuOpenChange={setMobileMenuOpen}
+        />
 
         {/* Main Content Area */}
         <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
           {children}
         </main>
+
+        {tourOpen && isDashboardPage && (
+          <Tour
+            open={tourOpen}
+            steps={ROLE_TOURS[user.role] || []}
+            onComplete={handleTourComplete}
+            onDismiss={handleTourDismiss}
+            onRequestMobileMenu={setMobileMenuOpen}
+          />
+        )}
 
         {/* Footer: compact PublicFooter variant */}
         <PublicFooter variant="compact" />

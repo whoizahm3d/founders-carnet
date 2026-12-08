@@ -1,5 +1,7 @@
 """Account maintenance request and response contracts (FR-22, FR-23)."""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas import UserRead, validate_person_name
@@ -29,7 +31,14 @@ class VerificationStatusRead(BaseModel):
     can_appeal: bool = False
 
 
+class OnboardingEventRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    event: Literal["seen", "tour_completed", "tour_dismissed"]
+
+
 __all__ = [
+    "OnboardingEventRequest",
     "PasswordChangeWrite",
     "UserProfileUpdate",
     "UserRead",
