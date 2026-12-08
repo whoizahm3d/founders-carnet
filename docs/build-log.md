@@ -2065,3 +2065,15 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** Backend `pytest tests/test_migrations.py tests/test_jobs.py`: 11 passed. Frontend `npm run lint`, `tsc --noEmit`, `npm run build`: all passed; Playwright `e2e/job-application.spec.ts`, `e2e/founder-jobs.spec.ts`, `tests/ft-talent-jobs.spec.ts` run.
 - **Cut or partial:** None.
 - **Differs from the report?** Yes: `job_listings` adds `screening_questions` and `job_applications` adds `phone`, `share_contact`, `resume_optimization_id`, `answers`, `profile_snapshot`, plus `PATCH /api/v1/jobs/applications/{id}/withdraw` (contact details are shared per application only when `share_contact` is true, distinct from matching's mutual-acceptance rule).
+
+---
+
+- **Date:** 2026-12-08
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Resume page rebuild (Prompt H: structured priority fixes, editable ATS-safe resume, live preview, print-to-PDF); FR-5, NFR-7, NFR-19.
+- **Built:**
+  - **Backend:** Added `PriorityFixItem` (`priority`, `what`, `why`, `how`, `example`) and `summary_detail` to `TailoredResumeResult` (`backend/app/resume_schemas.py`), keeping `list[PriorityFixItem | str]` and `"warn"` on `AtsCheckItem` for backward compatibility with old rows (no migration). Bumped `RESUME_PROMPT_VERSION` to `"resume-optimizer-v2"` and updated `_generate_tailored_result` in `backend/app/routes/resumes.py`. Updated `backend/tests/test_resume_tailor.py` with structured and old-shape validation tests.
+  - **Frontend:** Extended `frontend/src/types/talent.ts` (`PriorityFixItem`, `ResumeDraft`, etc.), created `frontend/src/app/(dashboard)/talent/resume/ResumeEditor.tsx`, and rebuilt `talent/resume/page.tsx` + `TalentResume.module.css` with a 5/12 + 7/12 two-column workspace at desktop, mobile `Suggestions | Resume` tabs, priority-grouped fixes with `"Mark as done"` persistence, `"Use this rewrite"` / `"Use this summary"`, `localStorage` draft autosave + Reset confirm, and `@media print` A4 stylesheet. Added `frontend/e2e/resume-editor.spec.ts`.
+- **Tested:** Backend `pytest tests/test_resume_tailor.py tests/test_resume_optimizer.py`: 12 passed. Frontend `npm run lint`, `tsc --noEmit`, `npm run build`, and Playwright (`e2e/resume-editor.spec.ts`, `tests/ft-talent-resume.spec.ts`, `tests/ft-resume-ats-tailor.spec.ts`) run.
+- **Cut or partial:** None.
+- **Differs from the report?** No.

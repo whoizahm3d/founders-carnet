@@ -102,7 +102,7 @@ export interface ResumeSuggestion {
 
 export interface AtsCheckItem {
   check: string;
-  status: 'pass' | 'fix';
+  status: 'pass' | 'warn' | 'fix';
   note: string;
 }
 
@@ -117,12 +117,54 @@ export interface BulletRewrite {
   reason: string;
 }
 
+export type PriorityLevel = 'high' | 'medium' | 'low';
+
+export interface PriorityFixItem {
+  priority: PriorityLevel;
+  what: string;
+  why?: string | null;
+  how?: string | string[] | null;
+  example?: string | null;
+}
+
 export interface TailoredResumeResult {
   ats_checks: AtsCheckItem[];
   keyword_match: KeywordMatchResult | null;
   bullet_rewrites: BulletRewrite[];
   summary_suggestion: string;
-  priority_fixes: string[];
+  summary_detail?: PriorityFixItem | null;
+  priority_fixes: Array<PriorityFixItem | string>;
+}
+
+export interface ResumeExperienceItem {
+  id: string;
+  title: string;
+  company: string;
+  dates: string;
+  bullets: string[];
+}
+
+export interface ResumeEducationItem {
+  id: string;
+  degree: string;
+  institution: string;
+  dates: string;
+}
+
+export interface ResumeProjectItem {
+  id: string;
+  name: string;
+  details: string;
+}
+
+export interface ResumeDraft {
+  name: string;
+  contactLine: string;
+  summary: string;
+  experience: ResumeExperienceItem[];
+  education: ResumeEducationItem[];
+  skillsText: string;
+  projects: ResumeProjectItem[];
 }
 
 /** Response from POST /resumes/optimize and items in GET /resumes/history (FR-5). */

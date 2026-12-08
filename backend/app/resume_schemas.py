@@ -31,7 +31,7 @@ class AtsCheckItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     check: str = Field(min_length=1, max_length=120)
-    status: Literal["pass", "fix"]
+    status: Literal["pass", "warn", "fix"]
     note: str = Field(min_length=1, max_length=400)
 
 
@@ -50,6 +50,16 @@ class BulletRewrite(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
 
 
+class PriorityFixItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    priority: Literal["high", "medium", "low"] = "medium"
+    what: str = Field(min_length=1, max_length=400)
+    why: str | None = Field(default=None, max_length=400)
+    how: str | list[str] | None = Field(default=None)
+    example: str | None = Field(default=None, max_length=600)
+
+
 class TailoredResumeResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -57,7 +67,8 @@ class TailoredResumeResult(BaseModel):
     keyword_match: KeywordMatchResult | None = None
     bullet_rewrites: list[BulletRewrite] = Field(min_length=3, max_length=6)
     summary_suggestion: str = Field(min_length=1, max_length=800)
-    priority_fixes: list[str] = Field(min_length=1, max_length=3)
+    summary_detail: PriorityFixItem | None = None
+    priority_fixes: list[PriorityFixItem | str] = Field(min_length=1, max_length=6)
 
 
 class ResumeOptimizationRead(BaseModel):
