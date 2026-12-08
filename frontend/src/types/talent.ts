@@ -149,8 +149,16 @@ export type ApplicationStatus =
   | 'submitted'
   | 'reviewing'
   | 'shortlisted'
+  | 'accepted'
   | 'rejected'
   | 'withdrawn';
+
+/** Status values accepted by PATCH /api/v1/job-applications/{application_id}. */
+export type ApplicationStatusTransition =
+  | 'reviewing'
+  | 'shortlisted'
+  | 'accepted'
+  | 'rejected';
 
 /** Open or saved job listing contract (GET /api/v1/jobs, GET /api/v1/jobs/saved). */
 export interface JobListingRead {
@@ -163,6 +171,39 @@ export interface JobListingRead {
   location: string;
   is_remote: boolean;
   status: JobListingStatus;
+  applicant_count?: number;
+  created_at: string;
+  updated_at: string | null;
+}
+
+/** Request payload for POST /api/v1/startups/{startup_id}/jobs. */
+export interface JobListingCreate {
+  title: string;
+  description: string;
+  employment_type: EmploymentType;
+  location: string;
+  is_remote: boolean;
+}
+
+/** Request payload for PATCH /api/v1/jobs/{job_id}. */
+export interface JobListingPatch {
+  title?: string;
+  description?: string;
+  employment_type?: EmploymentType;
+  location?: string;
+  is_remote?: boolean;
+  status?: JobListingStatus;
+}
+
+/** Founder job application contract (GET /api/v1/startups/{startup_id}/job-applications, PATCH /api/v1/job-applications/{id}). */
+export interface FounderJobApplicationRead {
+  id: number;
+  job_id: number;
+  candidate_user_id: number;
+  candidate_full_name: string;
+  candidate_email?: string;
+  status: ApplicationStatus;
+  cover_letter: string | null;
   created_at: string;
   updated_at: string | null;
 }

@@ -2038,3 +2038,18 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** Backend `pytest` (`test_config.py`, `test_llm_gateway.py`, `test_feature_ai.py`, `test_action_items.py`, `test_oauth_routes.py`, `test_auth.py`): 81 passed. Frontend `tsc --noEmit`: 0 errors; `npm run lint`: 0 errors; Playwright (`ft-oauth-callback.spec.ts`, `ft-13-to-17-auth-contract.spec.ts`, `ft-readiness-order.spec.ts`): all 17 tests passed (10 in `ft-oauth-callback` + `ft-readiness-order`, 7 in `ft-13-to-17-auth-contract`).
 - **Cut or partial:** None.
 - **Differs from the report?** No.
+
+---
+
+- **Date:** 2026-12-08
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Founder Jobs and Applicants management (Prompt J); FR-6, FR-24, FR-25, NFR-5.
+- **Built:**
+  - Added `{ label: 'Jobs', href: '/founder/jobs' }` to `ROLE_NAVIGATION.founder.items` in `frontend/src/lib/navigation.ts`.
+  - Extended `frontend/src/types/talent.ts` (`accepted` status, `ApplicationStatusTransition`, `JobListingCreate`, `JobListingPatch`, `FounderJobApplicationRead`) and created `frontend/src/lib/jobs.ts` with typed API helpers for founder startups, job listings, and applications.
+  - Built `frontend/src/app/(dashboard)/founder/jobs/page.tsx` + `FounderJobs.module.css`: lists startup jobs via `GET /startups/{id}/jobs` with applicant counts, inline create/edit form (`POST /startups/{id}/jobs`, `PATCH /jobs/{id}`) with client-side validation matching backend limits, close/reopen toggle, delete confirmation dialog (`DELETE /jobs/{id}`), and verified-startup `EmptyState` guard (including 403/404 handling).
+  - Built `frontend/src/app/(dashboard)/founder/jobs/[id]/applicants/page.tsx` + `JobApplicants.module.css`: desktop table and 390px stacked cards, status filter chips with counts, optimistic status transitions (`reviewing`, `shortlisted`, `accepted`, `rejected`, read-only `withdrawn`) with rollback on failure, privacy caption, and no contact details displayed.
+  - Added `frontend/e2e/founder-jobs.spec.ts` and enabled `e2e/**/*.spec.ts` in `frontend/playwright.config.ts`.
+- **Tested:** Playwright `e2e/founder-jobs.spec.ts`: 6 passed across 1440px and 390px viewports; `tsc --noEmit` and `npm run lint` + `npm run build` run after final edits.
+- **Cut or partial:** None.
+- **Differs from the report?** No.

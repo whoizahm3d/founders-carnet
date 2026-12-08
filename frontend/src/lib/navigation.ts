@@ -21,6 +21,7 @@ export const ROLE_NAVIGATION: Record<UserRole, RoleNavigation> = {
       { label: 'Readiness', href: '/founder/readiness' },
       { label: 'Pitch practice', href: '/founder/pitch' },
       { label: 'Feedback', href: '/founder/feedback' },
+      { label: 'Jobs', href: '/founder/jobs' },
       { label: 'Matches', href: '/founder/matches' },
     ],
   },
