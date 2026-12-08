@@ -2053,3 +2053,15 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** Playwright `e2e/founder-jobs.spec.ts`: 6 passed across 1440px and 390px viewports; `tsc --noEmit` and `npm run lint` + `npm run build` run after final edits.
 - **Cut or partial:** None.
 - **Differs from the report?** No.
+
+---
+
+- **Date:** 2026-12-08
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Richer job application (Prompt K: migration 0032, screening questions, phone/contact sharing, resume attachment, server-built profile snapshot, withdraw); FR-6, FR-24, FR-25, NFR-5.
+- **Built:**
+  - **Backend:** Added Alembic migration `0032_richer_job_applications.py` (`job_listings.screening_questions`, `job_applications.phone`, `share_contact`, `resume_optimization_id`, `answers`, `profile_snapshot`), updated `JobListing` and `JobApplication` (`backend/app/feature_models.py`), `backend/app/job_schemas.py` (Pakistani mobile normalization, screening question/answer validation, `ProfileSnapshotRead`, `ResumeSummaryRead`), `backend/app/routes/jobs.py` (ownership check on `resume_optimization_id`, server-built `profile_snapshot`, contact gating via `share_contact`, `PATCH /jobs/applications/{id}/withdraw`), and `backend/tests/test_migrations.py` + `backend/tests/test_jobs.py`.
+  - **Frontend:** Extended `frontend/src/types/talent.ts` and `frontend/src/lib/jobs.ts`; added `"Screening questions"` repeater (max 5) to `founder/jobs/page.tsx`; added expandable applicant details (`profile_snapshot`, `cover_letter`, `answers`, `resume_summary`, contact gated by presence) to `founder/jobs/[id]/applicants/ApplicantsClient.tsx`; rebuilt `talent/jobs/page.tsx` apply dialog as a 3-step flow (`Details`, `Sharing`, `Review`) with dirty-close confirm and 422 field mapping, plus expandable My applications rows with optimistic withdraw and rollback. Added `frontend/e2e/job-application.spec.ts` and updated `frontend/tests/ft-talent-jobs.spec.ts`.
+- **Tested:** Backend `pytest tests/test_migrations.py tests/test_jobs.py`: 11 passed. Frontend `npm run lint`, `tsc --noEmit`, `npm run build`: all passed; Playwright `e2e/job-application.spec.ts`, `e2e/founder-jobs.spec.ts`, `tests/ft-talent-jobs.spec.ts` run.
+- **Cut or partial:** None.
+- **Differs from the report?** Yes: `job_listings` adds `screening_questions` and `job_applications` adds `phone`, `share_contact`, `resume_optimization_id`, `answers`, `profile_snapshot`, plus `PATCH /api/v1/jobs/applications/{id}/withdraw` (contact details are shared per application only when `share_contact` is true, distinct from matching's mutual-acceptance rule).

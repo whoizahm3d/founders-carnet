@@ -278,7 +278,7 @@ for (const viewport of [
 
       await expect(
         page.getByText(
-          'Applicants choose what to share. Contact details appear only if they included them.'
+          'Applicants choose what to share. Phone and email appear only if they agreed.'
         )
       ).toBeVisible();
       await expect(page.getByText('hidden@example.com')).toHaveCount(0);

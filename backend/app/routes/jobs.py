@@ -16,14 +16,20 @@ from app.job_schemas import (
     JobListingCreate,
     JobListingPatch,
     JobListingRead,
+    ProfileSnapshotRead,
+    ResumeSummaryRead,
+    ScreeningAnswer,
     TalentJobApplicationRead,
 )
 from app.models import (
+    EcosystemProfile,
     FounderProfile,
     JobApplication,
     JobListing,
     JobSave,
+    ResumeOptimization,
     Startup,
+    TalentProfile,
     User,
 )
 
@@ -77,9 +83,126 @@ def _listing_read(session: Session, listing: JobListing) -> JobListingRead:
         employment_type=listing.employment_type,
         location=listing.location,
         is_remote=listing.is_remote,
+        screening_questions=listing.screening_questions,
         status=listing.status,
         created_at=listing.created_at,
         updated_at=listing.updated_at,
+    )
+
+
+def _build_profile_snapshot(session: Session, user_id: int) -> dict[str, object]:
+    talent_profile = session.scalar(
+        select(TalentProfile).where(TalentProfile.user_id == user_id)
+    )
+    ecosystem_profile = session.scalar(
+        select(EcosystemProfile).where(EcosystemProfile.user_id == user_id)
+    )
+    return {
+        "headline": talent_profile.headline if talent_profile else None,
+        "skills": list(ecosystem_profile.skills)
+        if ecosystem_profile and ecosystem_profile.skills
+        else [],
+        "experience": list(talent_profile.experience)
+        if talent_profile and talent_profile.experience
+        else [],
+        "education": list(talent_profile.education)
+        if talent_profile and talent_profile.education
+        else [],
+        "linkedin_url": talent_profile.linkedin_url if talent_profile else None,
+        "portfolio_url": talent_profile.portfolio_url if talent_profile else None,
+        "github_url": talent_profile.github_url if talent_profile else None,
+    }
+
+
+def _build_resume_summary(
+    session: Session, resume_optimization_id: int | None
+) -> ResumeSummaryRead | None:
+    if resume_optimization_id is None:
+        return None
+    record = session.get(ResumeOptimization, resume_optimization_id)
+    if record is None:
+        return None
+    priority_fixes: list[str] = []
+    ats_score_note: str | None = None
+    if isinstance(record.tailored_result, dict):
+        raw_fixes = record.tailored_result.get("priority_fixes")
+        if isinstance(raw_fixes, list):
+            priority_fixes = [str(x) for x in raw_fixes[:3] if str(x).strip()]
+        raw_note = record.tailored_result.get("summary_suggestion")
+        if isinstance(raw_note, str) and raw_note.strip():
+            ats_score_note = raw_note.strip()
+    if not priority_fixes and isinstance(record.suggestions, list):
+        for item in record.suggestions[:3]:
+            if isinstance(item, dict):
+                label = item.get("section") or item.get("rationale") or item.get("suggested")
+                if isinstance(label, str) and label.strip():
+                    priority_fixes.append(label.strip())
+    return ResumeSummaryRead(
+        id=record.id,
+        target_role=record.target_role,
+        status=record.status,
+        created_at=record.created_at,
+        priority_fixes=priority_fixes,
+        ats_score_note=ats_score_note,
+    )
+
+
+def _talent_application_read(
+    session: Session,
+    application: JobApplication,
+    listing: JobListing,
+    startup_name: str,
+    candidate_email: str | None,
+) -> TalentJobApplicationRead:
+    return TalentJobApplicationRead(
+        id=application.id,
+        job_id=listing.id,
+        job_title=listing.title,
+        startup_id=listing.startup_id,
+        startup_name=startup_name,
+        status=application.status,
+        cover_letter=application.cover_letter,
+        phone=application.phone if application.share_contact else None,
+        share_contact=application.share_contact,
+        candidate_email=candidate_email if application.share_contact else None,
+        resume_optimization_id=application.resume_optimization_id,
+        resume_summary=_build_resume_summary(session, application.resume_optimization_id),
+        answers=[ScreeningAnswer(**item) for item in application.answers]
+        if application.answers
+        else None,
+        profile_snapshot=ProfileSnapshotRead(**application.profile_snapshot)
+        if application.profile_snapshot
+        else None,
+        created_at=application.created_at,
+        updated_at=application.updated_at,
+    )
+
+
+def _founder_application_read(
+    session: Session,
+    application: JobApplication,
+    candidate: User,
+) -> FounderJobApplicationRead:
+    return FounderJobApplicationRead(
+        id=application.id,
+        job_id=application.job_id,
+        candidate_user_id=candidate.id,
+        candidate_full_name=candidate.full_name,
+        candidate_email=candidate.email if application.share_contact else None,
+        phone=application.phone if application.share_contact else None,
+        share_contact=application.share_contact,
+        status=application.status,
+        cover_letter=application.cover_letter,
+        resume_optimization_id=application.resume_optimization_id,
+        resume_summary=_build_resume_summary(session, application.resume_optimization_id),
+        answers=[ScreeningAnswer(**item) for item in application.answers]
+        if application.answers
+        else None,
+        profile_snapshot=ProfileSnapshotRead(**application.profile_snapshot)
+        if application.profile_snapshot
+        else None,
+        created_at=application.created_at,
+        updated_at=application.updated_at,
     )
 
 
@@ -248,10 +371,48 @@ def apply_to_listing(
         raise HTTPException(
             status_code=409, detail="Job listing is closed or unavailable"
         )
+    if payload.resume_optimization_id is not None:
+        owned_resume = session.scalar(
+            select(ResumeOptimization.id).where(
+                ResumeOptimization.id == payload.resume_optimization_id,
+                ResumeOptimization.user_id == current_user.id,
+            )
+        )
+        if owned_resume is None:
+            raise HTTPException(status_code=404, detail="Resume optimization not found")
+
+    required_questions = list(listing.screening_questions or [])
+    normalized_answers: list[dict[str, str]] | None = None
+    if required_questions:
+        provided_map = {
+            item.question.strip(): item.answer.strip()
+            for item in (payload.answers or [])
+        }
+        ordered_answers: list[dict[str, str]] = []
+        for question in required_questions:
+            answer_text = provided_map.get(question.strip(), "")
+            if not answer_text or len(answer_text) > 2_000:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Missing or invalid answer for question: {question}",
+                )
+            ordered_answers.append({"question": question, "answer": answer_text})
+        normalized_answers = ordered_answers
+    elif payload.answers:
+        normalized_answers = [
+            {"question": item.question, "answer": item.answer}
+            for item in payload.answers
+        ]
+
     application = JobApplication(
         job_id=job_id,
         candidate_user_id=current_user.id,
         cover_letter=payload.cover_letter,
+        phone=payload.phone,
+        share_contact=payload.share_contact,
+        resume_optimization_id=payload.resume_optimization_id,
+        answers=normalized_answers,
+        profile_snapshot=_build_profile_snapshot(session, current_user.id),
     )
     session.add(application)
     try:
@@ -273,16 +434,12 @@ def apply_to_listing(
     startup_name = session.scalar(
         select(Startup.name).where(Startup.id == listing.startup_id)
     )
-    return TalentJobApplicationRead(
-        id=application.id,
-        job_id=job_id,
-        job_title=listing.title,
-        startup_id=listing.startup_id,
-        startup_name=startup_name,
-        status=application.status,
-        cover_letter=application.cover_letter,
-        created_at=application.created_at,
-        updated_at=application.updated_at,
+    return _talent_application_read(
+        session,
+        application,
+        listing,
+        startup_name,
+        current_user.email,
     )
 
 
@@ -298,19 +455,53 @@ def my_applications(
         .order_by(JobApplication.created_at.desc(), JobApplication.id.desc())
     ).all()
     return [
-        TalentJobApplicationRead(
-            id=application.id,
-            job_id=listing.id,
-            job_title=listing.title,
-            startup_id=startup.id,
-            startup_name=startup.name,
-            status=application.status,
-            cover_letter=application.cover_letter,
-            created_at=application.created_at,
-            updated_at=application.updated_at,
+        _talent_application_read(
+            session,
+            application,
+            listing,
+            startup.name,
+            current_user.email,
         )
         for application, listing, startup in rows
     ]
+
+
+@router.patch(
+    "/jobs/applications/{application_id}/withdraw",
+    response_model=TalentJobApplicationRead,
+)
+def withdraw_application(
+    application_id: int,
+    current_user: TalentDep,
+    session: SessionDep,
+) -> TalentJobApplicationRead:
+    row = session.execute(
+        select(JobApplication, JobListing, Startup)
+        .join(JobListing, JobApplication.job_id == JobListing.id)
+        .join(Startup, JobListing.startup_id == Startup.id)
+        .where(
+            JobApplication.id == application_id,
+            JobApplication.candidate_user_id == current_user.id,
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Job application not found")
+    application, listing, startup = row
+    if application.status not in {"submitted", "reviewing", "shortlisted"}:
+        raise HTTPException(
+            status_code=409,
+            detail="Application cannot be withdrawn at this stage",
+        )
+    application.status = "withdrawn"
+    session.commit()
+    session.refresh(application)
+    return _talent_application_read(
+        session,
+        application,
+        listing,
+        startup.name,
+        current_user.email,
+    )
 
 
 @router.get(
@@ -331,17 +522,7 @@ def founder_applications(
         .order_by(JobApplication.created_at.desc(), JobApplication.id.desc())
     ).all()
     return [
-        FounderJobApplicationRead(
-            id=application.id,
-            job_id=application.job_id,
-            candidate_user_id=candidate.id,
-            candidate_full_name=candidate.full_name,
-            candidate_email=candidate.email,
-            status=application.status,
-            cover_letter=application.cover_letter,
-            created_at=application.created_at,
-            updated_at=application.updated_at,
-        )
+        _founder_application_read(session, application, candidate)
         for application, candidate in rows
     ]
 
@@ -373,14 +554,4 @@ def update_application_status(
     application.status = payload.status
     session.commit()
     session.refresh(application)
-    return FounderJobApplicationRead(
-        id=application.id,
-        job_id=application.job_id,
-        candidate_user_id=candidate.id,
-        candidate_full_name=candidate.full_name,
-        candidate_email=candidate.email,
-        status=application.status,
-        cover_letter=application.cover_letter,
-        created_at=application.created_at,
-        updated_at=application.updated_at,
-    )
+    return _founder_application_read(session, application, candidate)

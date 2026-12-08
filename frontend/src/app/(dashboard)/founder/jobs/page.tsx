@@ -36,6 +36,7 @@ interface JobFormState {
   location: string;
   is_remote: boolean;
   description: string;
+  screening_questions: string[];
 }
 
 interface JobFormErrors {
@@ -43,6 +44,7 @@ interface JobFormErrors {
   employment_type?: string;
   location?: string;
   description?: string;
+  screening_questions?: Record<number, string>;
 }
 
 const INITIAL_FORM: JobFormState = {
@@ -51,6 +53,7 @@ const INITIAL_FORM: JobFormState = {
   location: '',
   is_remote: false,
   description: '',
+  screening_questions: [],
 };
 
 const EMPLOYMENT_OPTIONS = [
@@ -84,6 +87,19 @@ function validateJobForm(values: JobFormState): JobFormErrors {
     errors.description = 'Description must be at least 10 characters.';
   } else if (description.length > 20000) {
     errors.description = 'Description must be at most 20,000 characters.';
+  }
+
+  const qErrors: Record<number, string> = {};
+  values.screening_questions.forEach((raw, idx) => {
+    const trimmed = raw.trim();
+    if (trimmed.length < 5) {
+      qErrors[idx] = 'Question must be at least 5 characters.';
+    } else if (trimmed.length > 300) {
+      qErrors[idx] = 'Question must be at most 300 characters.';
+    }
+  });
+  if (Object.keys(qErrors).length > 0) {
+    errors.screening_questions = qErrors;
   }
 
   return errors;
@@ -219,6 +235,9 @@ export default function FounderJobsPage() {
       location: job.location,
       is_remote: job.is_remote,
       description: job.description,
+      screening_questions: Array.isArray(job.screening_questions)
+        ? [...job.screening_questions]
+        : [],
     });
     setFormErrors({});
     setFormApiError('');
@@ -244,12 +263,16 @@ export default function FounderJobsPage() {
     setFormSubmitting(true);
     setFormApiError('');
 
+    const cleanedQuestions = formValues.screening_questions
+      .map((q) => q.trim())
+      .filter(Boolean);
     const payload = {
       title: formValues.title.trim(),
       employment_type: formValues.employment_type,
       location: formValues.location.trim(),
       is_remote: formValues.is_remote,
       description: formValues.description.trim(),
+      screening_questions: cleanedQuestions.length > 0 ? cleanedQuestions : null,
     };
 
     try {
@@ -462,6 +485,74 @@ export default function FounderJobsPage() {
             error={formErrors.description}
             required
           />
+
+          <div className={styles.repeaterSection}>
+            <div className={styles.repeaterHeader}>
+              <div>
+                <h3 className={styles.repeaterTitle}>
+                  Screening questions ({formValues.screening_questions.length}/5)
+                </h3>
+                <p className={styles.repeaterMeta}>
+                  Optional questions applicants must answer (5 to 300 characters each).
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={formValues.screening_questions.length >= 5}
+                onClick={() =>
+                  setFormValues((prev) => ({
+                    ...prev,
+                    screening_questions:
+                      prev.screening_questions.length < 5
+                        ? [...prev.screening_questions, '']
+                        : prev.screening_questions,
+                  }))
+                }
+                className="min-h-[44px]"
+              >
+                Add question
+              </Button>
+            </div>
+
+            {formValues.screening_questions.map((question, idx) => (
+              <div key={idx} className={styles.repeaterRow}>
+                <div className="flex-1 min-w-0">
+                  <Input
+                    id={`screening-question-${idx}`}
+                    label={`Question ${idx + 1}`}
+                    value={question}
+                    maxLength={300}
+                    onChange={(e) => {
+                      const next = [...formValues.screening_questions];
+                      next[idx] = e.target.value;
+                      setFormValues((prev) => ({ ...prev, screening_questions: next }));
+                    }}
+                    placeholder="What production systems have you built in Python?"
+                    error={formErrors.screening_questions?.[idx]}
+                    hint={`${question.trim().length} / 300 characters`}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    setFormValues((prev) => ({
+                      ...prev,
+                      screening_questions: prev.screening_questions.filter(
+                        (_, i) => i !== idx
+                      ),
+                    }))
+                  }
+                  className="min-h-[44px] mt-0 md:mt-7"
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+          </div>
 
           <div className={styles.formActions}>
             <Button

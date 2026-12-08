@@ -91,6 +91,7 @@ export function ApplicantsClient() {
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | ApplicationStatus>('all');
   const [announcement, setAnnouncement] = useState('');
+  const [expandedId, setExpandedId] = useState<number | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
   const triggerReload = useCallback(() => {
@@ -268,7 +269,7 @@ export function ApplicantsClient() {
       {!loadError && !isVerifiedBlock && (
         <section className={styles.sectionCard} aria-label="Applicant list">
           <p className={styles.privacyCaption}>
-            Applicants choose what to share. Contact details appear only if they included them.
+            Applicants choose what to share. Phone and email appear only if they agreed.
           </p>
 
           <div className={styles.filterBar} role="group" aria-label="Filter by status">
@@ -318,54 +319,78 @@ export function ApplicantsClient() {
                     {filteredApplications.map((app) => {
                       const isWithdrawn = app.status === 'withdrawn';
                       const isBusy = updatingId === app.id;
+                      const isExpanded = expandedId === app.id;
                       return (
-                        <tr key={app.id} data-testid={`applicant-row-${app.id}`}>
-                          <td>{app.candidate_full_name}</td>
-                          <td>
-                            <span className={styles.coverNote}>
-                              {app.cover_letter?.trim() || 'No cover note provided'}
-                            </span>
-                          </td>
-                          <td>
-                            <span className={styles.dateText}>
-                              {formatDate(app.created_at)}
-                            </span>
-                          </td>
-                          <td>
-                            <Badge variant={STATUS_BADGE_VARIANTS[app.status]}>
-                              {STATUS_LABELS[app.status]}
-                            </Badge>
-                          </td>
-                          <td>
-                            {isWithdrawn ? (
-                              <span className={styles.readOnlyStatus}>Withdrawn</span>
-                            ) : (
-                              <select
-                                aria-label={`Status for ${app.candidate_full_name}`}
-                                value={app.status}
-                                disabled={isBusy}
-                                onChange={(e) =>
-                                  void handleStatusChange(
-                                    app,
-                                    e.target.value as ApplicationStatusTransition
-                                  )
+                        <React.Fragment key={app.id}>
+                          <tr data-testid={`applicant-row-${app.id}`}>
+                            <td>
+                              <div>{app.candidate_full_name}</div>
+                              <button
+                                type="button"
+                                aria-expanded={isExpanded}
+                                onClick={() =>
+                                  setExpandedId((prev) => (prev === app.id ? null : app.id))
                                 }
-                                className={styles.statusSelect}
+                                className={styles.detailsBtn}
                               >
-                                {app.status === 'submitted' && (
-                                  <option value="submitted" disabled>
-                                    Submitted
-                                  </option>
-                                )}
-                                {TRANSITION_OPTIONS.map((option) => (
-                                  <option key={option} value={option}>
-                                    {STATUS_LABELS[option]}
-                                  </option>
-                                ))}
-                              </select>
-                            )}
-                          </td>
-                        </tr>
+                                {isExpanded ? 'Hide details' : 'View details'}
+                              </button>
+                            </td>
+                            <td>
+                              <span className={styles.coverNote}>
+                                {app.profile_snapshot?.headline ||
+                                  app.cover_letter?.trim() ||
+                                  'No cover note provided'}
+                              </span>
+                            </td>
+                            <td>
+                              <span className={styles.dateText}>
+                                {formatDate(app.created_at)}
+                              </span>
+                            </td>
+                            <td>
+                              <Badge variant={STATUS_BADGE_VARIANTS[app.status]}>
+                                {STATUS_LABELS[app.status]}
+                              </Badge>
+                            </td>
+                            <td>
+                              {isWithdrawn ? (
+                                <span className={styles.readOnlyStatus}>Withdrawn</span>
+                              ) : (
+                                <select
+                                  aria-label={`Status for ${app.candidate_full_name}`}
+                                  value={app.status}
+                                  disabled={isBusy}
+                                  onChange={(e) =>
+                                    void handleStatusChange(
+                                      app,
+                                      e.target.value as ApplicationStatusTransition
+                                    )
+                                  }
+                                  className={styles.statusSelect}
+                                >
+                                  {app.status === 'submitted' && (
+                                    <option value="submitted" disabled>
+                                      Submitted
+                                    </option>
+                                  )}
+                                  {TRANSITION_OPTIONS.map((option) => (
+                                    <option key={option} value={option}>
+                                      {STATUS_LABELS[option]}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                            </td>
+                          </tr>
+                          {isExpanded && (
+                            <tr>
+                              <td colSpan={5}>
+                                <ApplicantDetailsPanel app={app} />
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
                       );
                     })}
                   </tbody>
@@ -376,6 +401,7 @@ export function ApplicantsClient() {
                 {filteredApplications.map((app) => {
                   const isWithdrawn = app.status === 'withdrawn';
                   const isBusy = updatingId === app.id;
+                  const isExpanded = expandedId === app.id;
                   return (
                     <article
                       key={app.id}
@@ -397,10 +423,22 @@ export function ApplicantsClient() {
                       </div>
 
                       <p className={styles.coverNote}>
-                        {app.cover_letter?.trim() || 'No cover note provided'}
+                        {app.profile_snapshot?.headline ||
+                          app.cover_letter?.trim() ||
+                          'No cover note provided'}
                       </p>
 
-                      <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          aria-expanded={isExpanded}
+                          onClick={() =>
+                            setExpandedId((prev) => (prev === app.id ? null : app.id))
+                          }
+                          className={styles.detailsBtn}
+                        >
+                          {isExpanded ? 'Hide details' : 'View details'}
+                        </button>
                         {isWithdrawn ? (
                           <span className={styles.readOnlyStatus}>Withdrawn</span>
                         ) : (
@@ -429,6 +467,8 @@ export function ApplicantsClient() {
                           </select>
                         )}
                       </div>
+
+                      {isExpanded && <ApplicantDetailsPanel app={app} />}
                     </article>
                   );
                 })}
@@ -436,6 +476,91 @@ export function ApplicantsClient() {
             </>
           )}
         </section>
+      )}
+    </div>
+  );
+}
+
+function ApplicantDetailsPanel({ app }: { app: FounderJobApplicationRead }) {
+  const snap = app.profile_snapshot;
+  const hasContact = Boolean(app.phone || app.candidate_email);
+
+  return (
+    <div className={styles.detailsPanel} data-testid={`applicant-details-${app.id}`}>
+      {hasContact && (
+        <div>
+          <h4 className={styles.detailsHeading}>Shared contact details</h4>
+          {app.candidate_email && (
+            <p className={styles.detailsText}>Email: {app.candidate_email}</p>
+          )}
+          {app.phone && <p className={styles.detailsText}>Phone: {app.phone}</p>}
+        </div>
+      )}
+
+      {app.cover_letter && (
+        <div>
+          <h4 className={styles.detailsHeading}>Cover letter</h4>
+          <p className={styles.detailsText}>{app.cover_letter}</p>
+        </div>
+      )}
+
+      {snap && (
+        <div>
+          <h4 className={styles.detailsHeading}>Profile snapshot</h4>
+          {snap.headline && (
+            <p className={styles.detailsText}>Headline: {snap.headline}</p>
+          )}
+          {snap.skills && snap.skills.length > 0 && (
+            <p className={styles.detailsText}>Skills: {snap.skills.join(', ')}</p>
+          )}
+          {snap.experience && snap.experience.length > 0 && (
+            <p className={styles.detailsText}>
+              Experience entries: {snap.experience.length}
+            </p>
+          )}
+          {snap.education && snap.education.length > 0 && (
+            <p className={styles.detailsText}>
+              Education entries: {snap.education.length}
+            </p>
+          )}
+          {(snap.linkedin_url || snap.portfolio_url || snap.github_url) && (
+            <p className={styles.detailsText}>
+              Links:{' '}
+              {[snap.linkedin_url, snap.portfolio_url, snap.github_url]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          )}
+        </div>
+      )}
+
+      {app.answers && app.answers.length > 0 && (
+        <div>
+          <h4 className={styles.detailsHeading}>Screening answers</h4>
+          {app.answers.map((item, idx) => (
+            <div key={idx} className="mt-1">
+              <p className={styles.detailsText}>
+                <strong>{item.question}</strong>
+              </p>
+              <p className={styles.detailsText}>{item.answer}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {app.resume_summary && (
+        <div>
+          <h4 className={styles.detailsHeading}>Attached resume optimization</h4>
+          <p className={styles.detailsText}>
+            Target role: {app.resume_summary.target_role} ({formatDate(app.resume_summary.created_at)})
+          </p>
+          {app.resume_summary.priority_fixes &&
+            app.resume_summary.priority_fixes.length > 0 && (
+              <p className={styles.detailsText}>
+                Highlights: {app.resume_summary.priority_fixes.join(' · ')}
+              </p>
+            )}
+        </div>
       )}
     </div>
   );

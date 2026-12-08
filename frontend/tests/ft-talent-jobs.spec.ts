@@ -257,7 +257,9 @@ test.describe('Talent job board page', () => {
     // Fill cover letter
     await dialog.locator('#cover-letter').fill('I have practical Go experience.');
 
-    // Submit application
+    // Advance 3-step flow and submit application
+    await dialog.getByRole('button', { name: /^next$/i }).click();
+    await dialog.getByRole('button', { name: /^next$/i }).click();
     await dialog.getByRole('button', { name: /submit application/i }).click();
 
     expect(capturedPayload.cover_letter).toBe('I have practical Go experience.');
@@ -309,6 +311,8 @@ test.describe('Talent job board page', () => {
     const dialog = page.locator('[role="dialog"]');
     await expect(dialog).toBeVisible();
 
+    await dialog.getByRole('button', { name: /^next$/i }).click();
+    await dialog.getByRole('button', { name: /^next$/i }).click();
     await dialog.getByRole('button', { name: /submit application/i }).click();
 
     // Verify readable error alert

@@ -160,6 +160,33 @@ export type ApplicationStatusTransition =
   | 'accepted'
   | 'rejected';
 
+/** Screening question and answer pair on a job application. */
+export interface ScreeningAnswer {
+  question: string;
+  answer: string;
+}
+
+/** Server-built applicant profile snapshot attached to an application. */
+export interface ProfileSnapshotRead {
+  headline?: string | null;
+  skills?: string[];
+  experience?: Array<Record<string, unknown>>;
+  education?: Array<Record<string, unknown>>;
+  linkedin_url?: string | null;
+  portfolio_url?: string | null;
+  github_url?: string | null;
+}
+
+/** Resume optimization summary attached to an application. */
+export interface ResumeSummaryRead {
+  id: number;
+  target_role: string;
+  status: string;
+  created_at: string;
+  priority_fixes?: string[];
+  ats_score_note?: string | null;
+}
+
 /** Open or saved job listing contract (GET /api/v1/jobs, GET /api/v1/jobs/saved). */
 export interface JobListingRead {
   id: number;
@@ -170,6 +197,7 @@ export interface JobListingRead {
   employment_type: EmploymentType;
   location: string;
   is_remote: boolean;
+  screening_questions?: string[] | null;
   status: JobListingStatus;
   applicant_count?: number;
   created_at: string;
@@ -183,6 +211,7 @@ export interface JobListingCreate {
   employment_type: EmploymentType;
   location: string;
   is_remote: boolean;
+  screening_questions?: string[] | null;
 }
 
 /** Request payload for PATCH /api/v1/jobs/{job_id}. */
@@ -192,7 +221,17 @@ export interface JobListingPatch {
   employment_type?: EmploymentType;
   location?: string;
   is_remote?: boolean;
+  screening_questions?: string[] | null;
   status?: JobListingStatus;
+}
+
+/** Request payload for POST /api/v1/jobs/{job_id}/applications. */
+export interface JobApplicationCreate {
+  cover_letter?: string | null;
+  phone?: string | null;
+  share_contact?: boolean;
+  resume_optimization_id?: number | null;
+  answers?: ScreeningAnswer[] | null;
 }
 
 /** Founder job application contract (GET /api/v1/startups/{startup_id}/job-applications, PATCH /api/v1/job-applications/{id}). */
@@ -201,9 +240,15 @@ export interface FounderJobApplicationRead {
   job_id: number;
   candidate_user_id: number;
   candidate_full_name: string;
-  candidate_email?: string;
+  candidate_email?: string | null;
+  phone?: string | null;
+  share_contact?: boolean;
   status: ApplicationStatus;
   cover_letter: string | null;
+  resume_optimization_id?: number | null;
+  resume_summary?: ResumeSummaryRead | null;
+  answers?: ScreeningAnswer[] | null;
+  profile_snapshot?: ProfileSnapshotRead | null;
   created_at: string;
   updated_at: string | null;
 }
@@ -217,6 +262,13 @@ export interface TalentJobApplicationRead {
   startup_name: string;
   status: ApplicationStatus;
   cover_letter: string | null;
+  phone?: string | null;
+  share_contact?: boolean;
+  candidate_email?: string | null;
+  resume_optimization_id?: number | null;
+  resume_summary?: ResumeSummaryRead | null;
+  answers?: ScreeningAnswer[] | null;
+  profile_snapshot?: ProfileSnapshotRead | null;
   created_at: string;
   updated_at: string | null;
 }

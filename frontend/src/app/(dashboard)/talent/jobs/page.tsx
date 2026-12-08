@@ -12,15 +12,49 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Textarea, Dialog, Spinner, FormMessage } from '@/components/ui';
+import {
+  Button,
+  Dialog,
+  FormMessage,
+  Input,
+  Select,
+  Spinner,
+  Textarea,
+} from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
+import {
+  applyToJob,
+  fetchResumeHistory,
+  withdrawJobApplication,
+} from '@/lib/jobs';
 import type {
-  JobListingRead,
-  TalentJobApplicationRead,
   ApplicationStatus,
+  JobListingRead,
+  ResumeOptimizationRead,
+  TalentJobApplicationRead,
 } from '@/types/talent';
 import styles from './JobBoard.module.css';
+
+const PK_PHONE_REGEX = /^(?:\+?92|0)(3\d{9})$/;
+
+function isValidPkPhone(raw: string): boolean {
+  const stripped = raw.replace(/[\s\-()]+/g, '');
+  if (!stripped) return true;
+  return PK_PHONE_REGEX.test(stripped);
+}
+
+function canWithdrawStatus(status: ApplicationStatus): boolean {
+  return status === 'submitted' || status === 'reviewing' || status === 'shortlisted';
+}
+
+function formatShortDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-PK', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
 
 function formatApiError(err: unknown, fallback: string): string {
   if (err instanceof ApiError) {
@@ -66,11 +100,29 @@ export default function TalentJobBoardPage() {
   const [remoteOnly, setRemoteOnly] = useState(false);
   const [sortBy, setSortBy] = useState<'newest' | 'title'>('newest');
 
-  // Application dialog states
+  // Application dialog states (3-step flow)
   const [applyingJob, setApplyingJob] = useState<JobListingRead | null>(null);
+  const [applyStep, setApplyStep] = useState<1 | 2 | 3>(1);
   const [coverLetter, setCoverLetter] = useState('');
+  const [phone, setPhone] = useState('');
+  const [shareContact, setShareContact] = useState(false);
+  const [resumeId, setResumeId] = useState<string>('');
+  const [resumes, setResumes] = useState<ResumeOptimizationRead[]>([]);
+  const [answersMap, setAnswersMap] = useState<Record<string, string>>({});
+  const [fieldErrors, setFieldErrors] = useState<{
+    cover_letter?: string;
+    phone?: string;
+    answers?: Record<string, string>;
+  }>({});
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [applySubmitting, setApplySubmitting] = useState(false);
   const [applyError, setApplyError] = useState('');
+
+  // My applications expand + withdraw
+  const [expandedAppId, setExpandedAppId] = useState<number | null>(null);
+  const [withdrawTarget, setWithdrawTarget] = useState<TalentJobApplicationRead | null>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [withdrawError, setWithdrawError] = useState('');
 
   const isLoading = authLoading || (!initialLoaded && !jobsError && !savedError && !appsError);
 
@@ -218,40 +270,205 @@ export default function TalentJobBoardPage() {
   };
 
   // ---------------------------------------------------------------------------
-  // Apply submission
+  // Apply submission (3-step)
   // ---------------------------------------------------------------------------
+  const isApplyDirty = useMemo(() => {
+    if (!applyingJob) return false;
+    if (coverLetter.trim() || phone.trim() || shareContact || resumeId) return true;
+    return Object.values(answersMap).some((val) => val.trim().length > 0);
+  }, [applyingJob, coverLetter, phone, shareContact, resumeId, answersMap]);
+
+  const resetApplyDialog = () => {
+    setApplyingJob(null);
+    setApplyStep(1);
+    setCoverLetter('');
+    setPhone('');
+    setShareContact(false);
+    setResumeId('');
+    setAnswersMap({});
+    setFieldErrors({});
+    setConfirmDiscardOpen(false);
+    setApplyError('');
+  };
+
+  const requestCloseApply = () => {
+    if (applySubmitting) return;
+    if (isApplyDirty && !confirmDiscardOpen) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    resetApplyDialog();
+  };
+
   const handleOpenApply = (job: JobListingRead) => {
     setApplyingJob(job);
+    setApplyStep(1);
     setCoverLetter('');
+    setPhone('');
+    setShareContact(false);
+    setResumeId('');
+    setAnswersMap({});
+    setFieldErrors({});
+    setConfirmDiscardOpen(false);
     setApplyError('');
+
+    const token = authStorage.getToken();
+    void fetchResumeHistory(token)
+      .then((rows) => setResumes(rows || []))
+      .catch(() => setResumes([]));
+  };
+
+  const validateStep1 = (): boolean => {
+    if (!applyingJob) return false;
+    const nextErrors: {
+      cover_letter?: string;
+      phone?: string;
+      answers?: Record<string, string>;
+    } = {};
+
+    if (coverLetter.length > 5000) {
+      nextErrors.cover_letter = 'Cover letter must be at most 5000 characters.';
+    }
+    if (phone.trim() && !isValidPkPhone(phone)) {
+      nextErrors.phone =
+        'Enter a valid Pakistani mobile number, such as +92 300 1234567 or 0300 1234567.';
+    }
+
+    const questions = applyingJob.screening_questions ?? [];
+    const ansErrs: Record<string, string> = {};
+    for (const q of questions) {
+      const val = (answersMap[q] ?? '').trim();
+      if (!val) {
+        ansErrs[q] = 'Please answer this screening question.';
+      } else if (val.length > 2000) {
+        ansErrs[q] = 'Answer must be at most 2000 characters.';
+      }
+    }
+    if (Object.keys(ansErrs).length > 0) {
+      nextErrors.answers = ansErrs;
+    }
+
+    setFieldErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleNextStep = () => {
+    setApplyError('');
+    if (applyStep === 1) {
+      if (!validateStep1()) return;
+      setApplyStep(2);
+      return;
+    }
+    if (applyStep === 2) {
+      setApplyStep(3);
+    }
   };
 
   const handleApplySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!applyingJob) return;
+    if (applyStep < 3) {
+      handleNextStep();
+      return;
+    }
 
     setApplyError('');
     setApplySubmitting(true);
     const token = authStorage.getToken();
+    const questions = applyingJob.screening_questions ?? [];
+    const answers =
+      questions.length > 0
+        ? questions.map((q) => ({ question: q, answer: (answersMap[q] ?? '').trim() }))
+        : null;
 
     try {
-      const res = await api.post<TalentJobApplicationRead>(
-        `/jobs/${applyingJob.id}/applications`,
-        { cover_letter: coverLetter.trim() || null },
-        { token }
+      const res = await applyToJob(
+        applyingJob.id,
+        {
+          cover_letter: coverLetter.trim() || null,
+          phone: phone.trim() || null,
+          share_contact: shareContact,
+          resume_optimization_id: resumeId ? Number(resumeId) : null,
+          answers,
+        },
+        token
       );
 
-      // Add to applications list and update applied mapping
       setApplications((prev) => [res, ...(prev ?? [])]);
       setAppliedJobIds((prev) => new Map(prev).set(res.job_id, res.status));
 
       showToast(`Application submitted for ${applyingJob.title}.`, 'success');
-      setApplyingJob(null);
-      setCoverLetter('');
+      resetApplyDialog();
     } catch (err) {
+      if (err instanceof ApiError && err.status === 422) {
+        const nextFieldErrors: {
+          cover_letter?: string;
+          phone?: string;
+          answers?: Record<string, string>;
+        } = {};
+        const detailLower = (err.detail || '').toLowerCase();
+        if (err.fieldErrors?.phone || detailLower.includes('phone') || detailLower.includes('mobile')) {
+          nextFieldErrors.phone = err.fieldErrors?.phone || err.detail;
+        }
+        if (err.fieldErrors?.cover_letter || detailLower.includes('cover_letter')) {
+          nextFieldErrors.cover_letter = err.fieldErrors?.cover_letter || err.detail;
+        }
+        for (const q of questions) {
+          if (detailLower.includes(q.toLowerCase())) {
+            nextFieldErrors.answers = {
+              ...(nextFieldErrors.answers ?? {}),
+              [q]: err.detail,
+            };
+          }
+        }
+        if (Object.keys(nextFieldErrors).length > 0) {
+          setFieldErrors(nextFieldErrors);
+          setApplyStep(1);
+          return;
+        }
+      }
       setApplyError(formatApiError(err, 'Failed to submit application.'));
     } finally {
       setApplySubmitting(false);
+    }
+  };
+
+  const handleConfirmWithdraw = async () => {
+    if (!withdrawTarget) return;
+    const target = withdrawTarget;
+    const previousStatus = target.status;
+    const token = authStorage.getToken();
+
+    setWithdrawError('');
+    setWithdrawing(true);
+    setWithdrawTarget(null);
+
+    // Optimistic update
+    setApplications((prev) =>
+      (prev ?? []).map((row) =>
+        row.id === target.id ? { ...row, status: 'withdrawn' } : row
+      )
+    );
+    setAppliedJobIds((prev) => new Map(prev).set(target.job_id, 'withdrawn'));
+
+    try {
+      const updated = await withdrawJobApplication(target.id, token);
+      setApplications((prev) =>
+        (prev ?? []).map((row) => (row.id === updated.id ? updated : row))
+      );
+      setAppliedJobIds((prev) => new Map(prev).set(updated.job_id, updated.status));
+      showToast(`Withdrew application for ${target.job_title}.`, 'success');
+    } catch (err) {
+      // Rollback on error
+      setApplications((prev) =>
+        (prev ?? []).map((row) =>
+          row.id === target.id ? { ...row, status: previousStatus } : row
+        )
+      );
+      setAppliedJobIds((prev) => new Map(prev).set(target.job_id, previousStatus));
+      setWithdrawError(formatApiError(err, 'Could not withdraw application.'));
+    } finally {
+      setWithdrawing(false);
     }
   };
 
@@ -544,6 +761,12 @@ export default function TalentJobBoardPage() {
               </div>
             )}
 
+            {withdrawError && (
+              <div className="mb-3">
+                <FormMessage variant="error">{withdrawError}</FormMessage>
+              </div>
+            )}
+
             {!applications && !appsError && (
               <div className="py-4 flex justify-center">
                 <Spinner size="sm" />
@@ -555,95 +778,357 @@ export default function TalentJobBoardPage() {
             )}
 
             <div className="flex flex-col gap-3">
-              {applications?.map((app) => (
-                <div
-                  key={app.id}
-                  data-testid={`app-card-${app.id}`}
-                  className="p-3.5 rounded-control border border-hairline-subtle bg-fill flex items-center justify-between gap-3"
-                >
-                  <div className="flex flex-col gap-0.5 min-w-0">
-                    <span className="font-semibold text-sm text-ink truncate">{app.job_title}</span>
-                    <span className="text-xs text-text-muted truncate">
-                      {app.startup_name} • Applied on{' '}
-                      {new Date(app.created_at).toLocaleDateString('en-PK', {
-                        day: '2-digit',
-                        month: '2-digit',
-                        year: 'numeric',
-                      })}
-                    </span>
-                    {app.cover_letter && (
-                      <p className="text-xs text-text-secondary italic mt-1 line-clamp-1">
-                        &quot;{app.cover_letter}&quot;
-                      </p>
+              {applications?.map((app) => {
+                const isExpanded = expandedAppId === app.id;
+                return (
+                  <div
+                    key={app.id}
+                    data-testid={`app-card-${app.id}`}
+                    className="p-3.5 rounded-control border border-hairline-subtle bg-fill space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <span className="font-semibold text-sm text-ink truncate">
+                          {app.job_title}
+                        </span>
+                        <span className="text-xs text-text-muted truncate">
+                          {app.startup_name} • Applied on {formatShortDate(app.created_at)}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded bg-card border border-hairline-subtle text-accent capitalize">
+                          {app.status}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          aria-expanded={isExpanded}
+                          onClick={() =>
+                            setExpandedAppId((prev) => (prev === app.id ? null : app.id))
+                          }
+                          className="min-h-[44px]"
+                        >
+                          {isExpanded ? 'Hide details' : 'View details'}
+                        </Button>
+                        {canWithdrawStatus(app.status) && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={withdrawing}
+                            onClick={() => setWithdrawTarget(app)}
+                            className="min-h-[44px]"
+                          >
+                            Withdraw
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+
+                    {isExpanded && (
+                      <div
+                        data-testid={`app-details-${app.id}`}
+                        className="p-3 rounded-control bg-card border border-hairline-subtle space-y-2 text-xs text-text-secondary"
+                      >
+                        <p>
+                          <strong className="text-ink">Cover letter:</strong>{' '}
+                          {app.cover_letter?.trim() || 'None'}
+                        </p>
+                        <p>
+                          <strong className="text-ink">Contact shared:</strong>{' '}
+                          {app.share_contact ? 'Yes (phone and email shared)' : 'No'}
+                        </p>
+                        {app.share_contact && app.phone && (
+                          <p>
+                            <strong className="text-ink">Phone:</strong> {app.phone}
+                          </p>
+                        )}
+                        {app.resume_summary && (
+                          <p>
+                            <strong className="text-ink">Attached resume:</strong>{' '}
+                            {app.resume_summary.target_role} (
+                            {formatShortDate(app.resume_summary.created_at)})
+                          </p>
+                        )}
+                        {app.answers && app.answers.length > 0 && (
+                          <div className="space-y-1">
+                            <p className="font-semibold text-ink">Screening answers:</p>
+                            {app.answers.map((ans, idx) => (
+                              <p key={idx}>
+                                <span className="font-medium text-ink">{ans.question}:</span>{' '}
+                                {ans.answer}
+                              </p>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
-
-                  <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded bg-card border border-hairline-subtle text-accent capitalize shrink-0">
-                    {app.status}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         </div>
       </div>
 
-      {/* Apply Dialog */}
+      {/* Withdraw confirmation dialog */}
+      <Dialog
+        open={withdrawTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !withdrawing) setWithdrawTarget(null);
+        }}
+        title="Withdraw application?"
+        description={
+          withdrawTarget
+            ? `Withdraw your application for "${withdrawTarget.job_title}" at ${withdrawTarget.startup_name}?`
+            : undefined
+        }
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setWithdrawTarget(null)}
+            disabled={withdrawing}
+            className="min-h-[44px]"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => void handleConfirmWithdraw()}
+            disabled={withdrawing}
+            className="min-h-[44px]"
+          >
+            Confirm withdraw
+          </Button>
+        </div>
+      </Dialog>
+
+      {/* 3-Step Apply Dialog */}
       <Dialog
         open={!!applyingJob}
         onOpenChange={(open) => {
-          if (!open) {
-            setApplyingJob(null);
-            setCoverLetter('');
-            setApplyError('');
-          }
+          if (!open) requestCloseApply();
         }}
         title={`Apply for ${applyingJob?.title ?? 'position'}`}
         description={`Startup: ${applyingJob?.startup_name ?? ''} • ${applyingJob?.location ?? ''}`}
       >
-        <form onSubmit={handleApplySubmit} className="space-y-4 pt-2">
-          {applyError && (
-            <FormMessage variant="error">
-              {applyError}
-            </FormMessage>
-          )}
-
-          <div>
-            <label htmlFor="cover-letter" className="block text-sm font-semibold text-ink mb-1.5">
-              Cover letter (optional)
-            </label>
-            <Textarea
-              id="cover-letter"
-              value={coverLetter}
-              onChange={(e) => setCoverLetter(e.target.value)}
-              placeholder="Introduce your background, why you want to join this startup, and relevant past work..."
-              rows={4}
-              maxLength={5000}
-              disabled={applySubmitting}
-            />
-            <span className="text-xs text-text-muted mt-1 block">
-              {coverLetter.length} / 5000 characters
+        <form onSubmit={handleApplySubmit} className="space-y-4 pt-2" noValidate>
+          <div
+            aria-label="Application steps"
+            className="flex items-center justify-between gap-2 pb-2 border-b border-hairline text-xs font-mono"
+          >
+            <span className={applyStep === 1 ? 'font-bold text-ink' : 'text-text-muted'}>
+              1. Details
+            </span>
+            <span className={applyStep === 2 ? 'font-bold text-ink' : 'text-text-muted'}>
+              2. Sharing
+            </span>
+            <span className={applyStep === 3 ? 'font-bold text-ink' : 'text-text-muted'}>
+              3. Review
             </span>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setApplyingJob(null)}
-              disabled={applySubmitting}
-              className="min-h-[44px]"
+          <p className="text-xs font-mono text-text-secondary" aria-live="polite">
+            Step {applyStep} of 3:{' '}
+            {applyStep === 1 ? 'Details' : applyStep === 2 ? 'Sharing' : 'Review'}
+          </p>
+
+          {confirmDiscardOpen && (
+            <div className="p-3 rounded-control border border-hairline bg-fill space-y-2">
+              <p className="text-sm font-medium text-ink">
+                Discard this draft application?
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setConfirmDiscardOpen(false)}
+                  className="min-h-[44px]"
+                >
+                  Keep editing
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={resetApplyDialog}
+                  className="min-h-[44px]"
+                >
+                  Discard
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {applyError && <FormMessage variant="error">{applyError}</FormMessage>}
+
+          {applyStep === 1 && (
+            <div className="space-y-4">
+              <Textarea
+                id="cover-letter"
+                label="Cover letter (optional)"
+                value={coverLetter}
+                onChange={(e) => setCoverLetter(e.target.value)}
+                placeholder="Introduce your background, why you want to join this startup, and relevant past work..."
+                rows={3}
+                maxLength={5000}
+                disabled={applySubmitting}
+                error={fieldErrors.cover_letter}
+                hint={`${coverLetter.length} / 5000 characters`}
+              />
+
+              <Input
+                id="applicant-phone"
+                label="Phone number (optional)"
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+92 300 1234567 or 0300 1234567"
+                disabled={applySubmitting}
+                error={fieldErrors.phone}
+              />
+
+              <Select
+                id="applicant-resume"
+                label="Attach resume optimization (optional)"
+                value={resumeId}
+                onChange={(e) => setResumeId(e.target.value)}
+                options={[
+                  { value: '', label: 'No resume attached' },
+                  ...resumes.map((r) => ({
+                    value: String(r.id),
+                    label: `${r.target_role} — ${formatShortDate(r.created_at)}`,
+                  })),
+                ]}
+              />
+
+              {(applyingJob?.screening_questions ?? []).map((question, idx) => (
+                <Textarea
+                  key={question}
+                  id={`screening-answer-${idx}`}
+                  label={question}
+                  value={answersMap[question] ?? ''}
+                  onChange={(e) =>
+                    setAnswersMap((prev) => ({ ...prev, [question]: e.target.value }))
+                  }
+                  rows={2}
+                  maxLength={2000}
+                  disabled={applySubmitting}
+                  error={fieldErrors.answers?.[question]}
+                  required
+                />
+              ))}
+            </div>
+          )}
+
+          {applyStep === 2 && (
+            <div className="space-y-4">
+              <p className="text-sm text-text-secondary leading-relaxed">
+                Name, headline, skills, experience and education from your profile are always
+                shared with this company.
+              </p>
+              <label
+                htmlFor="share-contact-checkbox"
+                className="flex items-start gap-3 cursor-pointer min-h-[44px] p-3 rounded-control border border-hairline bg-fill"
+              >
+                <input
+                  id="share-contact-checkbox"
+                  type="checkbox"
+                  checked={shareContact}
+                  onChange={(e) => setShareContact(e.target.checked)}
+                  className="mt-1 h-4 w-4 accent-accent cursor-pointer shrink-0"
+                />
+                <span className="text-sm font-medium text-ink">
+                  Share my phone number and email with this company
+                </span>
+              </label>
+            </div>
+          )}
+
+          {applyStep === 3 && (
+            <div
+              data-testid="apply-review-summary"
+              className="space-y-2 p-3 rounded-control border border-hairline bg-fill text-sm text-text-secondary"
             >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={applySubmitting}
-              className="min-h-[44px]"
-            >
-              {applySubmitting ? 'Submitting…' : 'Submit application'}
-            </Button>
+              <p>
+                <strong className="text-ink">Cover letter:</strong>{' '}
+                {coverLetter.trim() || 'None'}
+              </p>
+              <p>
+                <strong className="text-ink">Phone:</strong> {phone.trim() || 'None'}
+              </p>
+              <p>
+                <strong className="text-ink">Resume attached:</strong>{' '}
+                {resumeId
+                  ? resumes.find((r) => String(r.id) === resumeId)?.target_role ?? 'Selected'
+                  : 'No resume attached'}
+              </p>
+              <p>
+                <strong className="text-ink">Share phone and email:</strong>{' '}
+                {shareContact ? 'Yes' : 'No'}
+              </p>
+              {(applyingJob?.screening_questions ?? []).map((q) => (
+                <p key={q}>
+                  <strong className="text-ink">{q}:</strong> {answersMap[q]?.trim()}
+                </p>
+              ))}
+            </div>
+          )}
+
+          <div className="flex justify-between gap-2 pt-2">
+            <div>
+              {applyStep > 1 ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setApplyStep((s) => (s === 3 ? 2 : 1))}
+                  disabled={applySubmitting}
+                  className="min-h-[44px]"
+                >
+                  Back
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={requestCloseApply}
+                  disabled={applySubmitting}
+                  className="min-h-[44px]"
+                >
+                  Cancel
+                </Button>
+              )}
+            </div>
+            <div>
+              {applyStep < 3 ? (
+                <Button
+                  key="apply-next-btn"
+                  type="button"
+                  variant="primary"
+                  onClick={handleNextStep}
+                  disabled={applySubmitting}
+                  className="min-h-[44px]"
+                >
+                  Next
+                </Button>
+              ) : (
+                <Button
+                  key="apply-submit-btn"
+                  type="submit"
+                  variant="primary"
+                  disabled={applySubmitting}
+                  className="min-h-[44px]"
+                >
+                  {applySubmitting ? 'Submitting…' : 'Submit application'}
+                </Button>
+              )}
+            </div>
           </div>
         </form>
       </Dialog>

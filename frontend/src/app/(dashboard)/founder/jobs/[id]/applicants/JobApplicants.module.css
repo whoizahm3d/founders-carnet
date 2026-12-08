@@ -198,6 +198,52 @@
   color: var(--color-text-secondary);
 }
 
+.detailsPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  background-color: var(--color-fill);
+  border: 1px solid var(--color-hairline);
+}
+
+.detailsHeading {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-ink);
+  margin: 0;
+}
+
+.detailsText {
+  font-family: var(--font-hanken);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.detailsBtn {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-row-line);
+  background-color: var(--color-card);
+  color: var(--color-ink);
+  font-family: var(--font-hanken);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.detailsBtn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

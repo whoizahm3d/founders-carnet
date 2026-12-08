@@ -3,9 +3,12 @@ import type { StartupRead } from '@/types/founder';
 import type {
   ApplicationStatusTransition,
   FounderJobApplicationRead,
+  JobApplicationCreate,
   JobListingCreate,
   JobListingPatch,
   JobListingRead,
+  ResumeOptimizationRead,
+  TalentJobApplicationRead,
 } from '@/types/talent';
 
 export type {
@@ -13,10 +16,16 @@ export type {
   ApplicationStatusTransition,
   EmploymentType,
   FounderJobApplicationRead,
+  JobApplicationCreate,
   JobListingCreate,
   JobListingPatch,
   JobListingRead,
   JobListingStatus,
+  ProfileSnapshotRead,
+  ResumeOptimizationRead,
+  ResumeSummaryRead,
+  ScreeningAnswer,
+  TalentJobApplicationRead,
 } from '@/types/talent';
 
 export async function fetchFounderStartups(token: string | null): Promise<StartupRead[]> {
@@ -70,4 +79,31 @@ export async function updateApplicationStatus(
     { status },
     { token }
   );
+}
+
+export async function applyToJob(
+  jobId: number,
+  payload: JobApplicationCreate,
+  token: string | null
+): Promise<TalentJobApplicationRead> {
+  return api.post<TalentJobApplicationRead>(`/jobs/${jobId}/applications`, payload, {
+    token,
+  });
+}
+
+export async function withdrawJobApplication(
+  applicationId: number,
+  token: string | null
+): Promise<TalentJobApplicationRead> {
+  return api.patch<TalentJobApplicationRead>(
+    `/jobs/applications/${applicationId}/withdraw`,
+    {},
+    { token }
+  );
+}
+
+export async function fetchResumeHistory(
+  token: string | null
+): Promise<ResumeOptimizationRead[]> {
+  return api.get<ResumeOptimizationRead[]>('/resumes/history?limit=10', { token });
 }
