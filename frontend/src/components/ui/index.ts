@@ -27,4 +27,5 @@ export * from './PlatformGuideCard';
 export * from './ProfileHeroCard';
 export * from './ProfileSidebarGuides';
 export * from './VerificationStatusBanner';
+export * from './Tour';
 export * from './icons';

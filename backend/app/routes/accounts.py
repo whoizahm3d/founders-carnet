@@ -1,5 +1,6 @@
 """Authenticated account maintenance routes (FR-22, FR-23, NFR-4, NFR-5)."""
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -7,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.account_schemas import (
+    OnboardingEventRequest,
     PasswordChangeWrite,
     UserProfileUpdate,
     UserRead,
@@ -183,3 +185,40 @@ def get_my_verification_status(
         reason=verification.reason,
         can_appeal=can_appeal,
     )
+
+
+@router.post("/onboarding", response_model=UserRead)
+def record_onboarding_event(
+    payload: OnboardingEventRequest,
+    current_user: CurrentUser,
+    session: SessionDep,
+) -> User:
+    now = datetime.now(UTC)
+    changed = False
+    if payload.event == "seen":
+        if current_user.onboarding_seen_at is None:
+            current_user.onboarding_seen_at = now
+            changed = True
+    elif payload.event in ("tour_completed", "tour_dismissed"):
+        if current_user.onboarding_seen_at is None:
+            current_user.onboarding_seen_at = now
+            changed = True
+        if current_user.tour_completed_at is None:
+            current_user.tour_completed_at = now
+            changed = True
+    if changed:
+        session.commit()
+        session.refresh(current_user)
+    return current_user
+
+
+@router.post("/onboarding/reset", response_model=UserRead)
+def reset_onboarding_tour(
+    current_user: CurrentUser,
+    session: SessionDep,
+) -> User:
+    if current_user.tour_completed_at is not None:
+        current_user.tour_completed_at = None
+        session.commit()
+        session.refresh(current_user)
+    return current_user

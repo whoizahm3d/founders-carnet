@@ -2,7 +2,16 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User, LoginCredentials, RegisterData, BackendUserRead } from '@/types/auth';
-import { authStorage, loginApi, registerApi, logoutApi, mapBackendUser } from '@/lib/auth';
+import {
+  authStorage,
+  loginApi,
+  registerApi,
+  logoutApi,
+  mapBackendUser,
+  recordOnboardingEventApi,
+  resetOnboardingTourApi,
+  type OnboardingEvent,
+} from '@/lib/auth';
 import { api, ApiError, AUTH_EXPIRED_EVENT } from '@/lib/api';
 
 interface AuthContextType {
@@ -13,6 +22,8 @@ interface AuthContextType {
   login: (credentials: LoginCredentials) => Promise<User>;
   register: (data: RegisterData) => Promise<User>;
   logout: () => Promise<void>;
+  recordOnboardingEvent: (event: OnboardingEvent) => Promise<User>;
+  resetOnboardingTour: () => Promise<User>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -128,6 +139,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const recordOnboardingEvent = async (event: OnboardingEvent): Promise<User> => {
+    const updated = await recordOnboardingEventApi(event);
+    setUser(updated);
+    return updated;
+  };
+
+  const resetOnboardingTour = async (): Promise<User> => {
+    const updated = await resetOnboardingTourApi();
+    setUser(updated);
+    return updated;
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -138,6 +161,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         register,
         logout,
+        recordOnboardingEvent,
+        resetOnboardingTour,
       }}
     >
       {children}

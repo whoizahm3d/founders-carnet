@@ -2089,3 +2089,27 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** Backend `pytest tests/test_migrations.py tests/test_action_items.py tests/test_readiness_evidence.py tests/test_intelligence.py`; Frontend `npm run lint`, `tsc --noEmit`, `npm run build`, and Playwright `e2e/readiness-progress.spec.ts`.
 - **Cut or partial:** None.
 - **Differs from the report?** Yes: `action_items` adds nullable `dimension` column (`0033`), and `ReadinessRead` adds `since_last_score` and readiness prompts include founder-reported completed actions and pitch sessions as self-reported context.
+
+---
+
+- **Date:** 2026-12-08
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Talent profile prefill from resume and resume freshness advice (Prompt L, no migration); FR-5, FR-6, NFR-7.
+- **Built:**
+  - **Backend:** Added `ResumeFreshnessRead`, `resume_freshness` (`days_since_analysis`, `is_stale` after 90 days) on `ResumeOptimizationRead`, `RawResumeProfilePrefill`, and `ResumeProfilePrefillRead` (`backend/app/resume_schemas.py`). Added `POST /api/v1/talent/profile/prefill-from-resume/{optimization_id}` (`backend/app/routes/resumes.py`) with talent role + `X-Resume-Processing-Consent` + `ensure_processing_consent` checks, ownership 404, PDF text extraction via `read_resume_pdf`/`extract_resume_lines`, gateway structured extraction cached with `optimization_id` + `PROFILE_PREFILL_PROMPT_VERSION`, per-entry Pydantic validation dropping invalid items without failing, no DB persistence, and 502 on gateway error. Added `backend/tests/test_profile_prefill.py`.
+  - **Frontend:** Extended `frontend/src/types/talent.ts` (`ResumeFreshness`, `ResumeProfilePrefillRead`) and added `frontend/src/lib/resumePrefill.ts`. Created `frontend/src/app/(dashboard)/talent/profile/ResumePrefillDialog.tsx` and wired `"Import from resume"` on `talent/profile/page.tsx` (loads analyses, side-by-side current vs suggested review with per-group checkboxes, merges skills case-insensitively, appends experience/education, applies to form state only). Added `resume_freshness` notices and upload links/buttons on `talent/resume/page.tsx` and `talent/dashboard/page.tsx`. Added `frontend/e2e/profile-prefill.spec.ts`.
+- **Tested:** Backend `pytest tests/test_profile_prefill.py tests/test_resume_tailor.py tests/test_resume_optimizer.py` (15 passed). Frontend `npx tsc --noEmit`, `npm run lint`, `npm run build`, and Playwright `npx playwright test e2e/profile-prefill.spec.ts` (7 passed across 390, 768, 1440 viewports).
+- **Cut or partial:** None.
+- **Differs from the report?** No (additive `POST /api/v1/talent/profile/prefill-from-resume/{optimization_id}` endpoint and computed `resume_freshness` field on `ResumeOptimizationRead`, no schema migration).
+
+---
+
+- **Date:** 2026-12-08
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Guided tour for every role and first-visit welcome (Prompt I, migration 0034); FR-2, FR-6, FR-7, FR-10, FR-13, FR-16, FR-23.
+- **Built:**
+  - **Backend:** Added reversible Alembic migration `0034_user_onboarding_timestamps.py` (`users.onboarding_seen_at`, `users.tour_completed_at`, timezone-aware DateTime, nullable), updated `User` (`backend/app/models.py`), `UserRead` (`backend/app/schemas.py`), `OnboardingEventRequest` (`backend/app/account_schemas.py`), and `POST /api/v1/users/me/onboarding` + `POST /api/v1/users/me/onboarding/reset` (`backend/app/routes/accounts.py`). Updated `backend/tests/test_migrations.py` head check (`"0034"`) + downgrade/upgrade check, and added `backend/tests/test_onboarding.py`.
+  - **Frontend:** Extended `frontend/src/types/auth.ts`, `frontend/src/lib/auth.ts`, and `frontend/src/context/AuthContext.tsx` (`onboardingSeenAt`, `tourCompletedAt`, `recordOnboardingEvent`, `resetOnboardingTour`). Added `getNavTourKey` (`frontend/src/lib/navigation.ts`), `ROLE_TOURS` (`frontend/src/lib/tours.ts`), and `Tour.tsx` + `Tour.module.css` (`frontend/src/components/ui/`). Wired `data-tour` attributes in `TopNav.tsx`, `MenuOverlay.tsx`, and role dashboards; added `"Welcome, {firstName}"` vs `"Welcome back, {firstName}"` across all 5 role dashboards; added auto-start (500 ms) and `seen` event tracking in `DashboardLayout.tsx`; added `"Replay tour"` in `AccountSettings.tsx`. Added `frontend/e2e/tour.spec.ts` and updated onboarding fields in existing E2E user stubs.
+- **Tested:** Backend `pytest tests/test_migrations.py tests/test_onboarding.py` (8 passed). Frontend `npm run lint`, `npm run build`, and Playwright `npx playwright test e2e/tour.spec.ts e2e/profile-prefill.spec.ts` (17 passed across 5 roles and 390px mobile menu).
+- **Cut or partial:** None.
+- **Differs from the report?** Yes: `users` adds nullable `onboarding_seen_at` and `tour_completed_at` columns (`0034`), plus `POST /api/v1/users/me/onboarding` and `POST /api/v1/users/me/onboarding/reset` to persist first-visit welcome and guided tour state.

@@ -167,6 +167,19 @@ export interface ResumeDraft {
   projects: ResumeProjectItem[];
 }
 
+export interface ResumeFreshness {
+  days_since_analysis: number;
+  is_stale: boolean;
+}
+
+export interface ResumeProfilePrefillRead {
+  optimization_id: number;
+  headline: string | null;
+  skills: string[];
+  experience: ExperienceEntry[];
+  education: EducationEntry[];
+}
+
 /** Response from POST /resumes/optimize and items in GET /resumes/history (FR-5). */
 export interface ResumeOptimizationRead {
   id: number;
@@ -178,6 +191,7 @@ export interface ResumeOptimizationRead {
   prompt_version: string;
   model_name: string;
   created_at: string;
+  resume_freshness?: ResumeFreshness;
 }
 
 /** Employment type for startup job listings (FR-6, FR-24). */

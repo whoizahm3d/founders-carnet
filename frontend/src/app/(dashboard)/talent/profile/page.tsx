@@ -20,6 +20,11 @@ import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import { clearRegistrationProfileDraft, readRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
 import { PROFILE_SECTOR_OPTIONS } from '@/lib/sectors';
+import { fetchTalentResumeHistory, mergeSkillsText } from '@/lib/resumePrefill';
+import {
+  ResumePrefillDialog,
+  type PrefillSelectionPayload,
+} from './ResumePrefillDialog';
 import type {
   TalentProfileRead,
   TalentProfileWrite,
@@ -30,6 +35,7 @@ import type {
   WorkMode,
   ExperienceEntry,
   EducationEntry,
+  ResumeOptimizationRead,
 } from '@/types/talent';
 import styles from './TalentProfile.module.css';
 
@@ -362,6 +368,8 @@ export default function TalentProfilePage() {
   const [submitting, setSubmitting] = useState(false);
   const [savedMessage, setSavedMessage] = useState('');
   const [saveError, setSaveError] = useState('');
+  const [resumeAnalyses, setResumeAnalyses] = useState<ResumeOptimizationRead[]>([]);
+  const [prefillOpen, setPrefillOpen] = useState(false);
 
   const isLoading = authLoading || (!loaded && !fetchError);
 
@@ -376,9 +384,10 @@ export default function TalentProfilePage() {
     const token = authStorage.getToken();
 
     async function loadData() {
-      const [talentResult, ecosystemResult] = await Promise.allSettled([
+      const [talentResult, ecosystemResult, historyResult] = await Promise.allSettled([
         api.get<TalentProfileRead>('/talent/me/profile', { token }),
         api.get<EcosystemProfileRead>('/matching/me/profile', { token }),
+        fetchTalentResumeHistory(token, 20),
       ]);
 
       if (cancelled) return;
@@ -441,6 +450,12 @@ export default function TalentProfilePage() {
           setStages(draft.stages);
           setSkillsText(draft.skills.join(', '));
         }
+      }
+
+      if (historyResult.status === 'fulfilled') {
+        setResumeAnalyses(historyResult.value);
+      } else {
+        setResumeAnalyses([]);
       }
 
       setLoaded(true);
@@ -607,12 +622,54 @@ export default function TalentProfilePage() {
     );
   }
 
+  function handleApplyPrefill(selection: PrefillSelectionPayload) {
+    if (selection.headline !== undefined) {
+      setHeadline(selection.headline);
+    }
+    if (selection.skills !== undefined) {
+      setSkillsText((prev) => mergeSkillsText(prev, selection.skills ?? []));
+    }
+    if (selection.experience.length > 0) {
+      setExperience((prev) => [...prev, ...selection.experience].slice(0, 10));
+    }
+    if (selection.education.length > 0) {
+      setEducation((prev) => [...prev, ...selection.education].slice(0, 5));
+    }
+    setSavedMessage('');
+  }
+
   return (
     <div className={styles.container}>
       <PageHeader
         title="Job seeker profile"
         subtitle="Manage your skills, availability, and startup preferences for ecosystem introductions."
         caption="Contact details stay hidden until both sides accept."
+      />
+
+      {resumeAnalyses.length > 0 && (
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            onClick={() => setPrefillOpen(true)}
+            className="min-h-[44px]"
+          >
+            Import from resume
+          </Button>
+        </div>
+      )}
+
+      <ResumePrefillDialog
+        open={prefillOpen}
+        onOpenChange={setPrefillOpen}
+        analyses={resumeAnalyses}
+        token={authStorage.getToken()}
+        currentHeadline={headline}
+        currentSkillsText={skillsText}
+        currentExperience={experience}
+        currentEducation={education}
+        onApply={handleApplyPrefill}
       />
 
       {fetchError && (

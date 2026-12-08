@@ -33,6 +33,7 @@ import { LockIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
 import { computeProfileCompletion } from '@/lib/profileCompletion';
+import { formatResumeFreshnessMessage } from '@/lib/resumePrefill';
 import type {
   TalentProfileRead,
   EcosystemProfileRead,
@@ -357,6 +358,7 @@ export default function TalentDashboardPage() {
   const introductionsAcceptedCount = matches?.filter((m) => m.mutual_acceptance).length ?? 0;
   const startupMatchesCount = matches?.length ?? 0;
 
+  const [isFirstVisit] = useState(() => !user?.onboardingSeenAt);
   const displayName = user?.fullName || user?.email || 'Job seeker';
   const firstName = displayName.split(' ')[0] || 'Job seeker';
   const roleHeadline = talentProfile?.headline;
@@ -440,13 +442,13 @@ export default function TalentDashboardPage() {
       )}
 
       {/* 2. Hero & Profile Cluster */}
-      <section aria-labelledby="talent-welcome-heading" className="flex flex-col gap-4 text-white">
+      <section data-tour="dashboard-welcome" aria-labelledby="talent-welcome-heading" className="flex flex-col gap-4 text-white">
         <div className="flex flex-col gap-2 max-w-4xl">
           <h1
             id="talent-welcome-heading"
             className="text-4xl sm:text-5xl font-bold tracking-tight text-white leading-tight"
           >
-            Welcome back,{' '}
+            {isFirstVisit ? 'Welcome' : 'Welcome back'},{' '}
             <span className="font-serif italic font-normal text-carnet-yellow">
               {firstName}
             </span>
@@ -889,6 +891,19 @@ export default function TalentDashboardPage() {
                       Optimized on {new Date(latestResume.created_at).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' })}
                     </span>
                   </div>
+
+                  {latestResume.resume_freshness && (
+                    <div className="rounded-control bg-fill p-3 space-y-2 border border-row-line">
+                      <p className="text-xs text-ink leading-relaxed">
+                        {formatResumeFreshnessMessage(latestResume.resume_freshness)}
+                      </p>
+                      <Link href="/talent/resume" className="inline-block">
+                        <Button variant="secondary" size="sm" className="min-h-[44px]">
+                          Upload updated resume
+                        </Button>
+                      </Link>
+                    </div>
+                  )}
 
                   {latestResume.suggestions && latestResume.suggestions.length > 0 && (
                     <div className="space-y-2 pt-2 border-t border-row-line">

@@ -335,7 +335,7 @@ def test_migration_repairs_legacy_0016_with_existing_profile_source_hash():
 
         assert connection.execute(
             text("SELECT version_num FROM alembic_version")
-        ).scalar_one() == "0033"
+        ).scalar_one() == "0034"
         source_hash_columns = [
             column["name"]
             for column in inspect(connection).get_columns("ecosystem_profiles")
@@ -500,5 +500,18 @@ def test_study_fields_migration_check_constraints():
                     "WHERE id = 1"
                 )
             )
+
+        user_columns = {
+            column["name"] for column in inspect(connection).get_columns("users")
+        }
+        assert {"onboarding_seen_at", "tour_completed_at"}.issubset(user_columns)
+
+        command.downgrade(config, "0033")
+        user_columns_down = {
+            column["name"] for column in inspect(connection).get_columns("users")
+        }
+        assert "onboarding_seen_at" not in user_columns_down
+        assert "tour_completed_at" not in user_columns_down
+        command.upgrade(config, "head")
 
     engine.dispose()

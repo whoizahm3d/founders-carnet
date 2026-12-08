@@ -5,6 +5,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.feature_schemas import EducationEntry, ExperienceEntry
+
+RESUME_STALE_DAYS = 90
+
 
 class ResumeLineSuggestion(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -71,6 +75,13 @@ class TailoredResumeResult(BaseModel):
     priority_fixes: list[PriorityFixItem | str] = Field(min_length=1, max_length=6)
 
 
+class ResumeFreshnessRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    days_since_analysis: int = Field(ge=0)
+    is_stale: bool
+
+
 class ResumeOptimizationRead(BaseModel):
     id: int
     status: Literal["complete", "generation_failed"]
@@ -81,3 +92,43 @@ class ResumeOptimizationRead(BaseModel):
     prompt_version: str
     model_name: str
     created_at: datetime
+    resume_freshness: ResumeFreshnessRead
+
+
+class RawPrefillExperience(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    company: str | None = None
+    role: str | None = None
+    start_year: int | None = None
+    end_year: int | None = None
+    description: str | None = None
+
+
+class RawPrefillEducation(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    institution: str | None = None
+    degree: str | None = None
+    field_of_study: str | None = None
+    start_year: int | None = None
+    end_year: int | None = None
+
+
+class RawResumeProfilePrefill(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    headline: str | None = None
+    skills: list[str] = Field(default_factory=list)
+    experience: list[RawPrefillExperience] = Field(default_factory=list)
+    education: list[RawPrefillEducation] = Field(default_factory=list)
+
+
+class ResumeProfilePrefillRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    optimization_id: int
+    headline: str | None = Field(default=None, max_length=120)
+    skills: list[str] = Field(default_factory=list, max_length=30)
+    experience: list[ExperienceEntry] = Field(default_factory=list, max_length=10)
+    education: list[EducationEntry] = Field(default_factory=list, max_length=5)

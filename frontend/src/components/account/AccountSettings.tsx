@@ -23,8 +23,10 @@ import styles from './AccountSettings.module.css';
 
 export function AccountSettings() {
   const router = useRouter();
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, resetOnboardingTour } = useAuth();
   const { showToast } = useToast();
+  const [tourResetting, setTourResetting] = useState(false);
+  const [tourResetError, setTourResetError] = useState('');
 
   const [draftName, setDraftName] = useState<string | null>(null);
   const [fullNameError, setFullNameError] = useState('');
@@ -458,6 +460,44 @@ export function AccountSettings() {
             >
               Terms of service
             </Link>
+          </div>
+          <div className="pt-3 border-t border-row-line flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-ink">Guided tour</p>
+                <p className="text-xs text-text-secondary">
+                  Walk through the main screens of your workspace on the dashboard.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                className="min-h-[44px]"
+                loading={tourResetting}
+                disabled={tourResetting}
+                onClick={async () => {
+                  setTourResetError('');
+                  setTourResetting(true);
+                  try {
+                    await resetOnboardingTour();
+                    router.push(`/${user.role}/dashboard`);
+                  } catch (err: unknown) {
+                    setTourResetError(
+                      err instanceof ApiError
+                        ? err.detail || 'Could not reset guided tour.'
+                        : 'Could not reset guided tour.'
+                    );
+                  } finally {
+                    setTourResetting(false);
+                  }
+                }}
+              >
+                Replay tour
+              </Button>
+            </div>
+            {tourResetError && (
+              <FormMessage variant="error">{tourResetError}</FormMessage>
+            )}
           </div>
         </section>
       </div>

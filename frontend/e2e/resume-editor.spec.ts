@@ -7,6 +7,8 @@ const TALENT_USER = {
   role: 'talent',
   is_active: true,
   email_verified: true,
+  onboarding_seen_at: '2026-11-01T10:00:00Z',
+  tour_completed_at: '2026-11-01T10:05:00Z',
 };
 
 const STRUCTURED_OPT = {

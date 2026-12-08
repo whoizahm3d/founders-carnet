@@ -240,7 +240,9 @@ test.describe('FT-11: Readiness Rubric Dialog Read-Only Evaluation (FR-2)', () =
     await openButton.click();
 
     // 2. Dialog visibility check
-    const dialog = page.locator('[role="dialog"]');
+    const dialog = page.getByRole('dialog').filter({
+      hasText: 'Rubric Breakdown and',
+    });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('heading', { name: /7 core evaluation dimensions/i })).toBeVisible();
     await expect(dialog.locator('text=Written by a language model simulation')).toBeVisible();

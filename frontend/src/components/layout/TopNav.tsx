@@ -7,18 +7,27 @@ import { Logo } from '@/components/ui/Logo';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { MenuIcon, LogOutIcon } from '@/components/ui/icons';
 import { MenuOverlay } from '@/components/layout/MenuOverlay';
-import { ROLE_NAVIGATION } from '@/lib/navigation';
+import { ROLE_NAVIGATION, getNavTourKey } from '@/lib/navigation';
 import { getRoleDisplayLabel } from '@/lib/roles';
 import type { UserRole, User } from '@/types/auth';
 
 interface TopNavProps {
   user: User | null;
   onLogout: () => void;
+  mobileMenuOpen?: boolean;
+  onMobileMenuOpenChange?: (open: boolean) => void;
 }
 
-export function TopNav({ user, onLogout }: TopNavProps) {
+export function TopNav({
+  user,
+  onLogout,
+  mobileMenuOpen: controlledMobileMenuOpen,
+  onMobileMenuOpenChange,
+}: TopNavProps) {
   const pathname = usePathname();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [internalMobileMenuOpen, setInternalMobileMenuOpen] = useState(false);
+  const mobileMenuOpen = controlledMobileMenuOpen ?? internalMobileMenuOpen;
+  const setMobileMenuOpen = onMobileMenuOpenChange ?? setInternalMobileMenuOpen;
 
   const role: UserRole = user?.role || 'founder';
   const roleConfig = ROLE_NAVIGATION[role] || ROLE_NAVIGATION.founder;
@@ -54,6 +63,7 @@ export function TopNav({ user, onLogout }: TopNavProps) {
                 <Link
                   key={item.href}
                   href={item.href}
+                  data-tour={getNavTourKey(item.href)}
                   className={`whitespace-nowrap font-mono text-xs uppercase tracking-[0.05em] px-3 py-1.5 rounded-pill transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     isActive
                       ? 'bg-ink text-canvas font-semibold shadow-sm'

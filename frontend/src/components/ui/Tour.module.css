@@ -1,0 +1,42 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background-color: rgba(10, 10, 10, 0.56);
+}
+
+.spotlight {
+  position: fixed;
+  z-index: 61;
+  border-radius: 14px;
+  box-shadow: 0 0 0 9999px rgba(10, 10, 10, 0.56);
+  border: 2px solid var(--color-accent, #7e4b2c);
+  pointer-events: none;
+  transition: top 180ms ease, left 180ms ease, width 180ms ease, height 180ms ease;
+}
+
+.popover {
+  position: fixed;
+  z-index: 62;
+  width: min(380px, calc(100vw - 24px));
+  background-color: var(--color-card, #ffffff);
+  color: var(--color-ink, #0a0a0a);
+  border: 1px solid var(--color-row-line, rgba(10, 10, 10, 0.12));
+  border-radius: 20px;
+  box-shadow: 0 16px 36px -8px rgba(10, 10, 10, 0.18);
+  padding: 20px;
+  transition: top 180ms ease, left 180ms ease;
+}
+
+.popoverCentered {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight,
+  .popover {
+    transition: none;
+  }
+}

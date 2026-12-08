@@ -8,6 +8,8 @@ export interface User {
   emailVerified: boolean;
   hasPhoto?: boolean;
   photoUrl?: string | null;
+  onboardingSeenAt?: string | null;
+  tourCompletedAt?: string | null;
 }
 
 export interface AuthSession {
@@ -39,6 +41,8 @@ export interface BackendUserRead {
   email_verified?: boolean;
   has_photo?: boolean;
   photo_url?: string | null;
+  onboarding_seen_at?: string | null;
+  tour_completed_at?: string | null;
 }
 
 export interface BackendTokenResponse {

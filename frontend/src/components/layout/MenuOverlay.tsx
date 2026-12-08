@@ -7,7 +7,7 @@ import { Logo } from '@/components/ui/Logo';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { CloseIcon, LogOutIcon } from '@/components/ui/icons';
 import { getRoleDisplayLabel } from '@/lib/roles';
-import type { NavItem } from '@/lib/navigation';
+import { getNavTourKey, type NavItem } from '@/lib/navigation';
 import type { User } from '@/types/auth';
 
 interface MenuOverlayProps {
@@ -92,6 +92,7 @@ export function MenuOverlay({
               <li key={item.href}>
                 <Link
                   href={item.href}
+                  data-tour={getNavTourKey(item.href)}
                   onClick={onClose}
                   className={`flex items-baseline gap-4 group py-2 focus:outline-none ${
                     isActive ? 'text-accent' : 'text-white/90 hover:text-white'
