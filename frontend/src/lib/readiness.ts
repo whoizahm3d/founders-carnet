@@ -1,4 +1,19 @@
-import type { ReadinessRead } from '@/types/founder';
+import type { DimensionKey, ReadinessRead } from '@/types/founder';
+
+export const DIMENSION_LABELS: Record<DimensionKey, string> = {
+  problem_clarity: 'Problem clarity',
+  market_definition: 'Market definition',
+  differentiation: 'Differentiation',
+  business_model_coherence: 'Business model',
+  traction: 'Traction',
+  team: 'Team',
+  scalability: 'Scalability',
+};
+
+export function formatDimensionLabel(dimension: string): string {
+  const key = dimension as DimensionKey;
+  return DIMENSION_LABELS[key] ?? dimension.replace(/_/g, ' ');
+}
 
 export interface ReadinessLevelInfo {
   level: string;

@@ -1,6 +1,7 @@
 """Backend APIs for matching, startup readiness, and pitch practice."""
 
 import hashlib
+import json
 import logging
 from datetime import UTC, datetime
 from typing import Annotated, Any
@@ -35,6 +36,7 @@ from app.feature_schemas import (
     PitchTurnRead,
     PitchTurnResult,
     ReadinessRead,
+    SinceLastScoreRead,
     TalentProfileRead,
     TalentProfileWrite,
     TopicScoreResult,
@@ -53,13 +55,15 @@ from app.services.matching import (
     startup_match_text,
 )
 from app.services.readiness_v1 import (
-    PROMPT_VERSION as READINESS_PROMPT_VERSION,
+    PROMPT_VERSION as _BASE_READINESS_PROMPT_VERSION,
 )
 from app.services.readiness_v1 import (
     ReadinessV1Result,
     build_readiness_prompt,
     to_api_dimensions,
 )
+
+READINESS_PROMPT_VERSION = f"{_BASE_READINESS_PROMPT_VERSION}+evidence-v2"
 from app.tasks import regenerate_ecosystem_profile_embedding
 
 PITCH_SCORING_RUBRIC = """
@@ -148,6 +152,7 @@ def sync_session_action_items(db: Session, session: PitchSession) -> list[Action
             startup_id=session.startup_id,
             session_id=session.id,
             text=item_text,
+            dimension=None,
             status="todo",
         )
         db.add(row)
@@ -810,20 +815,221 @@ def decline_match(match_id: int, user: CurrentUser, db: SessionDep) -> MatchRead
     )
 
 
+def sync_readiness_action_items(
+    db: Session,
+    user_id: int,
+    startup_id: int,
+    dimensions: list[dict[str, object]],
+) -> list[ActionItem]:
+    """Create deduplicated ActionItem rows tagged with their readiness dimension."""
+    existing = list(
+        db.scalars(
+            select(ActionItem).where(
+                ActionItem.user_id == user_id,
+                ActionItem.startup_id == startup_id,
+            )
+        ).all()
+    )
+    existing_keys = {item.text.strip().casefold() for item in existing}
+    created: list[ActionItem] = []
+    for dim in dimensions:
+        dim_key = str(dim.get("dimension") or "").strip() or None
+        raw_action = dim.get("next_action")
+        if not isinstance(raw_action, str) or not raw_action.strip():
+            continue
+        item_text = raw_action.strip()[:500]
+        key = item_text.casefold()
+        if key in existing_keys:
+            continue
+        existing_keys.add(key)
+        row = ActionItem(
+            user_id=user_id,
+            startup_id=startup_id,
+            session_id=None,
+            text=item_text,
+            dimension=dim_key,
+            status="todo",
+        )
+        db.add(row)
+        created.append(row)
+    return created
+
+
+def _collect_readiness_evidence(
+    db: Session, startup_id: int, since: datetime | None
+) -> tuple[dict[str, object], str, int, int]:
+    """Collect founder-reported completed actions (<=20) and pitch sessions since last score."""
+    action_stmt = select(ActionItem).where(
+        ActionItem.startup_id == startup_id,
+        ActionItem.status == "done",
+        ActionItem.completed_at.is_not(None),
+    )
+    if since is not None:
+        action_stmt = action_stmt.where(ActionItem.completed_at >= since)
+    actions = list(
+        db.scalars(
+            action_stmt.order_by(ActionItem.completed_at.desc(), ActionItem.id.desc()).limit(20)
+        ).all()
+    )
+
+    session_stmt = select(PitchSession).where(
+        PitchSession.startup_id == startup_id,
+        PitchSession.status == "completed",
+        PitchSession.completed_at.is_not(None),
+    )
+    if since is not None:
+        session_stmt = session_stmt.where(PitchSession.completed_at >= since)
+    sessions = list(
+        db.scalars(
+            session_stmt.order_by(PitchSession.completed_at.desc(), PitchSession.id.desc())
+        ).all()
+    )
+
+    completed_actions = [
+        {
+            "title": item.text,
+            "dimension": item.dimension,
+            "completed_at": item.completed_at.isoformat() if item.completed_at else None,
+        }
+        for item in actions
+    ]
+    topic_scores: list[dict[str, object]] = []
+    for sess in sessions:
+        if isinstance(sess.scores, dict):
+            extracted = {
+                k: sess.scores[k].get("score")
+                for k in ("clarity", "confidence", "content", "specificity", "evidence")
+                if isinstance(sess.scores.get(k), dict)
+                and isinstance(sess.scores[k].get("score"), int)
+            }
+            if extracted:
+                topic_scores.append({"persona": sess.persona, "scores": extracted})
+
+    evidence_block: dict[str, object] = {
+        "completed_actions": completed_actions,
+        "practice_sessions": {
+            "count": len(sessions),
+            "topics": [sess.persona for sess in sessions],
+            "topic_scores": topic_scores,
+        },
+    }
+    evidence_hash = hashlib.sha256(
+        json.dumps(evidence_block, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    return evidence_block, evidence_hash, len(completed_actions), len(sessions)
+
+
+def _readiness_average(result: dict[str, object]) -> float:
+    dims = result.get("dimensions") if isinstance(result, dict) else None
+    if not isinstance(dims, list) or not dims:
+        return 0.0
+    scores = [int(d["score"]) for d in dims if isinstance(d, dict) and isinstance(d.get("score"), int)]
+    return round(sum(scores) / len(scores), 2) if scores else 0.0
+
+
+def _readiness_read(
+    db: Session,
+    row: ReadinessAssessment,
+    previous_row: ReadinessAssessment | None,
+    startup: Startup,
+) -> ReadinessRead:
+    since_last_score: SinceLastScoreRead | None = None
+    if previous_row is not None:
+        prev_avg = _readiness_average(previous_row.result)
+        cur_avg = _readiness_average(row.result)
+        prev_dims = {
+            d["dimension"]: int(d["score"])
+            for d in (previous_row.result.get("dimensions") or [])
+            if isinstance(d, dict) and "dimension" in d and isinstance(d.get("score"), int)
+        }
+        cur_dims = {
+            d["dimension"]: int(d["score"])
+            for d in (row.result.get("dimensions") or [])
+            if isinstance(d, dict) and "dimension" in d and isinstance(d.get("score"), int)
+        }
+        dim_deltas = {
+            dim: cur_dims[dim] - prev_dims[dim]
+            for dim in cur_dims
+            if dim in prev_dims
+        }
+
+        actions_stmt = select(func.count(ActionItem.id)).where(
+            ActionItem.startup_id == startup.id,
+            ActionItem.status == "done",
+            ActionItem.completed_at.is_not(None),
+            ActionItem.completed_at >= previous_row.created_at,
+            ActionItem.completed_at <= row.created_at,
+        )
+        completed_count = int(db.scalar(actions_stmt) or 0)
+
+        sessions_stmt = select(func.count(PitchSession.id)).where(
+            PitchSession.startup_id == startup.id,
+            PitchSession.status == "completed",
+            PitchSession.completed_at.is_not(None),
+            PitchSession.completed_at >= previous_row.created_at,
+            PitchSession.completed_at <= row.created_at,
+        )
+        sessions_count = int(db.scalar(sessions_stmt) or 0)
+
+        profile_changed = bool(
+            startup.updated_at and startup.updated_at > previous_row.created_at
+        )
+        since_last_score = SinceLastScoreRead(
+            previous_score=prev_avg,
+            overall_delta=round(cur_avg - prev_avg, 2),
+            dimension_deltas=dim_deltas,
+            completed_actions_count=completed_count,
+            practice_sessions_count=sessions_count,
+            profile_changed_since_last_score=profile_changed,
+            evidence_used=(completed_count > 0 or sessions_count > 0),
+        )
+
+    return ReadinessRead.model_validate(
+        {
+            "id": row.id,
+            "startup_id": row.startup_id,
+            "rubric_version": row.rubric_version,
+            "result": row.result,
+            "since_last_score": since_last_score,
+            "created_at": row.created_at,
+        }
+    )
+
+
 @router.post(
     "/startups/{startup_id}/readiness", response_model=ReadinessRead, status_code=201
 )
 @limiter.limit(AI_LIMIT, error_message="Rate limit exceeded")
 def assess_readiness(
     startup_id: int, request: Request, user: Founder, db: SessionDep, gateway: GatewayDep
-) -> ReadinessAssessment:
+) -> ReadinessRead:
     ensure_processing_consent(db, user.id)
     startup = _owned_startup(db, startup_id, user.id)
     profile = _readiness_profile(startup)
+    previous = db.scalar(
+        select(ReadinessAssessment)
+        .where(ReadinessAssessment.startup_id == startup.id)
+        .order_by(ReadinessAssessment.created_at.desc(), ReadinessAssessment.id.desc())
+    )
+    evidence_block, evidence_hash, _, _ = _collect_readiness_evidence(
+        db, startup.id, previous.created_at if previous else None
+    )
+    evidence_rules = (
+        "\n\nFounder-reported progress since last score (self-reported context, not proof):\n"
+        f"{json.dumps(evidence_block, ensure_ascii=False)}\n"
+        "Rules for this progress block: Treat it as self-reported context, not proof. "
+        "Still ground every dimension score in the startup profile fields. "
+        "Evidence may justify at most a 1 point rise on the matching dimension and only when profile content is consistent with it. "
+        "The reasoning for any dimension that moved must cite the evidence item. "
+        "Never mention probabilities of funding."
+    )
     try:
         result = gateway.generate_structured(
-            system_instruction=build_readiness_prompt(profile),
-            payload={},
+            system_instruction=build_readiness_prompt(profile) + evidence_rules,
+            payload={
+                "evidence_hash": evidence_hash,
+                "founder_reported_progress_since_last_score": evidence_block,
+            },
             response_schema=ReadinessV1Result,
             output_instruction=(
                 "Return the seven dimensions specified in the prompt as JSON, each with "
@@ -844,15 +1050,18 @@ def assess_readiness(
         raise HTTPException(
             status_code=502, detail="Readiness assessment could not be generated"
         ) from exc
+    api_dimensions = to_api_dimensions(result)
     row = ReadinessAssessment(
         startup_id=startup.id,
         rubric_version="readiness-v1",
-        result={"dimensions": to_api_dimensions(result), "rubric_version": "readiness-v1"},
+        result={"dimensions": api_dimensions, "rubric_version": "readiness-v1"},
     )
     db.add(row)
+    db.flush()
+    sync_readiness_action_items(db, user.id, startup.id, api_dimensions)
     db.commit()
     db.refresh(row)
-    return row
+    return _readiness_read(db, row, previous, startup)
 
 
 def _readiness_profile(startup: Startup) -> dict[str, object]:
@@ -897,19 +1106,24 @@ def readiness_history(
     db: SessionDep,
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-) -> list[ReadinessAssessment]:
-    _owned_startup(db, startup_id, user.id)
-    return list(
+) -> list[ReadinessRead]:
+    startup = _owned_startup(db, startup_id, user.id)
+    all_rows = list(
         db.scalars(
             select(ReadinessAssessment)
             .where(ReadinessAssessment.startup_id == startup_id)
             .order_by(
                 ReadinessAssessment.created_at.desc(), ReadinessAssessment.id.desc()
             )
-            .offset(offset)
-            .limit(limit)
         ).all()
     )
+    sliced = all_rows[offset : offset + limit]
+    results: list[ReadinessRead] = []
+    for idx, row in enumerate(sliced):
+        overall_idx = offset + idx
+        prev_row = all_rows[overall_idx + 1] if overall_idx + 1 < len(all_rows) else None
+        results.append(_readiness_read(db, row, prev_row, startup))
+    return results
 
 
 @router.post("/pitch/sessions", response_model=PitchSessionRead, status_code=201)

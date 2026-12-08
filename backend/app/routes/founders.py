@@ -217,6 +217,7 @@ def _action_item_read(item: ActionItem, persona: str | None) -> ActionItemRead:
         session_id=item.session_id,
         session_persona=persona,
         text=item.text,
+        dimension=item.dimension,
         status=item.status,
         created_at=item.created_at,
         completed_at=item.completed_at,

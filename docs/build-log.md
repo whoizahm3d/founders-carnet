@@ -2077,3 +2077,15 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** Backend `pytest tests/test_resume_tailor.py tests/test_resume_optimizer.py`: 12 passed. Frontend `npm run lint`, `tsc --noEmit`, `npm run build`, and Playwright (`e2e/resume-editor.spec.ts`, `tests/ft-talent-resume.spec.ts`, `tests/ft-resume-ats-tailor.spec.ts`) run.
 - **Cut or partial:** None.
 - **Differs from the report?** No.
+
+---
+
+- **Date:** 2026-12-08
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Readiness counts completed actions and pitch practice as evidence (Prompt G, migration 0033); FR-2, FR-3, FR-27.
+- **Built:**
+  - **Backend:** Added reversible migration `0033_action_items_dimension.py` (`action_items.dimension String(40)`), updated `ActionItem` (`backend/app/feature_models.py`), `ActionItemRead` (`backend/app/feature_schemas.py`), `_action_item_read` (`backend/app/routes/founders.py`), and `test_migrations.py` head check (`"0033"`). Added `sync_readiness_action_items`, `_collect_readiness_evidence` (capped at 20 completed items + pitch sessions since previous score), `since_last_score` (`SinceLastScoreRead`), and `READINESS_PROMPT_VERSION = "v1+evidence-v2"` with `"Founder-reported progress since last score"` prompt block and `evidence_hash` in cache payload (`backend/app/routes/intelligence.py`). Added `backend/tests/test_readiness_evidence.py`.
+  - **Frontend:** Extended `frontend/src/types/founder.ts` and `frontend/src/lib/readiness.ts`, added dimension `Badge` on `ActionPlanCard.tsx`, and added `"Since your last score"` card, `"Recalculate with my progress"` button, self-reported honesty caption, profile-unchanged/evidence-unused hints, and `"Reflects completed action"` badge on `founder/readiness/page.tsx`. Added `frontend/e2e/readiness-progress.spec.ts`.
+- **Tested:** Backend `pytest tests/test_migrations.py tests/test_action_items.py tests/test_readiness_evidence.py tests/test_intelligence.py`; Frontend `npm run lint`, `tsc --noEmit`, `npm run build`, and Playwright `e2e/readiness-progress.spec.ts`.
+- **Cut or partial:** None.
+- **Differs from the report?** Yes: `action_items` adds nullable `dimension` column (`0033`), and `ReadinessRead` adds `since_last_score` and readiness prompts include founder-reported completed actions and pitch sessions as self-reported context.

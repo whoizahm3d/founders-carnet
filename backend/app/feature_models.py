@@ -591,6 +591,7 @@ class ActionItem(Base):
         ForeignKey("pitch_sessions.id", ondelete="SET NULL"), nullable=True
     )
     text: Mapped[str] = mapped_column(String(500), nullable=False)
+    dimension: Mapped[str | None] = mapped_column(String(40), nullable=True)
     status: Mapped[str] = mapped_column(
         String(10), nullable=False, default="todo", server_default="todo"
     )
