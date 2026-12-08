@@ -629,7 +629,16 @@ function PitchFeedbackContent() {
           </div>
 
           {/* Action plan */}
-          <ActionPlanCard sessionId={selectedSession.id} title="Action plan" />
+          <div className="space-y-2">
+            <ActionPlanCard sessionId={selectedSession.id} title="Action plan" />
+            <p className="font-sans text-sm text-white/80">
+              Finished some actions?{' '}
+              <Link href="/founder/profile" className="underline hover:text-white">
+                Update your profile
+              </Link>
+              , then recalculate your readiness score.
+            </p>
+          </div>
 
           {/* Suggested next steps */}
           <div className={styles.card}>

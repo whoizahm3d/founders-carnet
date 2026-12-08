@@ -35,8 +35,8 @@ class StructuredResponseDiskCache:
     def make_key(
         self,
         *,
-        model_name: str,
-        fallback_model: str | None,
+        model_name: str = "",
+        fallback_model: str | None = None,
         operation: str,
         prompt_version: str,
         system_instruction: str,
@@ -44,9 +44,9 @@ class StructuredResponseDiskCache:
         schema: dict[str, object],
         output_instruction: str,
     ) -> str:
+        # Keep the cache key independent of which model or fallback answered.
+        _ = (model_name, fallback_model)
         request = {
-            "model": model_name,
-            "fallback_model": fallback_model,
             "operation": operation,
             "prompt_version": prompt_version,
             "system_instruction": system_instruction,

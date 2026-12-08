@@ -246,6 +246,7 @@ class ReadinessRead(BaseModel):
 class ReadinessScore(BaseModel):
     score: int = Field(ge=1, le=5)
     reasoning: str = Field(min_length=1, max_length=1200)
+    next_action: str | None = Field(default=None, max_length=500)
 
 
 class PitchTurnResult(BaseModel):

@@ -82,6 +82,33 @@ test.describe('FT-13 to FT-17: Authentication and Contract Tests', () => {
     expect(payload.consent_accepted).toBe(true);
   });
 
+  test('Register 409 account_exists shows role-aware message', async ({ page }) => {
+    await page.route('**/api/v1/auth/register/founder', async (route) => {
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          detail: {
+            code: 'account_exists',
+            role: 'investor',
+            message: 'An account with this email already exists as investor.',
+          },
+        }),
+      });
+    });
+
+    await page.goto('/register');
+    await page.fill('#register-fullname', 'Bilal Ahmed');
+    await page.fill('#register-email', 'existing@example.com');
+    await page.fill('#register-password', 'StrongPass123!');
+    await page.click('#consent-checkbox');
+    await page.press('#register-password', 'Enter');
+
+    await expect(page.locator('[role="alert"]').filter({ hasText: /\S/ }).first()).toContainText(
+      'An account with this email already exists as Investor. Sign in instead, or register here with a different email.'
+    );
+  });
+
   test('FT-15: "Remember me" checked writes to localStorage, unchecked to sessionStorage', async ({ page }) => {
     await page.route('**/api/v1/auth/login', async (route) => {
       await route.fulfill({

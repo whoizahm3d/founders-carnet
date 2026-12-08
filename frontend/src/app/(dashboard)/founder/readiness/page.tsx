@@ -49,6 +49,7 @@ export default function ReadinessScorePage() {
   const [isAssessing, setIsAssessing] = useState(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -362,37 +363,50 @@ export default function ReadinessScorePage() {
           </div>
 
           {readinessHistory.length > 1 && (
-            <Card variant="white" padding="default" className="border border-hairline">
-              <div className="space-y-3" data-testid="readiness-history-line">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-base font-semibold text-ink">Readiness score history</h2>
-                  <span className="font-mono text-xs uppercase tracking-[0.05em] text-text-muted">
-                    Oldest to newest
-                  </span>
-                </div>
-                <ol className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {readinessHistory.map((entry) => {
-                    const avg = computeReadinessAverage(entry).toFixed(1);
-                    const dateLabel = new Date(entry.created_at).toLocaleDateString('en-PK', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric',
-                    });
-                    return (
-                      <li
-                        key={entry.id}
-                        data-testid="readiness-history-point"
-                        data-created-at={entry.created_at}
-                        className="rounded-control border border-hairline bg-fill px-3.5 py-2.5 flex items-center justify-between gap-2"
-                      >
-                        <span className="font-mono text-xs text-text-secondary">{dateLabel}</span>
-                        <span className="font-mono text-sm font-bold text-ink">{avg} / 5</span>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-            </Card>
+            <div className="space-y-3">
+              <Button
+                type="button"
+                variant="secondary"
+                onDark
+                aria-expanded={showHistory}
+                onClick={() => setShowHistory((prev) => !prev)}
+              >
+                {showHistory ? 'Hide score history' : 'View score history'}
+              </Button>
+              {showHistory && (
+                <Card variant="white" padding="default" className="border border-hairline">
+                  <div className="space-y-3" data-testid="readiness-history-line">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-base font-semibold text-ink">Readiness score history</h2>
+                      <span className="font-mono text-xs uppercase tracking-[0.05em] text-text-muted">
+                        Oldest to newest
+                      </span>
+                    </div>
+                    <ol className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {readinessHistory.map((entry) => {
+                        const avg = computeReadinessAverage(entry).toFixed(1);
+                        const dateLabel = new Date(entry.created_at).toLocaleDateString('en-PK', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        });
+                        return (
+                          <li
+                            key={entry.id}
+                            data-testid="readiness-history-point"
+                            data-created-at={entry.created_at}
+                            className="rounded-control border border-hairline bg-fill px-3.5 py-2.5 flex items-center justify-between gap-2"
+                          >
+                            <span className="font-mono text-xs text-text-secondary">{dateLabel}</span>
+                            <span className="font-mono text-sm font-bold text-ink">{avg} / 5</span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </div>
+                </Card>
+              )}
+            </div>
           )}
 
           {/* 2b. How to read your readiness guide (separate equal-height cards) */}

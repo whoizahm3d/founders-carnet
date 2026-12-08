@@ -65,3 +65,22 @@ def test_expired_or_invalid_token_is_rejected():
         headers={"Authorization": "Bearer not-a-valid-token"},
     )
     assert response.status_code == 401
+
+
+def test_register_existing_email_returns_account_exists_and_role():
+    payload = {
+        "email": "dup-founder@example.com",
+        "password": "SecurePass123!",
+        "full_name": "Duplicate Founder",
+        "consent_accepted": True,
+    }
+    first = client.post("/api/v1/auth/register/founder", json=payload)
+    assert first.status_code == 201
+
+    second = client.post("/api/v1/auth/register/mentor", json=payload)
+    assert second.status_code == 409
+    assert second.json()["detail"] == {
+        "code": "account_exists",
+        "role": "founder",
+        "message": "An account with this email already exists as founder.",
+    }

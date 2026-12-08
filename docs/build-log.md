@@ -2023,3 +2023,18 @@ One entry per finished piece of work, newest first. This is what we use to write
 - **Tested:** Code only (no commands run).
 - **Cut or partial:** None.
 - **Differs from the report?** Yes: `resume_optimizations` adds `job_description` and `tailored_result` columns and `POST /api/v1/talent/resume/optimizations/{id}/tailor` for job-description ATS tailoring. Recorded in `docs/data_dictionary.md`.
+
+---
+
+- **Date:** 2026-12-08
+- **Who:** Antigravity (AI)
+- **Feature and IDs:** Five small fixes (Gemini fallback/retry, imperative action items, Platform note copy, role-aware existing-account 409 messages, collapsible readiness history & action plan profile caption); FR-1, FR-2, FR-3, FR-17, FR-23, NFR-8, NFR-19.
+- **Built:**
+  - **1. Model fallback:** Added `GEMINI_FALLBACK_MODELS` (comma-separated, default empty) in `backend/app/config.py`, `.env.example`, `backend/.env.example`, `backend/app/services/feature_ai.py`, and `backend/app/services/wiring.py`. Updated `GeminiGateway` (`backend/app/services/llm_gateway.py`) to retry transient errors (503, 429, 500, timeout) once after a 1s backoff before falling back, log answering model at `INFO` and failures at `WARNING` without prompts/user text, and keep `StructuredResponseDiskCache.make_key` (`backend/app/services/llm_cache.py`) model-independent.
+  - **2. Action items:** Updated `extract_session_action_texts` in `backend/app/routes/intelligence.py` to save only `summary.next_steps` and dimension `next_action` (removed low-score reasoning fallback), and added optional `next_action` to `ReadinessScore` (`backend/app/feature_schemas.py`) and topic/investor scoring prompts.
+  - **3. Platform note copy:** Updated `PLATFORM_NOTES` in `frontend/src/app/page.tsx` and `frontend/src/components/auth/AuthHeroPanel.tsx` to plain language.
+  - **4. Existing account messages:** Added `detail: {code: "account_exists", role, message}` on 409 in `backend/app/main.py` (`register_user`) and `backend/app/routes/oauth.py`, and rendered `"An account with this email already exists as [Role]. Sign in instead, or register here with a different email."` in `frontend/src/app/(auth)/register/page.tsx` and `frontend/src/lib/oauth.ts`.
+  - **5. Readiness history & caption:** Collapsed `"Readiness score history"` behind `"View score history"` (`aria-expanded`, default collapsed) in `frontend/src/app/(dashboard)/founder/readiness/page.tsx`, and added `"Finished some actions? Update your profile, then recalculate your readiness score."` linking to `/founder/profile` under `ActionPlanCard` on `founder/dashboard/page.tsx` and `founder/feedback/page.tsx`.
+- **Tested:** Backend `pytest` (`test_config.py`, `test_llm_gateway.py`, `test_feature_ai.py`, `test_action_items.py`, `test_oauth_routes.py`, `test_auth.py`): 81 passed. Frontend `tsc --noEmit`: 0 errors; `npm run lint`: 0 errors; Playwright (`ft-oauth-callback.spec.ts`, `ft-13-to-17-auth-contract.spec.ts`, `ft-readiness-order.spec.ts`): all 17 tests passed (10 in `ft-oauth-callback` + `ft-readiness-order`, 7 in `ft-13-to-17-auth-contract`).
+- **Cut or partial:** None.
+- **Differs from the report?** No.

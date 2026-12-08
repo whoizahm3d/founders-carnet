@@ -20,9 +20,9 @@ import {
 import { api, ApiError } from '@/lib/api';
 
 const PLATFORM_NOTES = [
-  'Mutual consent introductions: Contact details remain hidden until both parties accept an introduction request.',
-  'Profile similarity, not likelihood of success: matches are ranked by how well profiles fit, not funding odds.',
-  'Human review for unclear profiles: a rejection can be appealed once, and the decision after the appeal is final.',
+  'Your contact details stay hidden until both you and the other person accept an introduction.',
+  'A match score shows how similar two profiles are. It does not promise a hire, a mentorship or an investment.',
+  'A person checks every profile before it goes live. If yours is turned down, you can ask for one more check, and that decision is final.',
 ];
 
 const HOW_IT_WORKS_ITEMS = [

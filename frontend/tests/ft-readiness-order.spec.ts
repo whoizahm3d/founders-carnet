@@ -128,6 +128,16 @@ test.describe('Readiness score chronological order', () => {
     await stubFounderRoutes(page);
     await page.goto('/founder/readiness');
 
+    const historyToggle = page.getByRole('button', { name: /view score history/i });
+    await expect(historyToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('readiness-history-point')).toHaveCount(0);
+
+    await historyToggle.click();
+    await expect(page.getByRole('button', { name: /hide score history/i })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+
     const points = page.getByTestId('readiness-history-point');
     await expect(points).toHaveCount(3);
 

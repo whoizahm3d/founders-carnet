@@ -402,6 +402,11 @@ Backdrop: `backdrop-blur-glass`
   - Added `src/lib/roles.ts` (`getRoleDisplayLabel`), `src/lib/sectors.ts` (14 sectors for profile selects and match filters), and `ToastProvider` / `ToastRegion` (`src/context/ToastContext.tsx`, `src/components/ui/Toast.tsx`) mounted in `DashboardLayout` and `(auth)/layout.tsx`.
   - Centered `PublicFooter` (`max-w-[720px]`, `.glass-footer`); removed date/time chip from `PublicNav` and `TopNav`; removed role chip from `TopNav`; kept `Sign out` inside nav pill with mobile `MenuOverlay` below `xl` (`1280px`).
   - Removed `DossierStrip` and `"//"` labels across workspace screens; restyled `ProfileCompletionCard` to dark glass; updated `FormMessage` to high-contrast solid surfaces; replaced inline post-action success banners with `showToast`; removed emoji entities from match cards and restricted `ticket_fit` tags to investor counterparties; raised mono micro-labels to `13px` minimum.
+- **Polish Pass (2026-12-08)**:
+  - `src/app/page.tsx` and `src/components/auth/AuthHeroPanel.tsx`: updated `PLATFORM_NOTES` carousel copy to plain language.
+  - `src/app/(auth)/register/page.tsx` and `src/lib/oauth.ts`: 409 `account_exists` with `role` displays `"An account with this email already exists as [Role]. Sign in instead, or register here with a different email."` using `getRoleDisplayLabel`.
+  - `src/app/(dashboard)/founder/readiness/page.tsx`: `"Readiness score history"` collapsed by default behind `"View score history"` (`aria-expanded`).
+  - `src/app/(dashboard)/founder/dashboard/page.tsx` and `src/app/(dashboard)/founder/feedback/page.tsx`: added `"Finished some actions? Update your profile, then recalculate your readiness score."` caption with `/founder/profile` link under `ActionPlanCard`.
 - **Design Batch 3 (Talent Screens & Clean-up)**:
   - Eliminated all remaining cross-page CSS module imports in `src/app`: created isolated `TalentProfile.module.css`, `TalentResume.module.css`, `TalentMatches.module.css`, and upgraded `JobBoard.module.css` with DESIGN.md tokens.
   - Applied shared `DossierStrip` across all 4 talent screens with label "Talent Workspace" and real candidate initials/context.

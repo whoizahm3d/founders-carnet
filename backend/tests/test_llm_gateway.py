@@ -228,6 +228,7 @@ def test_gateway_cascades_504_to_next_model_without_retrying_failed_model(
         model_name="configured-model",
         fallback_model="configured-fallback",
         client=client,
+        retry_delay_seconds=0.0,
     )
     passage = RetrievedChunk(
         chunk=SimpleNamespace(
@@ -251,23 +252,22 @@ def test_gateway_cascades_504_to_next_model_without_retrying_failed_model(
     assert len(client.models.calls) == 2
     assert [call["model"] for call in client.models.calls] == [
         "configured-model",
-        "configured-fallback",
+        "configured-model",
     ]
-    fallback_record = next(
+    failed_record = next(
         record
         for record in caplog.records
-        if record.message.startswith("Gemini fallback selected")
+        if record.message.startswith("Gemini model failed")
     )
     success_record = next(
         record
         for record in caplog.records
         if record.message.startswith("Gemini generation completed")
     )
-    assert fallback_record.attempt_number == 1
-    assert fallback_record.failure_category == "provider_timeout"
+    assert failed_record.attempt_number == 1
+    assert failed_record.failure_category == "provider_timeout"
     assert success_record.attempt_number == 2
-    assert "model=configured-model" in fallback_record.message
-    assert "next_model=configured-fallback" in fallback_record.message
+    assert "model=configured-model" in success_record.message
 
 
 def test_gateway_uses_only_an_explicit_configured_fallback(monkeypatch, caplog):
@@ -311,7 +311,7 @@ def test_gateway_uses_only_an_explicit_configured_fallback(monkeypatch, caplog):
     )
 
 
-def test_gateway_does_not_retry_failing_model_within_request(monkeypatch, caplog):
+def test_gateway_retries_failing_model_once_before_fallback(monkeypatch, caplog):
     timeout_response = {
         "error": {"message": "deadline expired", "status": "DEADLINE_EXCEEDED"}
     }
@@ -322,7 +322,7 @@ def test_gateway_does_not_retry_failing_model_within_request(monkeypatch, caplog
 
         def generate_content(self, **kwargs):
             self.calls.append(kwargs)
-            if len(self.calls) == 1:
+            if len(self.calls) <= 2:
                 raise ServerError(code=504, response_json=timeout_response)
             return SimpleNamespace(
                 text=json.dumps({"answer": "", "citation_chunk_ids": []})
@@ -334,6 +334,7 @@ def test_gateway_does_not_retry_failing_model_within_request(monkeypatch, caplog
         model_name="configured-model",
         fallback_model="configured-fallback",
         client=client,
+        retry_delay_seconds=0.0,
     )
 
     with caplog.at_level(logging.INFO, logger="app.services.llm_gateway"):
@@ -341,11 +342,12 @@ def test_gateway_does_not_retry_failing_model_within_request(monkeypatch, caplog
 
     assert [call["model"] for call in client.models.calls] == [
         "configured-model",
+        "configured-model",
         "configured-fallback",
     ]
 
 
-def test_gateway_does_not_retry_quota_errors(monkeypatch):
+def test_gateway_retries_quota_errors_once_then_fails_without_fallback(monkeypatch):
     quota_error = ServerError(
         code=429,
         response_json={
@@ -363,13 +365,16 @@ def test_gateway_does_not_retry_quota_errors(monkeypatch):
 
     client = SimpleNamespace(models=QuotaModels())
     gateway = GeminiGateway(
-        api_key="test-key", model_name="configured-model", client=client
+        api_key="test-key",
+        model_name="configured-model",
+        client=client,
+        retry_delay_seconds=0.0,
     )
 
     with pytest.raises(ServerError):
         gateway.generate_answer("Question?", [])
 
-    assert client.models.calls == 1
+    assert client.models.calls == 2
 
 
 def test_gateway_minimal_diagnostic_uses_no_retrieved_evidence():
@@ -847,6 +852,7 @@ def test_gateway_skips_on_429_and_tries_next(monkeypatch):
         api_key="test-key",
         models=["model-a", "model-b"],
         client=fake_client,
+        retry_delay_seconds=0.0,
     )
 
     result = gateway.generate_structured(
@@ -856,7 +862,7 @@ def test_gateway_skips_on_429_and_tries_next(monkeypatch):
         output_instruction="Return a value.",
     )
     assert result.value == "ok"
-    assert fake_client.models.calls == ["model-a", "model-b"]
+    assert fake_client.models.calls == ["model-a", "model-a", "model-b"]
 
 
 def test_gateway_raises_when_all_models_exhausted(monkeypatch, caplog):
@@ -882,6 +888,7 @@ def test_gateway_raises_when_all_models_exhausted(monkeypatch, caplog):
         api_key="test-key",
         models=["model-a", "model-b"],
         client=fake_client,
+        retry_delay_seconds=0.0,
     )
 
     with caplog.at_level(logging.WARNING, logger="app.services.llm_gateway"), pytest.raises(ServerError):
@@ -1090,3 +1097,118 @@ def test_gateway_guarded_against_unsupported_thinking_config():
     assert len(fake_client.models.calls) == 2
     assert "thinking_config" in fake_client.models.calls[0]["config"]
     assert "thinking_config" not in fake_client.models.calls[1]["config"]
+
+
+def test_gateway_falls_back_on_503_after_retry_and_logs_without_prompts(caplog):
+    err_503 = ServerError(
+        code=503,
+        response_json={"error": {"message": "unavailable", "status": "UNAVAILABLE"}},
+    )
+
+    class FakeModelItem:
+        def __init__(self, name):
+            self.name = name
+
+    class Models503:
+        def __init__(self):
+            self.calls = []
+
+        def list(self):
+            return [FakeModelItem("model-a"), FakeModelItem("model-b")]
+
+        def generate_content(self, **kwargs):
+            self.calls.append(kwargs["model"])
+            if kwargs["model"] == "model-a":
+                raise err_503
+            return SimpleNamespace(text=json.dumps({"value": "ok"}))
+
+    fake_client = SimpleNamespace(models=Models503())
+    gateway = GeminiGateway(
+        api_key="test-key",
+        models=["model-a", "model-b"],
+        client=fake_client,
+        retry_delay_seconds=0.0,
+    )
+
+    with caplog.at_level(logging.INFO, logger="app.services.llm_gateway"):
+        result = gateway.generate_structured(
+            system_instruction="secret-system-prompt",
+            payload={"secret": "user-private-text"},
+            response_schema=StructuredResult,
+            output_instruction="Return value.",
+        )
+
+    assert result.value == "ok"
+    assert fake_client.models.calls == ["model-a", "model-a", "model-b"]
+    assert any(
+        r.levelno == logging.WARNING and "model=model-a" in r.message
+        for r in caplog.records
+    )
+    assert any(
+        r.levelno == logging.INFO and "model=model-b" in r.message
+        for r in caplog.records
+    )
+    assert all(
+        "user-private-text" not in r.message and "secret-system-prompt" not in r.message
+        for r in caplog.records
+    )
+
+
+def test_gateway_400_error_does_not_retry_or_fallback(caplog):
+    bad_request = ServerError(
+        code=400,
+        response_json={"error": {"message": "invalid argument", "status": "INVALID_ARGUMENT"}},
+    )
+
+    class BadRequestModels:
+        def __init__(self):
+            self.calls = []
+
+        def generate_content(self, **kwargs):
+            self.calls.append(kwargs["model"])
+            raise bad_request
+
+    fake_client = SimpleNamespace(models=BadRequestModels())
+    gateway = GeminiGateway(
+        api_key="test-key",
+        models=["model-a", "model-b"],
+        client=fake_client,
+        retry_delay_seconds=0.0,
+    )
+    gateway._available_models = ["model-a", "model-b"]
+
+    with caplog.at_level(logging.WARNING, logger="app.services.llm_gateway"), pytest.raises(ServerError):
+        gateway.generate_structured(
+            system_instruction="secret-system-prompt",
+            payload={"secret": "user-private-text"},
+            response_schema=StructuredResult,
+            output_instruction="Return value.",
+        )
+
+    assert fake_client.models.calls == ["model-a"]
+    assert all("user-private-text" not in r.message for r in caplog.records)
+
+
+def test_gateway_cache_key_is_independent_of_model(tmp_path):
+    cache = StructuredResponseDiskCache(tmp_path)
+    key_a = cache.make_key(
+        model_name="gemini-3.1-flash-lite",
+        fallback_model=None,
+        operation="readiness",
+        prompt_version="v1",
+        system_instruction="sys",
+        payload={"a": 1},
+        schema={"type": "object"},
+        output_instruction="out",
+    )
+    key_b = cache.make_key(
+        model_name="gemini-2.5-flash",
+        fallback_model="gemini-2.0-flash",
+        operation="readiness",
+        prompt_version="v1",
+        system_instruction="sys",
+        payload={"a": 1},
+        schema={"type": "object"},
+        output_instruction="out",
+    )
+    assert key_a == key_b

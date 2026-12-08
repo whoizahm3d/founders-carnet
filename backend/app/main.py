@@ -219,7 +219,12 @@ def register_user(role: UserRole, payload: UserRegisterRequest, request: Request
                     },
                 )
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail="User already exists"
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "account_exists",
+                "role": existing.role,
+                "message": f"An account with this email already exists as {existing.role}.",
+            },
         )
 
     user = User(

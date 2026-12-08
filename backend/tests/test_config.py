@@ -157,6 +157,18 @@ def test_settings_parse_gemini_models_strips_whitespace(monkeypatch) -> None:
     assert settings.gemini_models == ["gemini-2.5-flash", "gemini-2.0-flash"]
 
 
+def test_settings_read_gemini_fallback_models_default(monkeypatch) -> None:
+    monkeypatch.delenv("GEMINI_FALLBACK_MODELS", raising=False)
+    settings = Settings(_env_file=None)
+    assert settings.gemini_fallback_models == []
+
+
+def test_settings_parse_gemini_fallback_models_comma_list(monkeypatch) -> None:
+    monkeypatch.setenv("GEMINI_FALLBACK_MODELS", " gemini-2.5-flash , gemini-2.0-flash ")
+    settings = Settings(_env_file=None)
+    assert settings.gemini_fallback_models == ["gemini-2.5-flash", "gemini-2.0-flash"]
+
+
 def test_e5_query_encoder_adds_query_prefix() -> None:
     """encode_query must prepend 'query: ' when the model is intfloat/multilingual-e5-base."""
     import sys

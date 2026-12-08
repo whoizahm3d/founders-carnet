@@ -8,6 +8,7 @@ import { UserRole } from '@/types/auth';
 import { ConsentBox, FormMessage, Input, PasswordStrength, Select, SlideSubmit, Spinner } from '@/components/ui';
 import { AuthHeroPanel } from '@/components/auth/AuthHeroPanel';
 import { ApiError } from '@/lib/api';
+import { getRoleDisplayLabel } from '@/lib/roles';
 import { saveRegistrationProfileDraft } from '@/lib/registrationProfileDraft';
 import { PROFILE_SECTOR_OPTIONS } from '@/lib/sectors';
 import { validatePersonName } from '@/lib/validation';
@@ -156,8 +157,15 @@ export default function RegisterPage() {
             setError(
               'An account with this email already exists and is scheduled for deletion. Sign in to restore your account.'
             );
+          } else if (err.code === 'account_exists' && typeof err.data?.role === 'string') {
+            const existingRole = getRoleDisplayLabel(err.data.role);
+            setError(
+              `An account with this email already exists as ${existingRole}. Sign in instead, or register here with a different email.`
+            );
           } else {
-            setError('An account with this email address already exists. Please sign in instead.');
+            setError(
+              'An account with this email address already exists. Sign in instead, or register here with a different email.'
+            );
           }
         } else if (err.status === 400) {
           setError('You must agree to the terms and privacy policy before registering.');
