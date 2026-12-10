@@ -261,12 +261,12 @@ class ReadinessScore(BaseModel):
 
 
 class PitchTurnResult(BaseModel):
-    next_question: str | None = Field(default=None, max_length=2000)
+    next_question: str | None = Field(default=None, max_length=8000)
     finished: bool
     clarity: ReadinessScore | None = None
     confidence: ReadinessScore | None = None
     content: ReadinessScore | None = None
-    note: str | None = Field(default=None, max_length=1000)
+    note: str | None = Field(default=None, max_length=8000)
 
     @model_validator(mode="after")
     def match_completion_fields(self) -> "PitchTurnResult":
@@ -288,7 +288,7 @@ class PitchTurnResult(BaseModel):
                 self.next_question = "Could you tell me more about that?"
             if has_note:
                 merged = f"{self.note.strip()}\n\n{self.next_question}"
-                self.next_question = merged[:2000]
+                self.next_question = merged[:8000]
             self.note = None
             self.clarity = None
             self.confidence = None

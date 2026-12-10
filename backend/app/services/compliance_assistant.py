@@ -111,13 +111,25 @@ class ComplianceAnswerService:
             close()
 
     def ask(
-        self, session: Session, *, user_id: int, question: str
+        self,
+        session: Session,
+        *,
+        user_id: int,
+        question: str,
+        minimum_similarity: float | None = None,
     ) -> ComplianceAnswerResult:
         normalized_question = question.strip()
         if not normalized_question:
             raise ValueError("Question must not be empty")
 
         started_at = perf_counter()
+        retrieval_threshold = (
+            self.minimum_similarity
+            if minimum_similarity is None
+            else minimum_similarity
+        )
+        if not -1.0 <= retrieval_threshold <= 1.0:
+            raise ValueError("minimum_similarity must be between -1 and 1")
         if _CASE_SPECIFIC_ADVICE.search(normalized_question):
             return self._save_result(
                 session,
@@ -147,7 +159,7 @@ class ComplianceAnswerService:
                     "active_chunk_count": index_stats.active_chunk_count,
                     "embedded_chunk_count": index_stats.embedded_chunk_count,
                     "compatible_chunk_count": index_stats.compatible_chunk_count,
-                    "minimum_similarity": self.minimum_similarity,
+                    "minimum_similarity": retrieval_threshold,
                     "top_k": self.top_k,
                 },
             )
@@ -163,7 +175,7 @@ class ComplianceAnswerService:
                     query_embedding=vectors[0],
                     embedding_model=self.embedding_model,
                     top_k=self.top_k,
-                    minimum_similarity=self.minimum_similarity,
+                    minimum_similarity=retrieval_threshold,
                     query=normalized_question,
                     method="hybrid",
                 )

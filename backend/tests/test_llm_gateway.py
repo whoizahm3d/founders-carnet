@@ -197,7 +197,7 @@ def test_gateway_logs_and_propagates_timeout_without_prompt_contents(caplog):
     assert failed_record.elapsed_ms >= 0
 
 
-def test_gateway_cascades_504_to_next_model_without_retrying_failed_model(
+def test_gateway_fails_fast_on_compliance_timeout_without_model_cascade(
     monkeypatch, caplog
 ):
     timeout_error = ServerError(
@@ -245,32 +245,20 @@ def test_gateway_cascades_504_to_next_model_without_retrying_failed_model(
         similarity=0.9,
     )
 
-    with caplog.at_level(logging.INFO, logger="app.services.llm_gateway"):
-        answer = gateway.generate_answer("Question?", [passage])
+    with caplog.at_level(logging.INFO, logger="app.services.llm_gateway"), pytest.raises(ServerError):
+        gateway.generate_answer("Question?", [passage])
 
-    assert answer.answer == "Supported."
-    assert len(client.models.calls) == 2
-    assert [call["model"] for call in client.models.calls] == [
-        "configured-model",
-        "configured-fallback",
-    ]
+    assert [call["model"] for call in client.models.calls] == ["configured-model"]
     failed_record = next(
         record
         for record in caplog.records
         if record.message.startswith("Gemini model failed")
     )
-    success_record = next(
-        record
-        for record in caplog.records
-        if record.message.startswith("Gemini generation completed")
-    )
     assert failed_record.attempt_number == 1
     assert failed_record.failure_category == "provider_timeout"
-    assert success_record.attempt_number == 2
-    assert "model=configured-fallback" in success_record.message
 
 
-def test_gateway_uses_only_an_explicit_configured_fallback(monkeypatch, caplog):
+def test_gateway_does_not_fallback_after_compliance_model_is_unavailable(monkeypatch, caplog):
     not_found = ServerError(
         code=404,
         response_json={
@@ -298,20 +286,13 @@ def test_gateway_uses_only_an_explicit_configured_fallback(monkeypatch, caplog):
         client=client,
     )
 
-    with caplog.at_level(logging.INFO, logger="app.services.llm_gateway"):
+    with caplog.at_level(logging.INFO, logger="app.services.llm_gateway"), pytest.raises(ServerError):
         gateway.generate_answer("Question?", [])
 
-    assert [call["model"] for call in client.models.calls] == [
-        "configured-model",
-        "configured-fallback",
-    ]
-    assert any(
-        record.message.startswith("Gemini fallback selected")
-        for record in caplog.records
-    )
+    assert [call["model"] for call in client.models.calls] == ["configured-model"]
 
 
-def test_gateway_falls_back_before_the_final_ordered_pass(monkeypatch, caplog):
+def test_gateway_does_not_repeat_compliance_model_passes(monkeypatch, caplog):
     timeout_response = {
         "error": {"message": "deadline expired", "status": "DEADLINE_EXCEEDED"}
     }
@@ -337,17 +318,13 @@ def test_gateway_falls_back_before_the_final_ordered_pass(monkeypatch, caplog):
         retry_delay_seconds=0.0,
     )
 
-    with caplog.at_level(logging.INFO, logger="app.services.llm_gateway"):
+    with caplog.at_level(logging.INFO, logger="app.services.llm_gateway"), pytest.raises(ServerError):
         gateway.generate_answer("Question?", [])
 
-    assert [call["model"] for call in client.models.calls] == [
-        "configured-model",
-        "configured-fallback",
-        "configured-model",
-    ]
+    assert [call["model"] for call in client.models.calls] == ["configured-model"]
 
 
-def test_gateway_retries_quota_errors_once_then_fails_without_fallback(monkeypatch):
+def test_gateway_fails_fast_on_compliance_quota_errors(monkeypatch):
     quota_error = ServerError(
         code=429,
         response_json={
@@ -374,7 +351,7 @@ def test_gateway_retries_quota_errors_once_then_fails_without_fallback(monkeypat
     with pytest.raises(ServerError):
         gateway.generate_answer("Question?", [])
 
-    assert client.models.calls == 2
+    assert client.models.calls == 1
 
 
 def test_gateway_minimal_diagnostic_uses_no_retrieved_evidence():
@@ -1006,7 +983,7 @@ def test_gateway_applies_operation_timeout_overrides():
     )
     assert client.models.calls[0]["config"]["http_options"]["timeout"] == 30_000
 
-    # pitch_turn override is 30_000 ms
+    # Interactive pitch calls fail fast after 10 seconds.
     gateway.generate_structured(
         system_instruction="sys",
         payload={},
@@ -1014,7 +991,7 @@ def test_gateway_applies_operation_timeout_overrides():
         output_instruction="Return value.",
         operation="pitch_turn",
     )
-    assert client.models.calls[1]["config"]["http_options"]["timeout"] == 30_000
+    assert client.models.calls[1]["config"]["http_options"]["timeout"] == 10_000
 
 
 def test_gateway_passes_thinking_budget_zero_for_readiness_and_pitch():
@@ -1157,6 +1134,51 @@ def test_gateway_falls_back_on_503_after_retry_and_logs_without_prompts(caplog):
         "user-private-text" not in r.message and "secret-system-prompt" not in r.message
         for r in caplog.records
     )
+
+
+def test_pitch_turn_fails_once_then_uses_the_next_model_on_a_later_send():
+    unavailable = ServerError(
+        code=503,
+        response_json={"error": {"message": "busy", "status": "UNAVAILABLE"}},
+    )
+
+    class InteractiveModels:
+        def __init__(self):
+            self.calls = []
+
+        def generate_content(self, **kwargs):
+            self.calls.append(kwargs["model"])
+            if kwargs["model"] == "model-a":
+                raise unavailable
+            return SimpleNamespace(text=json.dumps({"value": "from-b"}))
+
+    models = InteractiveModels()
+    gateway = GeminiGateway(
+        api_key="test-key",
+        models=["model-a", "model-b"],
+        client=SimpleNamespace(models=models),
+    )
+    gateway._available_models = ["model-a", "model-b"]
+
+    with pytest.raises(ServerError):
+        gateway.generate_structured(
+            system_instruction="sys",
+            payload={},
+            response_schema=StructuredResult,
+            output_instruction="Return a value.",
+            operation="pitch_turn",
+        )
+
+    result = gateway.generate_structured(
+        system_instruction="sys",
+        payload={},
+        response_schema=StructuredResult,
+        output_instruction="Return a value.",
+        operation="pitch_turn",
+    )
+
+    assert result.value == "from-b"
+    assert models.calls == ["model-a", "model-b"]
 
 
 def test_gateway_400_error_does_not_retry_or_fallback(caplog):

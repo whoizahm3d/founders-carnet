@@ -1087,3 +1087,58 @@ Dated entries, newest first. Each entry has the context, what was tried, what wa
 - **Follow-on funding:** Define the target as `round_A > 0`, restricted to companies with seed funding greater than zero and first funding in or before 2013. Remove negative founding-to-first-funding intervals. Retain otherwise eligible rows with missing `funding_total_usd`, and exclude that column from model features because it can include later-round information. The current CSV has 4,856 missing values out of 54,294 (8.94%).
 - **Evaluation:** Use five fixed seeds, five-fold stratified cross-validation, macro-F1 as the primary metric, and report mean and standard deviation. Save splits, per-class metrics, and confusion matrices for comparison with a Dummy baseline. Startup chronological holdout is temporal, not stratified.
 - **Limitations:** Crunchbase data is global and the resume data is international; neither dataset represents Pakistan's startup or resume population.
+## 2026-12-11: Route pitch-practice retrieval by official-document topic
+
+**Context:** Searching the compliance corpus before every pitch turn added an embedding and retrieval step to routine investor-practice questions, although only official-document and regulatory questions need evidence from the approved corpus.
+
+**What we tried:** Added route tests for a standard traction question that must not call the corpus and an annual-returns question without an agency name that must still call it. Also reproduced the detailed-answer failure caused by the 1,000-character `PitchTurnResult.note` limit.
+
+**What we found:** Routine pitch questions did invoke RAG. The response schema rejected a valid detailed answer before it could be saved, producing a 503 even when the model had answered.
+
+**Decision:** Use a fast local topic check in every pitch persona. SECP, PSEB, FBR, tax, registration, incorporation, eServices, annual-return, and related official-document questions use the approved corpus and its existing grounding checks; ordinary pitch, traction, funding, pricing, and product questions use only the normal LLM path. Increase the internal structured reply envelope to 8,000 characters and direct the compliance prompt to answer supported parts of multi-part questions while marking unsupported parts.
+
+**Why:** This preserves evidence and citations where they matter while removing unnecessary local retrieval latency from normal practice. The larger envelope prevents valid detailed answers from being mistaken for provider failures.
+
+**Follow-ups:** Update the report's pitch-practice/RAG integration description. Continue to verify broad regulatory questions against the compliance gold set.
+
+## 2026-12-10: Corpus-first pitch answers and fail-fast model rotation
+
+**Context:** Pitch practice had a narrow keyword gate for compliance retrieval and could keep one user request open while the gateway cascaded through configured Gemini models after a 503 or timeout.
+
+**What we tried:** Ran corpus retrieval before each pitch reply and added tests for a document-covered question without regulator keywords. Added a gateway test where the first interactive model fails and the next manual send uses the next configured model.
+
+**What we found:** A keyword gate missed corpus-covered questions. Sequential fallback calls could add multiple 30-second waits to one pitch message when the provider was unavailable.
+
+**Decision:** Pitch sessions retrieve across the approved corpus for every question. Supported answers remain grounded and cited; no-support questions use the normal LLM path. For interactive pitch operations, one explicit send makes one provider call. A retriable failure advances the model choice for the next explicit user send.
+
+**Why:** This keeps document-covered answers grounded without hard-coded topic lists, prevents irrelevant context for general questions, and gives users control over retries while meeting the interactive latency target.
+
+**Follow-ups:** Update the report's LLM-gateway fallback description and pitch-practice flow. No startup generation probes or live latency benchmarks are used.
+
+## 2026-12-10: Reuse the warmed RAG encoder and fail incomplete pitch replies
+
+**Context:** The compliance service created a second sentence-transformer encoder on its first question, and a generic pitch reply caused a second provider call that could add another 30-second wait.
+
+**What we tried:** Reused the process-wide encoder warmed at API startup. Replaced the automatic generic-reply repair call with a retryable response, set ordinary pitch generation to 10 seconds, and allowed 20 seconds for grounded answer and validation calls.
+
+**What we found:** The repeated weight-loading message came from duplicate encoder construction. When the provider timed out during repair, the route saved the original generic reply despite the failed repair.
+
+**Decision:** The compliance service obtains its encoder from `feature_ai.get_encoder`. Ordinary pitch calls are capped at 10 seconds; grounded answer and validation calls have a 20-second cap. Generic-only pitch replies are rejected and the next explicit retry advances to the next eligible model.
+
+**Why:** This avoids duplicate local model initialization, prevents a generic response from reaching the transcript, and keeps the user in control of model retries.
+
+**Follow-ups:** Update the report's interactive AI latency and retry description.
+
+## 2026-12-10: Use candidate retrieval for pitch-session grounding
+
+**Context:** A common SECP question returned no supporting passage in the running service, although hybrid retrieval produced relevant candidates when the dense refusal gate was not applied.
+
+**What we tried:** Queried the active 301 compatible chunks using the configured `0.8428` threshold and with candidate retrieval. The configured threshold returned no chunks; candidate retrieval returned relevant SECP/PSEB material.
+
+**What we found:** The dense refusal threshold, tuned independently of hybrid ranking, could block a document-covered pitch question before the answer and grounding validators ran.
+
+**Decision:** Pitch-session calls retrieve candidates at `0.0`, then rely on the existing evidence-only answer generation, citation, effective-date, numeric-claim, and grounding checks to decide whether an answer is supported.
+
+**Why:** This preserves the no-unsupported-answer rule while ensuring relevant corpus questions reach the validation steps.
+
+**Follow-ups:** Monitor the new content-free corpus-outcome log during manual testing and retain the global refusal threshold for the dedicated compliance endpoint.

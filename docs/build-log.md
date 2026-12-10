@@ -2,6 +2,62 @@
 
 One entry per finished piece of work, newest first. This is what we use to write Chapter 6 and to see what was cut. Differences from the report do not live only here: they also go in `docs/DECISIONS.md` (with the reason) and `docs/pending-report-changes.md`.
 
+## 2026-12-11: Session-aware compliance routing and detailed pitch answers
+
+- **Feature and IDs:** Pitch practice and compliance grounding; FR-3, FR-8, NFR-2, NFR-12, NFR-13, NFR-19, NFR-20.
+- **Built:** Replaced every-turn corpus retrieval with a local official-document topic check. Explicit SECP, PSEB, FBR, tax, registration, incorporation, eServices, annual-return, and related document questions use candidate retrieval and the existing citation/grounding checks in every pitch persona. Routine investor questions about traction, fundraising, product, pricing, and pitch structure bypass RAG and use the ordinary LLM path. Expanded the structured pitch-reply fields from 1,000/2,000 to 8,000 characters and instructed compliance generation to answer supported portions of multi-part questions while clearly marking unsupported portions.
+- **Tested:** `pytest tests/test_pitch_routes.py tests/test_intelligence.py tests/test_compliance_assistant.py tests/test_llm_gateway.py -q` (90 passed); `ruff check app/feature_schemas.py app/routes/intelligence.py app/services/llm_gateway.py tests/test_pitch_routes.py`.
+- **Cut or partial:** The local router intentionally does not infer an omitted subject from prior conversation; an explicit SECP/PSEB/FBR/registration/tax term is needed to invoke the corpus. The 8,000-character response envelope prevents malformed provider output from filling a transcript without imposing the former short-answer cap.
+- **Differs from the report:** Yes. The report should describe session-aware corpus routing for pitch practice rather than retrieval before every pitch turn.
+
+## 2026-12-10: Corpus-first pitch answers and fail-fast interactive model calls
+
+- **Feature and IDs:** Pitch-practice questions and compliance grounding; FR-3, FR-8, NFR-2, NFR-12, NFR-13, NFR-19.
+- **Built:** Changed pitch turns to search the entire approved compliance corpus before every answer, rather than using a small SECP/PSEB/FBR keyword list. A supported result is answered from retrieved passages with citations; a no-support result continues to the ordinary LLM prompt without irrelevant document context. Interactive pitch calls now make one provider attempt per explicit user send. A transient provider failure rotates the next explicit send to the next configured available model, instead of cascading through every model during the same request.
+- **Tested:** Backend `pytest tests/test_pitch_routes.py tests/test_llm_gateway.py -q` (51 passed); `ruff check app/routes/intelligence.py app/services/llm_gateway.py tests/test_pitch_routes.py tests/test_llm_gateway.py`.
+- **Cut or partial:** Model availability comes from Gemini's model-list API on first real AI use; the system does not send startup probe prompts or benchmark live model speed.
+- **Differs from the report:** Yes. The report's generic gateway fallback description should state that interactive pitch calls fail fast and rotate only on a later manual retry.
+
+## 2026-12-10: Reuse RAG encoder and reject incomplete pitch replies
+
+- **Feature and IDs:** Pitch-practice responsiveness and grounded answers; FR-3, FR-8, NFR-2, NFR-12, NFR-13, NFR-19.
+- **Built:** Reused the backend lifespan's warmed embedding encoder for the compliance service, so a first RAG question no longer loads the same weights twice. Set ordinary pitch generation to a 10-second cap and the grounded answer/validation calls to 20 seconds. Removed the automatic second LLM call that tried to repair `Could you tell me more about that?`; the route now returns a retryable error, preserves the founder message, and rotates the next manual send to the next available model.
+- **Tested:** Backend `pytest tests/test_pitch_routes.py tests/test_llm_gateway.py tests/test_feature_ai.py tests/test_intelligence.py tests/test_compliance_assistant.py tests/test_compliance_api.py -q` (95 passed); Ruff on changed backend modules and tests.
+- **Cut or partial:** No background model probes or automatic retry calls are made.
+- **Differs from the report:** Yes. The report should state that interactive AI requests have a short timeout and require an explicit retry.
+
+## 2026-12-10: Let grounded pitch questions reach validation
+
+- **Feature and IDs:** Pitch-practice RAG routing; FR-3, FR-8, NFR-12, NFR-13, NFR-20.
+- **Built:** Added a per-request retrieval-threshold override to the compliance service. Pitch sessions use `0.0` to retrieve candidate passages before the existing citation, date, numeric-claim, and grounding validation checks. This prevents the global dense refusal gate from discarding a document-covered question before hybrid retrieval can validate it. Added a warning-level, content-free pitch corpus outcome log.
+- **Tested:** Focused compliance-assistant and pitch-route tests.
+- **Cut or partial:** Unrelated questions can retrieve candidates, but cannot be shown as grounded answers unless the existing validation and citation checks pass; they continue to the normal LLM path on abstention.
+- **Differs from the report:** No.
+
+## 2026-12-10: Stabilize authentication and inactivity browser tests
+
+- **Feature and IDs:** Authentication session handling and inactivity notice tests; FR-23, NFR-5.
+- **Built:** Updated the expired-session and inactivity-timeout tests so their storage seeds run only on the initial dashboard navigation and cannot repopulate storage after redirecting to login. Reloaded the Remember-me test after clearing storage so its mounted auth provider is reset before its second case. Scoped the inactivity-toast assertion to the notifications region so it does not conflict with the loading spinner's status role.
+- **Tested:** Focused Playwright authentication and session-safety tests.
+- **Cut or partial:** None.
+- **Differs from the report:** No.
+
+## 2026-12-10: Grounded compliance answers in pitch practice
+
+- **Feature and IDs:** Pitch-practice general questions and compliance-answer grounding; FR-3, FR-8, NFR-2, NFR-12, NFR-13, NFR-19.
+- **Built:** Updated `backend/app/routes/intelligence.py` so pitch-session questions search the existing grounded compliance service before the normal LLM path. Supported answers are saved in the transcript with document title, section, issuing body, and effective date. If retrieval has no supporting passage, the route continues with the normal LLM answer path. Case-specific regulatory advice remains declined. The route now makes one explicit repair generation when a model returns only an unhelpful generic follow-up such as `Could you tell me more about that?`.
+- **Tested:** Backend `pytest tests/test_pitch_routes.py` (8 passed); `pytest tests/test_intelligence.py tests/test_compliance_api.py tests/test_compliance_assistant.py` (40 passed); `ruff check app/routes/intelligence.py tests/test_pitch_routes.py`.
+- **Cut or partial:** Citations are saved and rendered as transcript text; no pitch-turn schema or migration was added.
+- **Differs from the report:** No.
+
+## 2026-12-10: Pitch practice loads without model availability
+
+- **Feature and IDs:** Pitch practice loading and turn retry behavior; FR-3, NFR-2, NFR-19.
+- **Built:** Added the server-rendered `founder/pitch/layout.tsx` route opt-out for Next.js instant-navigation validation, because the existing dashboard session gate intentionally runs in the browser. Updated `founder/pitch/page.tsx` so loading or refreshing an active session only retrieves and displays its saved transcript; it no longer posts a saved founder turn and therefore cannot invoke the model before a user action. The explicit send and retry flows remain unchanged.
+- **Tested:** `npx.cmd eslint src/app/(dashboard)/founder/pitch/page.tsx src/app/(dashboard)/founder/pitch/layout.tsx tests/ft-founder-pitch.spec.ts`; `npx.cmd tsc --noEmit`; `npx.cmd playwright test tests/ft-founder-pitch.spec.ts` (5 passed); `npm.cmd run build` (passed).
+- **Cut or partial:** Backend answer-quality issue is not changed because the project instruction prohibits backend edits without an explicit exception.
+- **Differs from the report:** No.
+
 ## 2026-12-06: Signed-in landing/register guard and session safety
 
 - **Feature and IDs:** Signed-in landing role-switch dialog, `PublicNav` session-aware actions, 30-minute inactivity timeout with 60-second warning, `"Keep me signed in on this device"` checkbox, and backend token lifetime verification; FR-1, FR-17, FR-22, FR-23, NFR-4, NFR-5.

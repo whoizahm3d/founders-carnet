@@ -1,10 +1,10 @@
 from functools import lru_cache
 
 from fastapi import HTTPException, status
-from rag.compliance.embeddings import SentenceTransformerEncoder
 
 from app.config import get_settings
 from app.services.compliance_assistant import ComplianceAnswerService
+from app.services.feature_ai import get_encoder
 from app.services.llm_gateway import GeminiGateway
 from app.services.llm_gateway_logging import write_gateway_call_log
 
@@ -27,9 +27,10 @@ def get_compliance_answer_service() -> ComplianceAnswerService:
         request_timeout_ms=settings.gemini_request_timeout_ms,
         call_log_writer=write_gateway_call_log,
     )
-    encoder = SentenceTransformerEncoder(settings.embedding_model_name)
     return ComplianceAnswerService(
-        encoder=encoder,
+        # Reuse the API lifespan's warmed embedding model. Creating another
+        # encoder here reloads the same weights on the first RAG question.
+        encoder=get_encoder(),
         gateway=gateway,
         embedding_model=settings.embedding_model_name,
         top_k=settings.compliance_top_k,

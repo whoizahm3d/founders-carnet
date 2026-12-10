@@ -226,6 +226,29 @@ def test_retrieval_below_threshold_abstains_without_calling_gateway():
     engine.dispose()
 
 
+def test_explicit_retrieval_threshold_can_include_a_candidate_for_validation():
+    engine, session, user = _database()
+    gateway = FakeGateway()
+    assistant = ComplianceAnswerService(
+        encoder=FakeEncoder(vector=(0.0, 1.0)),
+        gateway=gateway,
+        embedding_model="candidate-v1",
+        minimum_similarity=0.8,
+    )
+
+    result = assistant.ask(
+        session,
+        user_id=user.id,
+        question="What does the source say?",
+        minimum_similarity=0.0,
+    )
+
+    assert result.outcome == "answered"
+    assert gateway.generation_calls == 1
+    assert gateway.validation_calls == 1
+    engine.dispose()
+
+
 def test_empty_structured_answer_is_recorded_as_abstention():
     engine, session, user = _database()
     gateway = FakeGateway(answer="", citation_id="")

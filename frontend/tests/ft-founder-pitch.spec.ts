@@ -8,7 +8,7 @@
  * - Counter updates and session staying open after two answers
  * - End session and get feedback confirm flow then navigating to /founder/feedback
  * - Error state showing Try again and keeping the founder text
- * - Refresh resuming active session
+ * - Refresh retaining an active session without invoking the model
  */
 
 import { test, expect } from 'playwright/test';
@@ -406,7 +406,7 @@ test.describe('FT-founder-pitch: Pitch simulation and feedback', () => {
     await page.waitForURL('**/founder/feedback?session_id=42');
   });
 
-  test('refresh resumes active session with unanswered founder turn', async ({ page }) => {
+  test('refresh retains an active session with an unanswered founder turn without invoking the model', async ({ page }) => {
     await injectSession(page);
     await stubUsersMe(page);
 
@@ -423,18 +423,6 @@ test.describe('FT-founder-pitch: Pitch simulation and feedback', () => {
           turn_number: 2,
           speaker: 'founder',
           content: 'We automate bookkeeping for Shopify merchants across Pakistan.',
-        },
-      ],
-    };
-
-    const resumedWithFollowup = {
-      ...pendingActiveSession,
-      turns: [
-        ...pendingActiveSession.turns,
-        {
-          turn_number: 3,
-          speaker: 'investor',
-          content: 'What is your monthly customer acquisition cost?',
         },
       ],
     };
@@ -467,11 +455,7 @@ test.describe('FT-founder-pitch: Pitch simulation and feedback', () => {
     await page.route('**/api/v1/pitch/sessions/42/turns', async (route) => {
       if (route.request().method() === 'POST') {
         turnRequests += 1;
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(resumedWithFollowup),
-        });
+        await route.fulfill({ status: 500 });
         return;
       }
       await route.fallback();
@@ -479,8 +463,8 @@ test.describe('FT-founder-pitch: Pitch simulation and feedback', () => {
 
     await page.goto('/founder/pitch');
 
-    await expect.poll(() => turnRequests).toBe(1);
+    await expect.poll(() => turnRequests).toBe(0);
     await expect(page.getByText('Session active')).toBeVisible();
-    await expect(page.getByText('What is your monthly customer acquisition cost?')).toBeVisible();
+    await expect(page.getByText('We automate bookkeeping for Shopify merchants across Pakistan.')).toBeVisible();
   });
 });
