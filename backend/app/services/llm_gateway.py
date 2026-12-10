@@ -329,25 +329,34 @@ class GeminiGateway:
         if timeout_ms is not None:
             gen_config["http_options"] = {"timeout": timeout_ms}
 
-        response = self._generate_content(
-            operation=operation,
-            passage_count=0,
-            request_id=request_id,
-            prompt_version=prompt_version,
-            contents=contents,
-            config=gen_config,
-        )
-        response_text = getattr(response, "text", None)
-        if not isinstance(response_text, str) or not response_text.strip():
-            raise ValueError("Gemini returned no structured response")
-        if fixup_fields:
+        last_error: Exception | None = None
+        for _attempt in range(3):
+            response = self._generate_content(
+                operation=operation,
+                passage_count=0,
+                request_id=request_id,
+                prompt_version=prompt_version,
+                contents=contents,
+                config=gen_config,
+            )
+            response_text = getattr(response, "text", None)
+            if not isinstance(response_text, str) or not response_text.strip():
+                last_error = ValueError("Gemini returned no structured response")
+                continue
+            if fixup_fields:
+                try:
+                    raw_json = json.loads(response_text)
+                    raw_json.update(fixup_fields)
+                    response_text = json.dumps(raw_json, ensure_ascii=False)
+                except Exception:
+                    pass  # Let validation fail with its own message.
             try:
-                raw = json.loads(response_text)
-                raw.update(fixup_fields)
-                response_text = json.dumps(raw, ensure_ascii=False)
-            except Exception:
-                pass  # Let validation fail with its own message.
-        result = response_schema.model_validate_json(response_text)
+                result = response_schema.model_validate_json(response_text)
+                break
+            except Exception as exc:  # invalid structure: ask the model again
+                last_error = exc
+        else:
+            raise last_error
         if (
             cache_scope is not None
             and cache_key is not None

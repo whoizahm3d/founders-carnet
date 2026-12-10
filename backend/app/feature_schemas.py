@@ -282,7 +282,10 @@ class PitchTurnResult(BaseModel):
                 )
         if not self.finished:
             if not self.next_question:
-                raise ValueError("An unfinished pitch needs a follow-up question")
+                if has_all_scores:
+                    self.finished = True
+                    return self
+                self.next_question = "Could you tell me more about that?"
             if has_note:
                 merged = f"{self.note.strip()}\n\n{self.next_question}"
                 self.next_question = merged[:2000]
