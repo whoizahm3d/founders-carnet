@@ -337,39 +337,9 @@ export default function PitchPracticePage() {
           setPersona(latestSession.persona);
         }
 
-        const lastTurn = latestSession.turns[latestSession.turns.length - 1];
-        if (
-          latestSession.status === 'active' &&
-          lastTurn &&
-          lastTurn.speaker === 'founder'
-        ) {
-          try {
-            setIsSending(true);
-            const resumed = await api.post<PitchSessionRead>(
-              `/pitch/sessions/${latestSession.id}/turns`,
-              { answer: lastTurn.content },
-              { token }
-            );
-            if (cancelled) return;
-            setSession(resumed);
-            if (resumed.status === 'completed') {
-              router.push(`/founder/feedback?session_id=${resumed.id}`);
-            }
-          } catch (resumeErr) {
-            if (!cancelled) {
-              const info = describePitchError(
-                resumeErr,
-                'Could not load the next response. Your message is kept.'
-              );
-              setRetryableTurn(lastTurn.content);
-              setError(info.message);
-            }
-          } finally {
-            if (!cancelled) {
-              setIsSending(false);
-            }
-          }
-        }
+        // Do not submit a persisted founder turn on page load. A turn may invoke
+        // the model, and model availability must not block opening this screen.
+        // The user can explicitly retry the saved message from the session.
       } catch (err) {
         if (!cancelled) {
           if (err instanceof ApiError) {

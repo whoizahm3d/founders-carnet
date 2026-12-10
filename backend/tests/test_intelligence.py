@@ -9,12 +9,22 @@ from app.feature_models import ProfileVerification
 from app.feature_schemas import AdvisorSummaryResult, PitchTurnResult, TopicScoreResult
 from app.main import app
 from app.models import EcosystemProfile, Startup, User
+from app.routes import intelligence
 from app.routes.intelligence import _matching_candidates_query
 from app.services.feature_ai import get_encoder, get_gateway
 from app.services.readiness_v1 import ReadinessV1Result
 
 client = TestClient(app)
 fake_gateway = None
+_original_compliance_service_factory = intelligence.get_compliance_answer_service
+
+
+class NoSupportComplianceService:
+    def ask(self, *_args, **_kwargs):
+        return SimpleNamespace(
+            outcome="abstained",
+            abstention_reason="no_supporting_passage",
+        )
 
 
 class FakeEncoder:
@@ -110,11 +120,13 @@ def setup_function():
     fake_gateway = FakeGateway()
     app.dependency_overrides[get_encoder] = FakeEncoder
     app.dependency_overrides[get_gateway] = lambda: fake_gateway
+    intelligence.get_compliance_answer_service = lambda: NoSupportComplianceService()
 
 
 def teardown_function():
     app.dependency_overrides.pop(get_encoder, None)
     app.dependency_overrides.pop(get_gateway, None)
+    intelligence.get_compliance_answer_service = _original_compliance_service_factory
 
 
 def create_user(email, role):

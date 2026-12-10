@@ -14,6 +14,7 @@ async function seedFounderDashboard(page: Page) {
 
   await page.addInitScript(
     ([cred, user]) => {
+      if (window.location.pathname !== '/founder/dashboard') return;
       window.__CARNET_INACTIVITY_MS__ = 150;
       window.__CARNET_WARNING_MS__ = 1200;
       window.sessionStorage.setItem('carnet_token', cred as string);
@@ -91,7 +92,7 @@ test.describe('Session safety: inactivity timeout and Keep me signed in', () => 
     await expect(dialog.getByRole('button', { name: 'Sign out now' })).toBeVisible();
 
     await expect(page).toHaveURL(/\/login/, { timeout: 6000 });
-    await expect(page.getByRole('status')).toContainText(
+    await expect(page.getByLabel('Notifications').getByRole('status')).toContainText(
       'You were signed out after a period of inactivity.'
     );
   });

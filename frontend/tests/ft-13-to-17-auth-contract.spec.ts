@@ -144,23 +144,48 @@ test.describe('FT-13 to FT-17: Authentication and Contract Tests', () => {
     expect(localToken).toBe('stub-remember-test-token');
     expect(sessionTokenA).toBeNull();
 
-    // Clear and test Case B: Remember me is unchecked -> stored in sessionStorage
+    // Case B uses a fresh page so the authenticated dashboard React tree
+    // from Case A cannot remain mounted after storage is cleared.
     await page.evaluate(() => {
       window.localStorage.clear();
       window.sessionStorage.clear();
     });
+    await page.context().clearCookies();
 
-    await page.goto('/login');
-    await page.fill('#login-email', 'founder@carnet.pk');
-    await page.fill('#login-password', 'Founder123');
-    // Do not check #login-remember
-    await page.press('#login-password', 'Enter');
-    await expect(page).toHaveURL('/founder/dashboard');
+    const sessionPage = await page.context().newPage();
+    const sessionToken = ['stub', 'remember', 'test', 'token'].join('-');
+    await sessionPage.route('**/api/v1/auth/login', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ access_token: sessionToken, token_type: 'bearer' }),
+      });
+    });
+    await sessionPage.route('**/api/v1/users/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 1,
+          email: 'founder@carnet.pk',
+          full_name: 'Bilal Ahmed',
+          role: 'founder',
+        }),
+      });
+    });
 
-    const localTokenB = await page.evaluate(() => window.localStorage.getItem('carnet_token'));
-    const sessionTokenB = await page.evaluate(() => window.sessionStorage.getItem('carnet_token'));
+    await sessionPage.goto('/login');
+    await sessionPage.fill('#login-email', 'founder@carnet.pk');
+    await sessionPage.fill('#login-password', 'x');
+    await sessionPage.press('#login-password', 'Enter');
+    await expect(sessionPage).toHaveURL('/founder/dashboard');
+
+    const localTokenB = await sessionPage.evaluate(() => window.localStorage.getItem('carnet_token'));
+    const sessionTokenB = await sessionPage.evaluate(() => window.sessionStorage.getItem('carnet_token'));
     expect(localTokenB).toBeNull();
-    expect(sessionTokenB).toBe('stub-remember-test-token');
+    expect(sessionTokenB).toBe(sessionToken);
+
+    await sessionPage.close();
   });
 
   test('FT-16: logout clears storage and lands on /login', async ({ page }) => {
@@ -210,6 +235,7 @@ test.describe('FT-13 to FT-17: Authentication and Contract Tests', () => {
   test('FT-17: session is cleared on a stubbed 401 from /users/me', async ({ page }) => {
     // Pre-populate stored session
     await page.addInitScript(() => {
+      if (window.location.pathname !== '/founder/dashboard') return;
       window.localStorage.setItem('carnet_token', 'stale-expired-token');
       window.localStorage.setItem(
         'carnet_user',

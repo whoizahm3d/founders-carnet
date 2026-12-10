@@ -3,6 +3,7 @@
 import hashlib
 import json
 import logging
+import re
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -43,6 +44,10 @@ from app.feature_schemas import (
 )
 from app.models import ConsentRecord, FounderProfile, Startup, User
 from app.rate_limiter import AI_LIMIT, limiter
+from app.services.compliance_assistant import (
+    ComplianceAnswerResult,
+    ComplianceServiceUnavailable,
+)
 from app.services.compliance_retrieval import cosine_similarity
 from app.services.feature_ai import get_encoder, get_gateway
 from app.services.llm_gateway import GeminiGateway
@@ -62,6 +67,7 @@ from app.services.readiness_v1 import (
     build_readiness_prompt,
     to_api_dimensions,
 )
+from app.services.wiring import get_compliance_answer_service
 
 READINESS_PROMPT_VERSION = f"{_BASE_READINESS_PROMPT_VERSION}+evidence-v3"
 from app.tasks import regenerate_ecosystem_profile_embedding
@@ -319,6 +325,28 @@ _QUESTION_STARTERS = {
     "are", "can", "should", "will", "could", "would", "whats",
 }
 
+_UNHELPFUL_FOLLOW_UP_PATTERN = re.compile(
+    r"^(?:could\s+you\s+)?tell\s+me\s+more(?:\s+about\s+(?:that|it))?[?.!\s]*$",
+    re.IGNORECASE,
+)
+
+# The compliance corpus is authoritative for official-registration and tax topics,
+# not for routine investor practice. An explicit document topic wins in every
+# persona; all other turns use the ordinary pitch LLM path. FR-3, FR-8; NFR-2.
+_DOCUMENT_TOPIC_PATTERN = re.compile(
+    r"\b(?:"
+    r"secp|securities\s+and\s+exchange\s+commission|pseb|"
+    r"pakistan\s+software\s+export\s+board|fbr|federal\s+board\s+of\s+revenue|"
+    r"ntn|iris|e[-\s]?services|virtual\s+one\s+stop\s+shop|voss|"
+    r"annual\s+returns?|name\s+reservation|sole\s+propriet(?:or|orship)|"
+    r"single[-\s]?member\s+company|smc|private\s+limited|"
+    r"income\s+tax|sales\s+tax|tax\s+return|statutory\s+(?:filing|return)|"
+    r"(?:company|business)\s+(?:registration|incorporation|filing|licen[cs]ing)|"
+    r"(?:registration|incorporation|filing|licen[cs]ing)\s+(?:of|for)\s+(?:a\s+)?(?:company|business)"
+    r")\b",
+    re.IGNORECASE,
+)
+
 
 def _looks_like_question(text: str) -> bool:
     t = (text or "").strip().lower()
@@ -331,6 +359,30 @@ def _looks_like_question(text: str) -> bool:
 def _is_only_a_question(text: str | None) -> bool:
     t = (text or "").strip()
     return bool(t) and len(t) < 220 and t.endswith("?") and "." not in t[:-1]
+
+
+def _is_unhelpful_follow_up(text: str | None) -> bool:
+    return bool(text and _UNHELPFUL_FOLLOW_UP_PATTERN.fullmatch(text.strip()))
+
+
+def _should_search_compliance_corpus(text: str) -> bool:
+    """Use RAG only where the official corpus may ground the requested answer."""
+    return bool(_DOCUMENT_TOPIC_PATTERN.search(text or ""))
+
+
+def _format_grounded_compliance_reply(result: ComplianceAnswerResult) -> str:
+    """Format a stored pitch turn with the compliance answer and its source details."""
+    if not result.answer:
+        return result.message or "No grounded answer is available for this question."
+    citation_lines = []
+    for citation in result.citations:
+        effective_date = citation.effective_date or "effective date not stated"
+        section = f", {citation.section}" if citation.section else ""
+        citation_lines.append(
+            f"- {citation.document_title}{section} ({citation.issuing_body}; {effective_date})"
+        )
+    sources = "\n".join(citation_lines)
+    return f"{result.answer}\n\nSources:\n{sources}\n\n{result.informational_notice}"
 
 
 def _build_pitch_turn_system_instruction(persona: str, founder_turns: int = 0) -> str:
@@ -1266,6 +1318,60 @@ def answer_pitch_turn(
     founder_turns = sum(1 for item in conversation if item["speaker"] == "founder")
     is_advisor = _is_advisor_persona(session.persona)
     is_final_turn = founder_turns >= max_turns
+
+    if _should_search_compliance_corpus(payload.answer):
+        # FR-8 / NFR-13: Candidate retrieval lets corpus questions reach the
+        # evidence, citation, and grounding checks without changing the global
+        # refusal threshold used by the dedicated compliance endpoint.
+        try:
+            compliance_result = get_compliance_answer_service().ask(
+                db,
+                user_id=user.id,
+                question=payload.answer,
+                minimum_similarity=0.0,
+            )
+        except ComplianceServiceUnavailable as exc:
+            logger.exception("Corpus retrieval failed session_id=%d", session.id)
+            raise HTTPException(
+                status_code=503,
+                detail="The document search service is temporarily unavailable. Please try again.",
+            ) from exc
+
+        if compliance_result.outcome == "answered":
+            db.add(
+                PitchTurn(
+                    session_id=session.id,
+                    turn_number=len(conversation) + 1,
+                    speaker="investor",
+                    content=_format_grounded_compliance_reply(compliance_result),
+                )
+            )
+            db.commit()
+            db.refresh(session)
+            return _pitch_read(db, session)
+
+        if compliance_result.abstention_reason == "case_specific_advice":
+            db.add(
+                PitchTurn(
+                    session_id=session.id,
+                    turn_number=len(conversation) + 1,
+                    speaker="investor",
+                    content=compliance_result.message
+                    or "I cannot determine whether a specific business needs a license or registration.",
+                )
+            )
+            db.commit()
+            db.refresh(session)
+            return _pitch_read(db, session)
+
+        logger.warning(
+            "Pitch corpus outcome session_id=%d outcome=%s reason=%s citation_count=%d",
+            session.id,
+            compliance_result.outcome,
+            compliance_result.abstention_reason,
+            len(getattr(compliance_result, "citations", ())),
+        )
+        # With no supported passage, use the normal LLM-only path as requested.
     if is_advisor and is_final_turn:
         session.status = "completed"
         session.completed_at = datetime.now(UTC).replace(tzinfo=None)
@@ -1322,37 +1428,16 @@ def answer_pitch_turn(
             detail="The language model is temporarily unreachable. Please try again.",
         ) from exc
 
-    if (
-        is_advisor
-        and not is_final_turn
-        and _looks_like_question(payload.answer)
-        and not result.finished
-        and _is_only_a_question(result.next_question)
-    ):
-        try:
-            retry_result = gateway.generate_structured(
-                system_instruction=_build_pitch_turn_system_instruction(
-                    session.persona, founder_turns=founder_turns
-                ),
-                payload={
-                    "persona": session.persona,
-                    "startup_profile": _readiness_profile(startup),
-                    "conversation": conversation,
-                },
-                response_schema=PitchTurnResult,
-                output_instruction=(
-                    output_instruction
-                    + " Your previous draft contained only a question. Start next_question with a direct answer of 3 to 6 plain "
-                    "sentences to the founder's latest message, then end with one short follow-up question."
-                ),
-                cache_scope=user.id,
-                operation="pitch_turn",
-                prompt_version=PITCH_PROMPT_VERSION,
-            )
-            if not retry_result.finished and not _is_only_a_question(retry_result.next_question):
-                result = retry_result
-        except Exception:
-            logger.warning("Advisor answer retry failed session_id=%d", session.id)
+    if not is_final_turn and not result.finished and _is_unhelpful_follow_up(result.next_question):
+        advance_model = getattr(gateway, "advance_interactive_model", None)
+        if callable(advance_model):
+            advance_model()
+        # The founder turn was committed above. Do not spend another provider
+        # call trying to repair a generic reply; let the user retry explicitly.
+        raise HTTPException(
+            status_code=503,
+            detail="The AI returned an incomplete reply. Please try again.",
+        )
 
     if is_final_turn and result.finished:
         session.status = "completed"

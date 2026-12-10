@@ -1,7 +1,13 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from app.feature_schemas import PitchTurnResult, ReadinessScore
 from app.main import app
+from app.routes import intelligence
+from app.services.compliance_assistant import (
+    CitationResult,
+    ComplianceAnswerResult,
+)
 from app.services.feature_ai import get_gateway
 
 client = TestClient(app)
@@ -19,6 +25,64 @@ class _StubGateway:
         if isinstance(item, Exception):
             raise item
         return item
+
+
+class _StubComplianceService:
+    def __init__(self, result: ComplianceAnswerResult):
+        self.result = result
+        self.calls: list[dict[str, object]] = []
+
+    def ask(
+        self, _db, *, user_id: int, question: str, minimum_similarity: float | None = None
+    ) -> ComplianceAnswerResult:
+        self.calls.append(
+            {
+                "user_id": user_id,
+                "question": question,
+                "minimum_similarity": minimum_similarity,
+            }
+        )
+        return self.result
+
+
+def _grounded_compliance_result() -> ComplianceAnswerResult:
+    return ComplianceAnswerResult(
+        query_id=1,
+        outcome="answered",
+        answer="SECP is Pakistan's corporate regulator and company-registration authority.",
+        message=None,
+        abstention_reason=None,
+        citations=(
+            CitationResult(
+                chunk_id="secp-1",
+                document_title="SECP company registration guide",
+                issuing_body="SECP",
+                source_url="https://www.secp.gov.pk/",
+                section="Company incorporation",
+                page_number=1,
+                effective_date="2026-01-01",
+                consolidation_date=None,
+                retrieved_at=None,
+            ),
+        ),
+    )
+
+
+@pytest.fixture(autouse=True)
+def no_supporting_corpus_by_default(monkeypatch):
+    """Keep ordinary pitch tests on the LLM-only path unless they opt into RAG."""
+    service = _StubComplianceService(
+        ComplianceAnswerResult(
+            query_id=1,
+            outcome="abstained",
+            answer=None,
+            message="No supporting passage was found.",
+            abstention_reason="no_supporting_passage",
+            citations=(),
+        )
+    )
+    monkeypatch.setattr(intelligence, "get_compliance_answer_service", lambda: service)
+    return service
 
 
 def _setup_founder_and_startup(email: str) -> tuple[str, int]:
@@ -57,6 +121,170 @@ def _setup_founder_and_startup(email: str) -> tuple[str, int]:
     )
     assert startup_res.status_code == 201, startup_res.text
     return bearer, startup_res.json()["id"]
+
+
+def test_pitch_uses_grounded_compliance_answer_with_citations(monkeypatch):
+    bearer, startup_id = _setup_founder_and_startup("pitch-grounded@example.com")
+    headers = {"Authorization": f"Bearer {bearer}"}
+    started = client.post(
+        "/api/v1/pitch/sessions",
+        headers=headers,
+        json={"startup_id": startup_id, "persona": "Seed-stage fintech investor"},
+    )
+    service = _StubComplianceService(_grounded_compliance_result())
+    monkeypatch.setattr(intelligence, "get_compliance_answer_service", lambda: service)
+    app.dependency_overrides[get_gateway] = lambda: _StubGateway([])
+    try:
+        response = client.post(
+            f"/api/v1/pitch/sessions/{started.json()['id']}/turns",
+            headers=headers,
+            json={"answer": "What is SECP registration?"},
+        )
+
+        assert response.status_code == 200, response.text
+        assert service.calls[0]["question"] == "What is SECP registration?"
+        assert service.calls[0]["minimum_similarity"] == 0.0
+        answer = response.json()["turns"][-1]["content"]
+        assert "Pakistan's corporate regulator" in answer
+        assert "Sources:" in answer
+        assert "SECP company registration guide" in answer
+        assert "2026-01-01" in answer
+    finally:
+        app.dependency_overrides.pop(get_gateway, None)
+
+
+def test_pitch_retrieves_the_corpus_for_document_questions_without_agency_names(monkeypatch):
+    bearer, startup_id = _setup_founder_and_startup("pitch-corpus-first@example.com")
+    headers = {"Authorization": f"Bearer {bearer}"}
+    started = client.post(
+        "/api/v1/pitch/sessions",
+        headers=headers,
+        json={"startup_id": startup_id, "persona": "Startup advisor, general questions"},
+    )
+    service = _StubComplianceService(_grounded_compliance_result())
+    monkeypatch.setattr(intelligence, "get_compliance_answer_service", lambda: service)
+    app.dependency_overrides[get_gateway] = lambda: _StubGateway([])
+    question = "What official document explains annual returns for a private company?"
+    try:
+        response = client.post(
+            f"/api/v1/pitch/sessions/{started.json()['id']}/turns",
+            headers=headers,
+            json={"answer": question},
+        )
+
+        assert response.status_code == 200, response.text
+        assert len(service.calls) == 1
+        assert service.calls[0]["question"] == question
+        assert "Sources:" in response.json()["turns"][-1]["content"]
+    finally:
+        app.dependency_overrides.pop(get_gateway, None)
+
+
+def test_pitch_skips_corpus_for_a_standard_investor_question(no_supporting_corpus_by_default):
+    bearer, startup_id = _setup_founder_and_startup("pitch-no-rag-needed@example.com")
+    headers = {"Authorization": f"Bearer {bearer}"}
+    started = client.post(
+        "/api/v1/pitch/sessions",
+        headers=headers,
+        json={"startup_id": startup_id, "persona": "Seed-stage fintech investor"},
+    )
+    gateway = _StubGateway(
+        [
+            PitchTurnResult(
+                finished=False,
+                next_question="What evidence shows that restaurants will pay for this service?",
+            )
+        ]
+    )
+    app.dependency_overrides[get_gateway] = lambda: gateway
+    try:
+        response = client.post(
+            f"/api/v1/pitch/sessions/{started.json()['id']}/turns",
+            headers=headers,
+            json={"answer": "How should I demonstrate early traction to investors?"},
+        )
+
+        assert response.status_code == 200, response.text
+        assert no_supporting_corpus_by_default.calls == []
+        assert len(gateway.calls) == 1
+    finally:
+        app.dependency_overrides.pop(get_gateway, None)
+
+
+def test_pitch_schema_accepts_a_detailed_multi_part_answer():
+    detailed_answer = "A" * 6_000
+
+    result = PitchTurnResult(finished=False, note=detailed_answer)
+
+    assert result.next_question == detailed_answer + "\n\nCould you tell me more about that?"
+
+
+def test_pitch_falls_back_to_llm_when_corpus_has_no_support(monkeypatch):
+    bearer, startup_id = _setup_founder_and_startup("pitch-no-corpus-hit@example.com")
+    headers = {"Authorization": f"Bearer {bearer}"}
+    started = client.post(
+        "/api/v1/pitch/sessions",
+        headers=headers,
+        json={"startup_id": startup_id, "persona": "Startup advisor, general questions"},
+    )
+    service = _StubComplianceService(
+        ComplianceAnswerResult(
+            query_id=1,
+            outcome="abstained",
+            answer=None,
+            message="No supporting passage was found.",
+            abstention_reason="no_supporting_passage",
+            citations=(),
+        )
+    )
+    gateway = _StubGateway(
+        [
+            PitchTurnResult(
+                finished=False,
+                next_question="SECP is the corporate regulator in Pakistan. What structure are you considering?",
+            )
+        ]
+    )
+    monkeypatch.setattr(intelligence, "get_compliance_answer_service", lambda: service)
+    app.dependency_overrides[get_gateway] = lambda: gateway
+    try:
+        response = client.post(
+            f"/api/v1/pitch/sessions/{started.json()['id']}/turns",
+            headers=headers,
+            json={"answer": "What is SECP?"},
+        )
+        assert response.status_code == 200, response.text
+        assert len(gateway.calls) == 1
+        assert "corporate regulator" in response.json()["turns"][-1]["content"]
+    finally:
+        app.dependency_overrides.pop(get_gateway, None)
+
+
+def test_pitch_rejects_a_generic_follow_up_without_an_automatic_retry(monkeypatch):
+    bearer, startup_id = _setup_founder_and_startup("pitch-repair@example.com")
+    headers = {"Authorization": f"Bearer {bearer}"}
+    started = client.post(
+        "/api/v1/pitch/sessions",
+        headers=headers,
+        json={"startup_id": startup_id, "persona": "Startup advisor, general questions"},
+    )
+    gateway = _StubGateway(
+        [
+            PitchTurnResult(finished=False, next_question="Could you tell me more about that?"),
+        ]
+    )
+    app.dependency_overrides[get_gateway] = lambda: gateway
+    try:
+        response = client.post(
+            f"/api/v1/pitch/sessions/{started.json()['id']}/turns",
+            headers=headers,
+            json={"answer": "How should I structure a five minute pitch"},
+        )
+        assert response.status_code == 503, response.text
+        assert len(gateway.calls) == 1
+        assert response.json()["detail"] == "The AI returned an incomplete reply. Please try again."
+    finally:
+        app.dependency_overrides.pop(get_gateway, None)
 
 
 def test_pitch_llm_unreachable_returns_503_without_half_turn():
@@ -114,7 +342,7 @@ def test_pitch_llm_unreachable_returns_503_without_half_turn():
         app.dependency_overrides.pop(get_gateway, None)
 
 
-def test_investor_handles_general_question_intent_and_stays_open_after_3_turns():
+def test_investor_handles_general_question_intent_and_stays_open_after_3_turns(monkeypatch):
     bearer, startup_id = _setup_founder_and_startup("pitch-intent@example.com")
     headers = {"Authorization": f"Bearer {bearer}"}
 
@@ -143,6 +371,20 @@ def test_investor_handles_general_question_intent_and_stays_open_after_3_turns()
         ]
     )
     app.dependency_overrides[get_gateway] = lambda: gateway
+    monkeypatch.setattr(
+        intelligence,
+        "get_compliance_answer_service",
+        lambda: _StubComplianceService(
+            ComplianceAnswerResult(
+                query_id=1,
+                outcome="abstained",
+                answer=None,
+                message="No supporting passage was found.",
+                abstention_reason="no_supporting_passage",
+                citations=(),
+            )
+        ),
+    )
     try:
         t1 = client.post(
             f"/api/v1/pitch/sessions/{session_id}/turns",
@@ -177,7 +419,7 @@ def test_investor_handles_general_question_intent_and_stays_open_after_3_turns()
         app.dependency_overrides.pop(get_gateway, None)
 
 
-def test_advisor_persona_general_question_and_feedback_ignores_general_questions():
+def test_advisor_persona_general_question_and_feedback_ignores_general_questions(monkeypatch):
     bearer, startup_id = _setup_founder_and_startup("pitch-advisor@example.com")
     headers = {"Authorization": f"Bearer {bearer}"}
 
@@ -204,6 +446,20 @@ def test_advisor_persona_general_question_and_feedback_ignores_general_questions
         ]
     )
     app.dependency_overrides[get_gateway] = lambda: gateway
+    monkeypatch.setattr(
+        intelligence,
+        "get_compliance_answer_service",
+        lambda: _StubComplianceService(
+            ComplianceAnswerResult(
+                query_id=1,
+                outcome="abstained",
+                answer=None,
+                message="No supporting passage was found.",
+                abstention_reason="no_supporting_passage",
+                citations=(),
+            )
+        ),
+    )
     try:
         turn1 = client.post(
             f"/api/v1/pitch/sessions/{session_id}/turns",
