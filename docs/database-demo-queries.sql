@@ -102,6 +102,10 @@ limit 10;
 -- 17. Compliance: latest questions asked by users
 select * from compliance_queries order by id desc limit 10;
 
+select outcome, count(*) from compliance_queries group by outcome order by count(*) desc;
+select id, left(question, 60) as question, outcome, latency_ms, created_at
+from compliance_queries order by created_at desc limit 10;
+
 -- 18. Profiles per role (talent, mentor and investor)
 select (select count(*) from talent_profiles) as talent,
        (select count(*) from ecosystem_profiles e join users u on u.id = e.user_id where u.role = 'mentor') as mentors,

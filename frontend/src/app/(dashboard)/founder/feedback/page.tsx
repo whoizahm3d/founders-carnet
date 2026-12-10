@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { ActionPlanCard, Button } from '@/components/ui';
+import { ActionPlanCard, Button, CollapsibleSection } from '@/components/ui';
 import { ChevronDownIcon, ChevronUpIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -64,7 +64,6 @@ function PitchFeedbackContent() {
   const [selectedSession, setSelectedSession] = useState<PitchSessionRead | null>(null);
   const [showQuestions, setShowQuestions] = useState(false);
   const [showFullTranscript, setShowFullTranscript] = useState(false);
-  const [completedSteps, setCompletedSteps] = useState<Record<string, boolean>>({});
   const [, startTransition] = useTransition();
 
   const token = authStorage.getToken();
@@ -141,13 +140,6 @@ function PitchFeedbackContent() {
       cancelled = true;
     };
   }, [authLoading, sessionIdParam]);
-
-  const toggleStep = (id: string) => {
-    setCompletedSteps((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
-  };
 
   if (isLoading) {
     return (
@@ -276,18 +268,6 @@ function PitchFeedbackContent() {
       : wentWellItems;
 
   const toImproveItems = scoredDimensions.filter((d) => d.entry.score < 4);
-
-  // Next steps derived from advisor/topic summary, score reasoning, or honest empty state
-  const derivedSteps: { id: string; text: string }[] = advisorSummary?.next_steps?.length
-    ? advisorSummary.next_steps.map((text, idx) => ({ id: `advisor-step-${idx}`, text }))
-    : [];
-  if (!advisorSummary) {
-    for (const item of scoredDimensions) {
-      if (item.entry.reasoning) {
-        derivedSteps.push({ id: item.key, text: item.entry.reasoning });
-      }
-    }
-  }
 
   // Session turns / transcript
   const turns = selectedSession.turns ?? [];
@@ -629,52 +609,18 @@ function PitchFeedbackContent() {
           </div>
 
           {/* Action plan */}
-          <div className="space-y-2">
-            <ActionPlanCard sessionId={selectedSession.id} title="Action plan" />
-            <p className="font-sans text-sm text-white/80">
-              Finished some actions?{' '}
-              <Link href="/founder/profile" className="underline hover:text-white">
-                Update your profile
-              </Link>
-              , then recalculate your readiness score.
-            </p>
-          </div>
-
-          {/* Suggested next steps */}
-          <div className={styles.card}>
-            <div className={styles.cardTitle}>Suggested next steps</div>
-            {derivedSteps.length === 0 ? (
-              <p className="text-base text-text-secondary leading-relaxed">
-                {isAdvisorSession
-                  ? 'Apply the numbered actions from your advisor transcript and update your startup profile.'
-                  : 'No specific next steps provided for this session.'}
+          <CollapsibleSection title="Action plan">
+            <div className="space-y-2">
+              <ActionPlanCard sessionId={selectedSession.id} title="Action plan" />
+              <p className="font-sans text-sm text-white/80">
+                Finished some actions?{' '}
+                <Link href="/founder/profile" className="underline hover:text-white">
+                  Update your profile
+                </Link>
+                , then recalculate your readiness score.
               </p>
-            ) : (
-              <div className={styles.checklist}>
-                {derivedSteps.map((step) => {
-                  const isChecked = !!completedSteps[step.id];
-                  return (
-                    <label key={step.id} className={styles.checklistItem}>
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => toggleStep(step.id)}
-                        className={styles.checkboxInput}
-                      />
-                      <span
-                        style={{
-                          textDecoration: isChecked ? 'line-through' : 'none',
-                          opacity: isChecked ? 0.6 : 1,
-                        }}
-                      >
-                        {step.text}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+            </div>
+          </CollapsibleSection>
 
           {/* Progress across sessions */}
           <div className={styles.card}>

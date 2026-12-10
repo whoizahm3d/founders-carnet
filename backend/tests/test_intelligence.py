@@ -766,7 +766,7 @@ def test_readiness_stores_all_seven_dimensions_and_history():
         "scalability",
     }
     request = fake_gateway.readiness_requests[-1]
-    assert request["prompt_version"] == "v1+evidence-v2"
+    assert request["prompt_version"] == "v1+evidence-v3"
     assert "rubric_version: v1" in request["system_instruction"]
     assert "rubric_version to exactly readiness-v1" in request["output_instruction"]
     assert request["fixup_fields"] == {"rubric_version": "readiness-v1"}
@@ -822,6 +822,12 @@ def test_pitch_keeps_transcript_and_only_scores_when_finished():
     assert continuing.status_code == 200, continuing.text
     assert continuing.json()["status"] == "active"
     assert continuing.json()["scores"] is None
+    pitch_payload = fake_gateway.pitch_requests[-1]["payload"]
+    assert pitch_payload["startup_profile"]["name"] == "Routewise"
+    assert pitch_payload["startup_profile"]["one_liner"] == "Tools for local retail delivery."
+    assert pitch_payload["startup_profile"]["traction"] == (
+        "Founder notes: 12 active pilot shops; Customer count: 12"
+    )
 
     second_turn = client.post(
         f"/api/v1/pitch/sessions/{session_id}/turns",
@@ -926,7 +932,7 @@ def test_advisor_session_prompts_concrete_actions_after_three_answers_and_skips_
 
     last_request = fake_gateway.pitch_requests[-1]
     assert "3 or more answers" in last_request["output_instruction"]
-    assert "numbered actions" in last_request["output_instruction"]
+    assert "numbered next steps" in last_request["output_instruction"]
     assert "concrete solution or next step" in last_request["system_instruction"]
 
     requests_before_complete = len(fake_gateway.pitch_requests)

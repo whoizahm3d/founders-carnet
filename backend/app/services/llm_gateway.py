@@ -22,7 +22,8 @@ from app.services.llm_cache import StructuredResponseDiskCache
 ANSWER_PROMPT_VERSION = "compliance-answer-v2"
 VALIDATION_PROMPT_VERSION = "compliance-grounding-v1"
 GEMINI_REQUEST_TIMEOUT_MS = 30_000
-GEMINI_MAX_ATTEMPTS_PER_MODEL = 2
+GEMINI_MAX_ATTEMPTS_PER_MODEL = 1
+GEMINI_MAX_MODEL_PASSES = 2
 GEMINI_RETRY_DELAY_SECONDS = 1.0
 MAX_COMPLIANCE_EVIDENCE_CHARS = 6_000
 MAX_COMPLIANCE_PROMPT_CHARS = 12_000
@@ -472,12 +473,9 @@ class GeminiGateway:
         last_queue_position: int = 0
 
         models_to_try = self._get_available_models()
-        failed_models: set[str] = set()
+        attempt_models = [*models_to_try, *models_to_try]
 
-        for current_model in models_to_try:
-            if current_model in failed_models:
-                continue
-
+        for model_index, current_model in enumerate(attempt_models):
             for model_attempt in range(1, GEMINI_MAX_ATTEMPTS_PER_MODEL + 1):
                 attempt_number += 1
                 kwargs["model"] = current_model
@@ -590,8 +588,7 @@ class GeminiGateway:
                             sleep(self._retry_delay_seconds)
                         continue
                     if retriable:
-                        failed_models.add(current_model)
-                        remaining = [m for m in models_to_try if m not in failed_models]
+                        remaining = attempt_models[model_index + 1 :]
                         if remaining:
                             logger.warning(
                                 "Gemini fallback selected model=%s next_model=%s operation=%s attempt_number=%d "
@@ -622,7 +619,7 @@ class GeminiGateway:
                             elapsed_ms = int((perf_counter() - operation_started) * 1000)
                             logger.warning(
                                 "Gemini all models exhausted after %d attempts operation=%s elapsed_ms=%d",
-                                len(failed_models),
+                                attempt_number,
                                 operation,
                                 elapsed_ms,
                             )

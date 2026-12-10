@@ -182,7 +182,7 @@ test.describe('Batch 3: Pitch practice, advisor feedback, and readiness guide', 
     await expect(page.getByText('A rubric guide, not a funding probability.')).toBeVisible();
     await expect(page.getByText('What went well')).toBeVisible();
     await expect(page.getByText('What to improve')).toBeVisible();
-    await expect(page.getByText('Suggested next steps')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Action plan' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Practice again' })).toBeVisible();
   });
 
