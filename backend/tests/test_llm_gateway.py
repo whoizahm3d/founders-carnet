@@ -252,7 +252,7 @@ def test_gateway_cascades_504_to_next_model_without_retrying_failed_model(
     assert len(client.models.calls) == 2
     assert [call["model"] for call in client.models.calls] == [
         "configured-model",
-        "configured-model",
+        "configured-fallback",
     ]
     failed_record = next(
         record
@@ -267,7 +267,7 @@ def test_gateway_cascades_504_to_next_model_without_retrying_failed_model(
     assert failed_record.attempt_number == 1
     assert failed_record.failure_category == "provider_timeout"
     assert success_record.attempt_number == 2
-    assert "model=configured-model" in success_record.message
+    assert "model=configured-fallback" in success_record.message
 
 
 def test_gateway_uses_only_an_explicit_configured_fallback(monkeypatch, caplog):
@@ -311,7 +311,7 @@ def test_gateway_uses_only_an_explicit_configured_fallback(monkeypatch, caplog):
     )
 
 
-def test_gateway_retries_failing_model_once_before_fallback(monkeypatch, caplog):
+def test_gateway_falls_back_before_the_final_ordered_pass(monkeypatch, caplog):
     timeout_response = {
         "error": {"message": "deadline expired", "status": "DEADLINE_EXCEEDED"}
     }
@@ -342,8 +342,8 @@ def test_gateway_retries_failing_model_once_before_fallback(monkeypatch, caplog)
 
     assert [call["model"] for call in client.models.calls] == [
         "configured-model",
-        "configured-model",
         "configured-fallback",
+        "configured-model",
     ]
 
 
@@ -862,7 +862,7 @@ def test_gateway_skips_on_429_and_tries_next(monkeypatch):
         output_instruction="Return a value.",
     )
     assert result.value == "ok"
-    assert fake_client.models.calls == ["model-a", "model-a", "model-b"]
+    assert fake_client.models.calls == ["model-a", "model-b"]
 
 
 def test_gateway_raises_when_all_models_exhausted(monkeypatch, caplog):
@@ -877,10 +877,14 @@ def test_gateway_raises_when_all_models_exhausted(monkeypatch, caplog):
             self.name = name
 
     class AllFailModels:
+        def __init__(self):
+            self.calls = []
+
         def list(self):
             return [FakeModelItem("model-a"), FakeModelItem("model-b")]
 
         def generate_content(self, **kwargs):
+            self.calls.append(kwargs["model"])
             raise error
 
     fake_client = SimpleNamespace(models=AllFailModels())
@@ -899,6 +903,7 @@ def test_gateway_raises_when_all_models_exhausted(monkeypatch, caplog):
             output_instruction="Return a value.",
         )
 
+    assert fake_client.models.calls == ["model-a", "model-b", "model-a", "model-b"]
     assert any("Gemini all models exhausted" in r.message for r in caplog.records)
     assert any("model=model-a" in r.message for r in caplog.records)
     assert any("model=model-b" in r.message for r in caplog.records)
@@ -1139,7 +1144,7 @@ def test_gateway_falls_back_on_503_after_retry_and_logs_without_prompts(caplog):
         )
 
     assert result.value == "ok"
-    assert fake_client.models.calls == ["model-a", "model-a", "model-b"]
+    assert fake_client.models.calls == ["model-a", "model-b"]
     assert any(
         r.levelno == logging.WARNING and "model=model-a" in r.message
         for r in caplog.records

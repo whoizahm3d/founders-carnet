@@ -15,7 +15,7 @@ import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore }
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, Spinner, Select, Card } from '@/components/ui';
+import { Button, Spinner, Select, Card, CollapsibleSection } from '@/components/ui';
 import { ChevronDownIcon, ChevronUpIcon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { authStorage } from '@/lib/auth';
@@ -107,9 +107,7 @@ const CHAR_WARN_THRESHOLD = 1800;
 
 function subscribeInstructions(callback: () => void): () => void {
   const handleStorage = (e: StorageEvent) => {
-    if (e.key === INSTRUCTIONS_STORAGE_KEY) {
-      callback();
-    }
+    if (e.key === INSTRUCTIONS_STORAGE_KEY) callback();
   };
   window.addEventListener('storage', handleStorage);
   window.addEventListener(INSTRUCTIONS_CHANGE_EVENT, callback);
@@ -640,11 +638,16 @@ export default function PitchPracticePage() {
         const unfinished = sessionHistory.filter(
           (item) => item.startup_id === startup?.id && item.status === 'active'
         );
-        if (unfinished.length === 0) return null;
+        const pastSessions = sessionHistory.filter(
+          (item) => item.startup_id === startup?.id && item.status !== 'active'
+        );
+        if (unfinished.length === 0 && pastSessions.length === 0) return null;
         return (
-          <Card variant="white" padding="default" className="space-y-3" data-testid="unfinished-sessions-card">
-            <h2 className="font-sans text-lg font-bold text-ink">Unfinished sessions</h2>
-            <ul className="divide-y divide-row-line">
+          <div className="space-y-4">
+            {unfinished.length > 0 && (
+              <Card variant="white" padding="default" className="space-y-3" data-testid="unfinished-sessions-card">
+                <h2 className="font-sans text-lg font-bold text-ink">Unfinished sessions</h2>
+                <ul className="divide-y divide-row-line">
               {unfinished.map((item) => {
                 const answersCount =
                   item.turns_used ?? item.turns.filter((t) => t.speaker === 'founder').length;
@@ -677,8 +680,22 @@ export default function PitchPracticePage() {
                   </li>
                 );
               })}
-            </ul>
-          </Card>
+                </ul>
+              </Card>
+            )}
+            {pastSessions.length > 0 && (
+              <CollapsibleSection title="Past sessions">
+                <ul className="divide-y divide-row-line">
+                  {pastSessions.map((item) => (
+                    <li key={item.id} className="py-2.5">
+                      <div className="text-base font-semibold text-ink">{item.persona}</div>
+                      <div className="text-sm text-text-secondary">{item.status}</div>
+                    </li>
+                  ))}
+                </ul>
+              </CollapsibleSection>
+            )}
+          </div>
         );
       })()}
 

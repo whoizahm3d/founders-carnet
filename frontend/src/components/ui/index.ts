@@ -23,6 +23,7 @@ export * from './Toast';
 export * from './UserAvatar';
 export * from './ProfilePhotoControl';
 export * from './ActionPlanCard';
+export * from './CollapsibleSection';
 export * from './PlatformGuideCard';
 export * from './ProfileHeroCard';
 export * from './ProfileSidebarGuides';

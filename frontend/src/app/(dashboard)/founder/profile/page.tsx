@@ -52,14 +52,28 @@ export default function FounderProfilePage() {
   // Form field states
   const [startupName, setStartupName] = useState('');
   const [oneLine, setOneLine] = useState('');
+  const [problem, setProblem] = useState('');
+  const [targetUsers, setTargetUsers] = useState('');
+  const [solution, setSolution] = useState('');
+  const [market, setMarket] = useState('');
+  const [competitors, setCompetitors] = useState('');
   const [sector, setSector] = useState('');
   const [stage, setStage] = useState<StartupStage | ''>('');
   const [location, setLocation] = useState('');
   const [businessModel, setBusinessModel] = useState('');
   const [tractionSummary, setTractionSummary] = useState('');
+  const [teamSummary, setTeamSummary] = useState('');
+  const [growthPlan, setGrowthPlan] = useState('');
   const [customerCount, setCustomerCount] = useState<string>('');
   const [teamSize, setTeamSize] = useState<string>('');
   const [teamSizeError, setTeamSizeError] = useState<string>('');
+  const [monthlyRevenue, setMonthlyRevenue] = useState<string>('');
+  const [investorsApproached, setInvestorsApproached] = useState<string>('');
+  const [fundingRaised, setFundingRaised] = useState<string>('');
+  const [fundingNeedMin, setFundingNeedMin] = useState<string>('');
+  const [fundingNeedMax, setFundingNeedMax] = useState<string>('');
+  const [financialsError, setFinancialsError] = useState<string>('');
+  const [optionalFinancialsOpen, setOptionalFinancialsOpen] = useState(false);
   const [isRegistered, setIsRegistered] = useState<boolean>(false);
   const [offeredSalaryMin, setOfferedSalaryMin] = useState<string>('');
   const [offeredSalaryMax, setOfferedSalaryMax] = useState<string>('');
@@ -121,13 +135,36 @@ export default function FounderProfilePage() {
           if (!cancelled) {
             setStartupName(activeStartup.name);
             setOneLine(activeStartup.description);
+            setProblem(activeStartup.problem || '');
+            setTargetUsers(activeStartup.target_users || '');
+            setSolution(activeStartup.solution || '');
+            setMarket(activeStartup.market || '');
+            setCompetitors(activeStartup.competitors || '');
             setSector(activeStartup.sector || '');
             setStage(activeStartup.stage || '');
             if (activeStartup.location) setLocation(activeStartup.location);
             setBusinessModel(activeStartup.business_model || '');
             setTractionSummary(activeStartup.traction_summary || '');
+            setTeamSummary(activeStartup.team_summary || '');
+            setGrowthPlan(activeStartup.growth_plan || '');
             setCustomerCount(activeStartup.customer_count != null ? String(activeStartup.customer_count) : '');
             setTeamSize(activeStartup.team_size != null ? String(activeStartup.team_size) : '');
+            setMonthlyRevenue(
+              activeStartup.monthly_revenue != null ? String(activeStartup.monthly_revenue) : ''
+            );
+            setInvestorsApproached(
+              activeStartup.investors_approached != null ? String(activeStartup.investors_approached) : ''
+            );
+            setFundingRaised(
+              activeStartup.funding_raised != null ? String(activeStartup.funding_raised) : ''
+            );
+            setFundingNeedMin(
+              activeStartup.funding_need_min != null ? String(activeStartup.funding_need_min) : ''
+            );
+            setFundingNeedMax(
+              activeStartup.funding_need_max != null ? String(activeStartup.funding_need_max) : ''
+            );
+            setOptionalFinancialsOpen(activeStartup.stage !== 'idea');
             setIsRegistered(Boolean(activeStartup.is_registered));
             setOfferedSalaryMin(
               activeStartup.offered_salary_min != null ? String(activeStartup.offered_salary_min) : ''
@@ -217,6 +254,62 @@ export default function FounderProfilePage() {
     return { min: minVal, max: maxVal };
   };
 
+  const validateRevenueAndFunding = (): {
+    monthlyRevenue: number | null;
+    investorsApproached: number | null;
+    fundingRaised: number | null;
+    fundingNeedMin: number | null;
+    fundingNeedMax: number | null;
+  } | null => {
+    const monthlyRevenueValue = monthlyRevenue.trim() === '' ? null : Number(monthlyRevenue.trim());
+    const investorsApproachedValue =
+      investorsApproached.trim() === '' ? null : Number(investorsApproached.trim());
+    const fundingRaisedValue = fundingRaised.trim() === '' ? null : Number(fundingRaised.trim());
+    const fundingNeedMinValue = fundingNeedMin.trim() === '' ? null : Number(fundingNeedMin.trim());
+    const fundingNeedMaxValue = fundingNeedMax.trim() === '' ? null : Number(fundingNeedMax.trim());
+
+    if (monthlyRevenueValue !== null && (!Number.isFinite(monthlyRevenueValue) || monthlyRevenueValue < 0)) {
+      setFinancialsError('Monthly revenue must be a non-negative number.');
+      return null;
+    }
+    if (
+      investorsApproachedValue !== null &&
+      (!Number.isInteger(investorsApproachedValue) || investorsApproachedValue < 0)
+    ) {
+      setFinancialsError('Investors approached must be a non-negative whole number.');
+      return null;
+    }
+    if (fundingRaisedValue !== null && (!Number.isFinite(fundingRaisedValue) || fundingRaisedValue < 0)) {
+      setFinancialsError('Funding raised must be a non-negative number.');
+      return null;
+    }
+    if (fundingNeedMinValue !== null && (!Number.isFinite(fundingNeedMinValue) || fundingNeedMinValue < 0)) {
+      setFinancialsError('Funding need must be a non-negative number.');
+      return null;
+    }
+    if (fundingNeedMaxValue !== null && (!Number.isFinite(fundingNeedMaxValue) || fundingNeedMaxValue < 0)) {
+      setFinancialsError('Funding need must be a non-negative number.');
+      return null;
+    }
+    if (
+      fundingNeedMinValue !== null &&
+      fundingNeedMaxValue !== null &&
+      fundingNeedMaxValue < fundingNeedMinValue
+    ) {
+      setFinancialsError('Funding need maximum must be at least minimum.');
+      return null;
+    }
+
+    setFinancialsError('');
+    return {
+      monthlyRevenue: monthlyRevenueValue,
+      investorsApproached: investorsApproachedValue,
+      fundingRaised: fundingRaisedValue,
+      fundingNeedMin: fundingNeedMinValue,
+      fundingNeedMax: fundingNeedMaxValue,
+    };
+  };
+
   const persistProfileAndStartup = async (): Promise<StartupRead> => {
     if (!sector || !stage) {
       throw new Error('Please select a sector and startup stage.');
@@ -235,6 +328,10 @@ export default function FounderProfilePage() {
     const parsedTeamSize = Number.parseInt(teamSize.trim(), 10);
     const parsedSalaryMin = offeredSalaryMin.trim() === '' ? null : Number(offeredSalaryMin.trim());
     const parsedSalaryMax = offeredSalaryMax.trim() === '' ? null : Number(offeredSalaryMax.trim());
+    const parsedFinancials = validateRevenueAndFunding();
+    if (!parsedFinancials) {
+      throw new Error('Please enter valid revenue and funding amounts.');
+    }
 
     // 2. Create or update startup
     let savedStartup: StartupRead;
@@ -242,12 +339,24 @@ export default function FounderProfilePage() {
       savedStartup = await api.patch<StartupRead>(`/founders/me/startups/${startup.id}`, {
         name: startupName.trim(),
         description: oneLine.trim(),
+        problem: problem.trim() || null,
+        target_users: targetUsers.trim() || null,
+        solution: solution.trim() || null,
+        market: market.trim() || null,
+        competitors: competitors.trim() || null,
         sector,
         stage,
         location: location.trim(),
         business_model: businessModel.trim(),
         traction_summary: tractionSummary.trim(),
+        team_summary: teamSummary.trim() || null,
+        growth_plan: growthPlan.trim() || null,
         customer_count: parsedCustomerCount,
+        monthly_revenue: parsedFinancials.monthlyRevenue,
+        investors_approached: parsedFinancials.investorsApproached,
+        funding_raised: parsedFinancials.fundingRaised,
+        funding_need_min: parsedFinancials.fundingNeedMin,
+        funding_need_max: parsedFinancials.fundingNeedMax,
         team_size: parsedTeamSize,
         is_registered: isRegistered,
         offered_salary_min: parsedSalaryMin,
@@ -259,12 +368,24 @@ export default function FounderProfilePage() {
       savedStartup = await api.post<StartupRead>('/founders/me/startups', {
         name: startupName.trim(),
         description: oneLine.trim(),
+        problem: problem.trim() || null,
+        target_users: targetUsers.trim() || null,
+        solution: solution.trim() || null,
+        market: market.trim() || null,
+        competitors: competitors.trim() || null,
         sector,
         stage,
         location: location.trim(),
         business_model: businessModel.trim(),
         traction_summary: tractionSummary.trim(),
+        team_summary: teamSummary.trim() || null,
+        growth_plan: growthPlan.trim() || null,
         customer_count: parsedCustomerCount,
+        monthly_revenue: parsedFinancials.monthlyRevenue,
+        investors_approached: parsedFinancials.investorsApproached,
+        funding_raised: parsedFinancials.fundingRaised,
+        funding_need_min: parsedFinancials.fundingNeedMin,
+        funding_need_max: parsedFinancials.fundingNeedMax,
         team_size: parsedTeamSize,
         is_registered: isRegistered,
         offered_salary_min: parsedSalaryMin,
@@ -304,6 +425,11 @@ export default function FounderProfilePage() {
       return;
     }
 
+    if (validateRevenueAndFunding() === null) {
+      setError('Please enter valid revenue and funding amounts.');
+      return;
+    }
+
     try {
       setSubmitting(true);
       await persistProfileAndStartup();
@@ -317,6 +443,15 @@ export default function FounderProfilePage() {
           err.fieldErrors?.offered_salary_max || err.fieldErrors?.offered_salary_min;
         if (apiSalaryError) {
           setSalaryError(apiSalaryError);
+        }
+        const apiFinancialsError =
+          err.fieldErrors?.monthly_revenue ||
+          err.fieldErrors?.investors_approached ||
+          err.fieldErrors?.funding_raised ||
+          err.fieldErrors?.funding_need_min ||
+          err.fieldErrors?.funding_need_max;
+        if (apiFinancialsError) {
+          setFinancialsError(apiFinancialsError);
         }
         setError(err.detail || 'Failed to save profile. Please check your inputs.');
       } else {
@@ -353,6 +488,11 @@ export default function FounderProfilePage() {
       return;
     }
 
+    if (validateRevenueAndFunding() === null) {
+      setError('Please enter valid revenue and funding amounts.');
+      return;
+    }
+
     try {
       setSubmitting(true);
       const activeStartup = await persistProfileAndStartup();
@@ -377,6 +517,15 @@ export default function FounderProfilePage() {
           err.fieldErrors?.offered_salary_max || err.fieldErrors?.offered_salary_min;
         if (apiSalaryError) {
           setSalaryError(apiSalaryError);
+        }
+        const apiFinancialsError =
+          err.fieldErrors?.monthly_revenue ||
+          err.fieldErrors?.investors_approached ||
+          err.fieldErrors?.funding_raised ||
+          err.fieldErrors?.funding_need_min ||
+          err.fieldErrors?.funding_need_max;
+        if (apiFinancialsError) {
+          setFinancialsError(apiFinancialsError);
         }
         if (err.status === 409) {
           setError('Your startup is already under review.');
@@ -616,6 +765,130 @@ export default function FounderProfilePage() {
             </div>
           </div>
 
+          {stage === 'idea' && !optionalFinancialsOpen ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setOptionalFinancialsOpen(true)}
+              disabled={submitting}
+            >
+              Show optional revenue and funding fields
+            </Button>
+          ) : (
+            <section className="space-y-4 pt-2" aria-labelledby="revenue-funding-heading">
+              <div>
+                <h4 id="revenue-funding-heading" className={styles.fieldLabel}>
+                  Revenue and funding (optional)
+                </h4>
+                <p className={styles.fieldHint}>
+                  Leave these blank if you are still at the idea or building stage.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className={styles.fieldGroup}>
+                  <label className={styles.fieldLabel} htmlFor="monthly-revenue-input">
+                    Monthly revenue (optional)
+                  </label>
+                  <Input
+                    id="monthly-revenue-input"
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={monthlyRevenue}
+                    onChange={(e) => {
+                      setMonthlyRevenue(e.target.value);
+                      if (financialsError) setFinancialsError('');
+                    }}
+                    error={financialsError || undefined}
+                    placeholder="e.g. 250000"
+                    disabled={submitting}
+                  />
+                </div>
+
+                <div className={styles.fieldGroup}>
+                  <label className={styles.fieldLabel} htmlFor="investors-approached-input">
+                    Investors approached (optional)
+                  </label>
+                  <Input
+                    id="investors-approached-input"
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={investorsApproached}
+                    onChange={(e) => {
+                      setInvestorsApproached(e.target.value);
+                      if (financialsError) setFinancialsError('');
+                    }}
+                    error={financialsError || undefined}
+                    placeholder="e.g. 12"
+                    disabled={submitting}
+                  />
+                </div>
+
+                <div className={styles.fieldGroup}>
+                  <label className={styles.fieldLabel} htmlFor="funding-raised-input">
+                    Funding raised (optional)
+                  </label>
+                  <Input
+                    id="funding-raised-input"
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={fundingRaised}
+                    onChange={(e) => {
+                      setFundingRaised(e.target.value);
+                      if (financialsError) setFinancialsError('');
+                    }}
+                    error={financialsError || undefined}
+                    placeholder="e.g. 1500000"
+                    disabled={submitting}
+                  />
+                </div>
+
+                <div className={styles.fieldGroup}>
+                  <label className={styles.fieldLabel} htmlFor="funding-need-min-input">
+                    Funding need, minimum (optional)
+                  </label>
+                  <Input
+                    id="funding-need-min-input"
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={fundingNeedMin}
+                    onChange={(e) => {
+                      setFundingNeedMin(e.target.value);
+                      if (financialsError) setFinancialsError('');
+                    }}
+                    error={financialsError || undefined}
+                    placeholder="e.g. 1000000"
+                    disabled={submitting}
+                  />
+                </div>
+
+                <div className={styles.fieldGroup}>
+                  <label className={styles.fieldLabel} htmlFor="funding-need-max-input">
+                    Funding need, maximum (optional)
+                  </label>
+                  <Input
+                    id="funding-need-max-input"
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={fundingNeedMax}
+                    onChange={(e) => {
+                      setFundingNeedMax(e.target.value);
+                      if (financialsError) setFinancialsError('');
+                    }}
+                    error={financialsError || undefined}
+                    placeholder="e.g. 3000000"
+                    disabled={submitting}
+                  />
+                </div>
+              </div>
+            </section>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className={styles.fieldGroup}>
               <label className={styles.fieldLabel} htmlFor="offered-salary-min-input">
@@ -700,6 +973,49 @@ export default function FounderProfilePage() {
               required
             />
           </div>
+
+          <section className="space-y-4 pt-2" aria-labelledby="readiness-details-heading">
+            <div>
+              <h4 id="readiness-details-heading" className={styles.fieldLabel}>
+                Readiness details (optional)
+              </h4>
+              <p className={styles.fieldHint}>
+                Add detail where available to make your readiness assessment more specific.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="problem-input">Problem (optional)</label>
+                <Textarea id="problem-input" value={problem} onChange={(e) => setProblem(e.target.value)} rows={3} maxLength={2000} disabled={submitting} />
+              </div>
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="target-users-input">Target users (optional)</label>
+                <Textarea id="target-users-input" value={targetUsers} onChange={(e) => setTargetUsers(e.target.value)} rows={3} maxLength={2000} disabled={submitting} />
+              </div>
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="solution-input">Solution (optional)</label>
+                <Textarea id="solution-input" value={solution} onChange={(e) => setSolution(e.target.value)} rows={3} maxLength={2000} disabled={submitting} />
+              </div>
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="market-input">Market (optional)</label>
+                <Textarea id="market-input" value={market} onChange={(e) => setMarket(e.target.value)} rows={3} maxLength={2000} disabled={submitting} />
+              </div>
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="competitors-input">Competitors (optional)</label>
+                <Textarea id="competitors-input" value={competitors} onChange={(e) => setCompetitors(e.target.value)} rows={3} maxLength={2000} disabled={submitting} />
+              </div>
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="team-summary-input">Team summary (optional)</label>
+                <Textarea id="team-summary-input" value={teamSummary} onChange={(e) => setTeamSummary(e.target.value)} rows={3} maxLength={2000} disabled={submitting} />
+              </div>
+            </div>
+
+            <div className={styles.fieldGroup}>
+              <label className={styles.fieldLabel} htmlFor="growth-plan-input">Growth plan (optional)</label>
+              <Textarea id="growth-plan-input" value={growthPlan} onChange={(e) => setGrowthPlan(e.target.value)} rows={3} maxLength={2000} disabled={submitting} />
+            </div>
+          </section>
 
           <div className={styles.fieldGroup}>
             <label className={styles.fieldLabel} htmlFor="skills-input">

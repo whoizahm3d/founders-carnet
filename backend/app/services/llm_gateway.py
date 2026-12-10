@@ -22,7 +22,8 @@ from app.services.llm_cache import StructuredResponseDiskCache
 ANSWER_PROMPT_VERSION = "compliance-answer-v2"
 VALIDATION_PROMPT_VERSION = "compliance-grounding-v1"
 GEMINI_REQUEST_TIMEOUT_MS = 30_000
-GEMINI_MAX_ATTEMPTS_PER_MODEL = 2
+GEMINI_MAX_ATTEMPTS_PER_MODEL = 1
+GEMINI_MAX_MODEL_PASSES = 2
 GEMINI_RETRY_DELAY_SECONDS = 1.0
 MAX_COMPLIANCE_EVIDENCE_CHARS = 6_000
 MAX_COMPLIANCE_PROMPT_CHARS = 12_000
@@ -329,25 +330,34 @@ class GeminiGateway:
         if timeout_ms is not None:
             gen_config["http_options"] = {"timeout": timeout_ms}
 
-        response = self._generate_content(
-            operation=operation,
-            passage_count=0,
-            request_id=request_id,
-            prompt_version=prompt_version,
-            contents=contents,
-            config=gen_config,
-        )
-        response_text = getattr(response, "text", None)
-        if not isinstance(response_text, str) or not response_text.strip():
-            raise ValueError("Gemini returned no structured response")
-        if fixup_fields:
+        last_error: Exception | None = None
+        for _attempt in range(3):
+            response = self._generate_content(
+                operation=operation,
+                passage_count=0,
+                request_id=request_id,
+                prompt_version=prompt_version,
+                contents=contents,
+                config=gen_config,
+            )
+            response_text = getattr(response, "text", None)
+            if not isinstance(response_text, str) or not response_text.strip():
+                last_error = ValueError("Gemini returned no structured response")
+                continue
+            if fixup_fields:
+                try:
+                    raw_json = json.loads(response_text)
+                    raw_json.update(fixup_fields)
+                    response_text = json.dumps(raw_json, ensure_ascii=False)
+                except Exception:
+                    pass  # Let validation fail with its own message.
             try:
-                raw = json.loads(response_text)
-                raw.update(fixup_fields)
-                response_text = json.dumps(raw, ensure_ascii=False)
-            except Exception:
-                pass  # Let validation fail with its own message.
-        result = response_schema.model_validate_json(response_text)
+                result = response_schema.model_validate_json(response_text)
+                break
+            except Exception as exc:  # invalid structure: ask the model again
+                last_error = exc
+        else:
+            raise last_error
         if (
             cache_scope is not None
             and cache_key is not None
@@ -463,12 +473,9 @@ class GeminiGateway:
         last_queue_position: int = 0
 
         models_to_try = self._get_available_models()
-        failed_models: set[str] = set()
+        attempt_models = [*models_to_try, *models_to_try]
 
-        for current_model in models_to_try:
-            if current_model in failed_models:
-                continue
-
+        for model_index, current_model in enumerate(attempt_models):
             for model_attempt in range(1, GEMINI_MAX_ATTEMPTS_PER_MODEL + 1):
                 attempt_number += 1
                 kwargs["model"] = current_model
@@ -581,8 +588,7 @@ class GeminiGateway:
                             sleep(self._retry_delay_seconds)
                         continue
                     if retriable:
-                        failed_models.add(current_model)
-                        remaining = [m for m in models_to_try if m not in failed_models]
+                        remaining = attempt_models[model_index + 1 :]
                         if remaining:
                             logger.warning(
                                 "Gemini fallback selected model=%s next_model=%s operation=%s attempt_number=%d "
@@ -613,7 +619,7 @@ class GeminiGateway:
                             elapsed_ms = int((perf_counter() - operation_started) * 1000)
                             logger.warning(
                                 "Gemini all models exhausted after %d attempts operation=%s elapsed_ms=%d",
-                                len(failed_models),
+                                attempt_number,
                                 operation,
                                 elapsed_ms,
                             )

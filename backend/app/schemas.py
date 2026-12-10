@@ -129,13 +129,22 @@ class FounderProfileRead(BaseModel):
 class StartupCreate(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     description: str = Field(min_length=1, max_length=5000)
+    problem: str | None = Field(default=None, max_length=2000)
+    target_users: str | None = Field(default=None, max_length=2000)
+    solution: str | None = Field(default=None, max_length=2000)
+    market: str | None = Field(default=None, max_length=2000)
+    competitors: str | None = Field(default=None, max_length=2000)
     sector: str = Field(min_length=1, max_length=100)
     stage: Literal["idea", "mvp", "growth", "scaling"]
     location: str = Field(min_length=1, max_length=255)
     business_model: str = Field(min_length=1, max_length=255)
     traction_summary: str = Field(min_length=1, max_length=5000)
+    team_summary: str | None = Field(default=None, max_length=2000)
+    growth_plan: str | None = Field(default=None, max_length=2000)
     customer_count: int = Field(default=0, ge=0)
     monthly_revenue: Decimal | None = Field(default=None, ge=0)
+    investors_approached: int | None = Field(default=None, ge=0)
+    funding_raised: Decimal | None = Field(default=None, ge=0)
     skills: list[str] = Field(default_factory=list, max_length=50)
     funding_need_min: Decimal | None = Field(default=None, ge=0)
     funding_need_max: Decimal | None = Field(default=None, ge=0)
@@ -159,13 +168,22 @@ class StartupCreate(BaseModel):
 class StartupUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = Field(default=None, min_length=1, max_length=5000)
+    problem: str | None = Field(default=None, max_length=2000)
+    target_users: str | None = Field(default=None, max_length=2000)
+    solution: str | None = Field(default=None, max_length=2000)
+    market: str | None = Field(default=None, max_length=2000)
+    competitors: str | None = Field(default=None, max_length=2000)
     sector: str | None = Field(default=None, min_length=1, max_length=100)
     stage: Literal["idea", "mvp", "growth", "scaling"] | None = None
     location: str | None = Field(default=None, min_length=1, max_length=255)
     business_model: str | None = Field(default=None, min_length=1, max_length=255)
     traction_summary: str | None = Field(default=None, min_length=1, max_length=5000)
+    team_summary: str | None = Field(default=None, max_length=2000)
+    growth_plan: str | None = Field(default=None, max_length=2000)
     customer_count: int | None = Field(default=None, ge=0)
     monthly_revenue: Decimal | None = Field(default=None, ge=0)
+    investors_approached: int | None = Field(default=None, ge=0)
+    funding_raised: Decimal | None = Field(default=None, ge=0)
     skills: list[str] | None = Field(default=None, max_length=50)
     funding_need_min: Decimal | None = Field(default=None, ge=0)
     funding_need_max: Decimal | None = Field(default=None, ge=0)
@@ -192,13 +210,22 @@ class StartupRead(BaseModel):
     id: int
     name: str
     description: str
+    problem: str | None
+    target_users: str | None
+    solution: str | None
+    market: str | None
+    competitors: str | None
     sector: str
     stage: str
     location: str
     business_model: str
     traction_summary: str
+    team_summary: str | None
+    growth_plan: str | None
     customer_count: int
     monthly_revenue: Decimal | None
+    investors_approached: int | None
+    funding_raised: Decimal | None
     skills: list[str]
     funding_need_min: Decimal | None
     funding_need_max: Decimal | None

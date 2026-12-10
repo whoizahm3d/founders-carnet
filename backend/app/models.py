@@ -305,6 +305,14 @@ class Startup(Base):
             name="ck_startups_monthly_revenue",
         ),
         CheckConstraint(
+            "investors_approached IS NULL OR investors_approached >= 0",
+            name="ck_startups_investors_approached",
+        ),
+        CheckConstraint(
+            "funding_raised IS NULL OR funding_raised >= 0",
+            name="ck_startups_funding_raised",
+        ),
+        CheckConstraint(
             "funding_need_min IS NULL OR funding_need_min >= 0",
             name="ck_startups_funding_need_min",
         ),
@@ -343,13 +351,22 @@ class Startup(Base):
     )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
+    problem: Mapped[str | None] = mapped_column(Text)
+    target_users: Mapped[str | None] = mapped_column(Text)
+    solution: Mapped[str | None] = mapped_column(Text)
+    market: Mapped[str | None] = mapped_column(Text)
+    competitors: Mapped[str | None] = mapped_column(Text)
     sector: Mapped[str] = mapped_column(String(100), nullable=False)
     stage: Mapped[str] = mapped_column(String(30), nullable=False)
     location: Mapped[str] = mapped_column(String(255), nullable=False)
     business_model: Mapped[str] = mapped_column(String(255), nullable=False)
     traction_summary: Mapped[str] = mapped_column(Text, nullable=False)
+    team_summary: Mapped[str | None] = mapped_column(Text)
+    growth_plan: Mapped[str | None] = mapped_column(Text)
     customer_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     monthly_revenue: Mapped[float | None] = mapped_column(Numeric(14, 2))
+    investors_approached: Mapped[int | None] = mapped_column(Integer)
+    funding_raised: Mapped[float | None] = mapped_column(Numeric(14, 2))
     skills: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     funding_need_min: Mapped[float | None] = mapped_column(Numeric(14, 2))
     funding_need_max: Mapped[float | None] = mapped_column(Numeric(14, 2))

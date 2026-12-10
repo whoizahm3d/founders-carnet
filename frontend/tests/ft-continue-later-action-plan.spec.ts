@@ -180,6 +180,7 @@ test.describe('Continue later and action plan', () => {
 
     await page.goto('/founder/dashboard');
 
+    await page.getByRole('button', { name: 'My action plan' }).click();
     const card = page.getByTestId('action-plan-card');
     await expect(card).toBeVisible();
     await expect(card.getByText(/1 of 2 done/)).toBeVisible();
